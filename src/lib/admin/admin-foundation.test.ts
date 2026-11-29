@@ -70,6 +70,7 @@ assert(
       "/admin/studio",
       "/admin/settings",
       "/admin/videos",
+      "/admin/templates",
     ].includes(item.to),
   ),
   "live nav is operational surfaces only",

@@ -22,12 +22,18 @@ import { ExerciseMedia } from "@/components/platform/exercises/ExerciseMedia";
 import { ExerciseStageGuide } from "@/components/platform/exercises/ExerciseStageGuide";
 import { ExerciseThumbnail } from "@/components/platform/exercises/ExerciseThumbnail";
 import { OptimizedImage } from "@/components/ui/optimized-image";
-import {
-  getExerciseStageCover,
-  getExerciseStageGuide,
-} from "@/lib/platform/exercise-stage-media";
+import { getExerciseStageCover, getExerciseStageGuide } from "@/lib/platform/exercise-stage-media";
 import { resolvePreferredExerciseStillThumb } from "@/lib/platform/exercise-media-variants";
 import { exerciseHasRealMotionVideo } from "@/lib/platform/exercise-real-motion-video";
+import { readMediaVariantsMap } from "@/lib/platform/exercise-media-variants/metadata";
+
+/** FEMALE video uploaded from the admin (READY), if any. */
+function femaleVideoStoragePath(
+  metadata: Record<string, unknown> | null | undefined,
+): string | null {
+  const video = readMediaVariantsMap(metadata ?? null).FEMALE?.VIDEO;
+  return video?.status === "READY" && video.path ? video.path : null;
+}
 import { formatExerciseVolume } from "@/lib/platform/workout-session";
 import { cn } from "@/lib/utils";
 import { AnimatedMetricValue, AnimatedRepRange } from "./AnimatedMetricValue";
@@ -154,9 +160,7 @@ function ExerciseRxStrip({
             className={valueClass}
           />
         ) : (
-          <p className={valueClass}>
-            {weightKg % 1 === 0 ? weightKg : weightKg.toFixed(1)} كغ
-          </p>
+          <p className={valueClass}>{weightKg % 1 === 0 ? weightKg : weightKg.toFixed(1)} كغ</p>
         ),
     },
     {
@@ -212,11 +216,7 @@ function ExerciseRxStrip({
             <motion.div
               key={`${motionKey}-${stat.label}`}
               className="flex min-w-0 flex-col items-center text-center [transform-style:preserve-3d]"
-              initial={
-                reduceMotion
-                  ? false
-                  : { opacity: 0, rotateX: -65, y: 10 }
-              }
+              initial={reduceMotion ? false : { opacity: 0, rotateX: -65, y: 10 }}
               animate={{ opacity: 1, rotateX: 0, y: 0 }}
               transition={{
                 duration: reduceMotion ? 0.2 : 0.9,
@@ -244,7 +244,9 @@ function ExerciseRxStrip({
               >
                 <Icon className="h-5 w-5 shrink-0" strokeWidth={1.85} />
               </motion.span>
-              <p className="mt-1.5 text-[11px] font-medium leading-none text-foreground/70">{stat.label}</p>
+              <p className="mt-1.5 text-[11px] font-medium leading-none text-foreground/70">
+                {stat.label}
+              </p>
               {stat.node}
             </motion.div>
           );
@@ -320,8 +322,8 @@ function ExercisePlayerStage({
               </motion.h1>
             </AnimatePresence>
             <p className="text-[10px] font-bold text-muted-foreground">
-              {currentExercise.activityRoleLabel ?? "تمرين"} {exerciseIndex + 1} من {totalExercises} ·
-              الجولة {currentSetNumber} من {currentExercise.sets}
+              {currentExercise.activityRoleLabel ?? "تمرين"} {exerciseIndex + 1} من {totalExercises}{" "}
+              · الجولة {currentSetNumber} من {currentExercise.sets}
             </p>
           </div>
           <div className="h-9 w-9" />
@@ -358,6 +360,7 @@ function ExercisePlayerStage({
                   externalId={currentExercise.external_id}
                   preferredVariant={currentExercise.preferredMediaVariant ?? "STANDARD"}
                   fallbackImageSrc={femaleStill ?? stageCover?.src ?? null}
+                  femaleStoragePath={femaleVideoStoragePath(currentExercise.mediaVariantsMetadata)}
                   kind="exercise"
                   title={currentExercise.name}
                   label="فيديو التمرين"
@@ -596,14 +599,18 @@ export function ExercisePlayerView({ player }: ExercisePlayerViewProps) {
                 }
                 isTimed={isTimed}
                 weightKg={currentSetTargets.weightKg}
-                hideWeight={isBodyweight || isTimed || (runtimeMode === "v2" && !v2Targets.loadKnown)}
+                hideWeight={
+                  isBodyweight || isTimed || (runtimeMode === "v2" && !v2Targets.loadKnown)
+                }
                 restSeconds={v2Targets.restSeconds ?? currentExercise.restSeconds}
               />
 
               {prescription?.prescribed_load != null &&
               prescription.assigned?.suggested_weight_kg != null &&
               prescription.prescribed_load !== prescription.assigned.suggested_weight_kg ? (
-                <p className="mt-2 text-center text-[11px] font-bold text-primary">تم تحديث هدفك للجلسة القادمة</p>
+                <p className="mt-2 text-center text-[11px] font-bold text-primary">
+                  تم تحديث هدفك للجلسة القادمة
+                </p>
               ) : null}
 
               {stageGuide ? (
@@ -617,15 +624,17 @@ export function ExercisePlayerView({ player }: ExercisePlayerViewProps) {
               ) : null}
 
               <section className="mt-3 rounded-[24px] border border-border/60 bg-card p-4 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.14)]">
-                  <p className="text-center text-[10px] font-bold text-primary">طريقة الأداء الصحيح</p>
-                  <h2 className="mt-1 text-center text-[16px] font-black leading-snug text-foreground">
-                    {currentExercise.name}
-                  </h2>
-                  <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-                    {currentExercise.coachNotes?.trim() ||
-                      "حافظ على التحكم في الحركة، لا تتعجل التكرار، وتنفّس بثبات مع كل عدة. شاهد الفيديو أعلاه واستعن بصور الشرح والأخطاء."}
-                  </p>
-                </section>
+                <p className="text-center text-[10px] font-bold text-primary">
+                  طريقة الأداء الصحيح
+                </p>
+                <h2 className="mt-1 text-center text-[16px] font-black leading-snug text-foreground">
+                  {currentExercise.name}
+                </h2>
+                <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+                  {currentExercise.coachNotes?.trim() ||
+                    "حافظ على التحكم في الحركة، لا تتعجل التكرار، وتنفّس بثبات مع كل عدة. شاهد الفيديو أعلاه واستعن بصور الشرح والأخطاء."}
+                </p>
+              </section>
             </motion.div>
           ) : (
             <motion.div
@@ -639,11 +648,7 @@ export function ExercisePlayerView({ player }: ExercisePlayerViewProps) {
               <ExerciseRxStrip
                 motionKey={`${heroKey}-${currentExercise.id}-preview`}
                 sets={currentExercise.sets}
-                reps={
-                  isTimed
-                    ? `${currentExercise.durationSeconds ?? volumeLabel} ث`
-                    : volumeLabel
-                }
+                reps={isTimed ? `${currentExercise.durationSeconds ?? volumeLabel} ث` : volumeLabel}
                 isTimed={isTimed}
                 weightKg={currentExercise.suggestedWeightKg}
                 hideWeight={
@@ -681,7 +686,6 @@ export function ExercisePlayerView({ player }: ExercisePlayerViewProps) {
                           preferredVariant: exercise.preferredMediaVariant ?? "STANDARD",
                           metadata: exercise.mediaVariantsMetadata,
                         });
-
 
                     return (
                       <button
@@ -786,7 +790,9 @@ export function ExercisePlayerView({ player }: ExercisePlayerViewProps) {
                   <p className="min-w-0 flex-1 text-[12px] font-bold leading-relaxed text-foreground">
                     {coach.text}
                     {coach.hint ? (
-                      <span className="block text-[11px] font-medium text-muted-foreground">{coach.hint}</span>
+                      <span className="block text-[11px] font-medium text-muted-foreground">
+                        {coach.hint}
+                      </span>
                     ) : null}
                   </p>
                 </motion.div>

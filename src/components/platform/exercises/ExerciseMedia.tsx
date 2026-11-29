@@ -8,7 +8,8 @@ import {
   type ExerciseMediaKind,
   type ExerciseMediaStatus,
 } from "@/lib/platform/exercise-media";
-import { bundledExerciseVideoUrl } from "@/lib/platform/exercise-real-motion-video";
+import { bundledVariantVideoUrl } from "@/lib/platform/exercise-real-motion-video";
+import { fetchExerciseMediaUrl } from "@/lib/platform/exercise-media";
 
 type ExerciseMediaProps = {
   status: ExerciseMediaStatus;
@@ -28,6 +29,8 @@ type ExerciseMediaProps = {
   preferredVariant?: "STANDARD" | "FEMALE";
   /** Still image (exercise stage photo) shown when no video exists yet — better than an empty box. */
   fallbackImageSrc?: string | null;
+  /** Storage path of a FEMALE video uploaded from the admin (metadata.media_variants.FEMALE.VIDEO READY). */
+  femaleStoragePath?: string | null;
 };
 
 export function ExerciseMedia({
@@ -45,23 +48,50 @@ export function ExerciseMedia({
   externalId,
   preferredVariant = "STANDARD",
   fallbackImageSrc,
+  femaleStoragePath,
 }: ExerciseMediaProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  // Storage video marked ready wins; otherwise a bundled real video; otherwise the Storage placeholder.
-  const bundledUrl =
-    kind === "exercise" && externalId && !(status === "ready" && path)
-      ? bundledExerciseVideoUrl(externalId, preferredVariant)
-      : null;
-  const storageQuery = useQuery({
-    queryKey: ["exercise-media", exerciseMediaQueryKey({ status, path, kind })],
-    queryFn: () => fetchResolvedExerciseMediaUrl({ status, path, kind }),
+  // Real-video candidates in order (preferred version first), then the Storage placeholder.
+  //   FEMALE: uploaded female → bundled female → uploaded standard → bundled standard
+  //   STANDARD: uploaded standard → bundled standard → uploaded female → bundled female
+  const standardStorage = status === "ready" && path ? path : null;
+  const id = kind === "exercise" ? (externalId ?? "") : "";
+  const female: Array<{ storage?: string | null; url?: string | null }> = [
+    { storage: kind === "exercise" ? femaleStoragePath : null },
+    { url: id ? bundledVariantVideoUrl(id, "FEMALE") : null },
+  ];
+  const standard: Array<{ storage?: string | null; url?: string | null }> = [
+    { storage: standardStorage },
+    { url: id ? bundledVariantVideoUrl(id, "STANDARD") : null },
+  ];
+  const candidates = (
+    preferredVariant === "FEMALE" ? [...female, ...standard] : [...standard, ...female]
+  ).filter((c) => c.storage || c.url);
+  const mediaQuery = useQuery({
+    queryKey: [
+      "exercise-media",
+      exerciseMediaQueryKey({ status, path, kind }),
+      id,
+      preferredVariant,
+      femaleStoragePath ?? "",
+    ],
+    queryFn: async () => {
+      for (const c of candidates) {
+        if (c.url) return c.url;
+        if (c.storage) {
+          try {
+            const url = await fetchExerciseMediaUrl(c.storage);
+            if (url) return url;
+          } catch {
+            // try the next candidate
+          }
+        }
+      }
+      return fetchResolvedExerciseMediaUrl({ status, path, kind });
+    },
     staleTime: 50 * 60 * 1000,
     retry: 1,
-    enabled: !bundledUrl,
   });
-  const mediaQuery = bundledUrl
-    ? { data: bundledUrl, isLoading: false, isError: false }
-    : storageQuery;
 
   useEffect(() => {
     const video = videoRef.current;

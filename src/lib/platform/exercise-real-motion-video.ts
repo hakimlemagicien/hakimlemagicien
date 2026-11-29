@@ -68,3 +68,12 @@ export function bundledExerciseVideoUrl(
   const female = media.femaleVideo ? `/exercises/${id}/female/video/exercise.mp4` : null;
   return preferredVariant === "FEMALE" ? (female ?? standard) : (standard ?? female);
 }
+
+/** Strict per-variant bundled video URL (no fallback to the other variant). */
+export function bundledVariantVideoUrl(externalId: string, variant: "STANDARD" | "FEMALE"): string | null {
+  const id = externalId.trim().toUpperCase();
+  if (!id) return null;
+  const media = bundledExerciseMedia(id);
+  if (variant === "FEMALE") return media.femaleVideo ? `/exercises/${id}/female/video/exercise.mp4` : null;
+  return ASSET_VIDEO_URL_BY_ID.get(id) ?? (media.video ? `/exercises/${id}/video/exercise.mp4` : null);
+}

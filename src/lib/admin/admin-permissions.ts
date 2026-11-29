@@ -124,6 +124,7 @@ export const ROUTE_REQUIRED_PERMISSION: Record<string, AdminPermission> = {
   "/admin/programs": "training.manage",
   "/admin/exercises": "exercise.read",
   "/admin/videos": "exercise.read",
+  "/admin/templates": "training.manage",
   "/admin/nutrition/operations": "nutrition.manage",
   "/admin/nutrition/templates": "nutrition.manage",
   "/admin/nutrition": "meal_library.manage",

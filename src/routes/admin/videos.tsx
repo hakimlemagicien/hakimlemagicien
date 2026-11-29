@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Clapperboard, Dumbbell, RefreshCw, Video, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminErrorState } from "@/components/admin/AdminPage";
+import { ExerciseVideoUploader } from "@/components/admin/ExerciseVideoUploader";
 import {
   VIDEO_TASK_LABEL,
   VIDEO_TIER_LABEL,
@@ -284,9 +285,16 @@ function AdminVideoQueuePage() {
                   </div>
                 );
               })}
-              <Link to="/admin/exercises" className="cc-btn cc-btn--ghost">
-                فتح مكتبة التمارين لرفع الفيديو
-              </Link>
+              <ExerciseVideoUploader
+                exerciseId={open.id}
+                externalId={open.external_id}
+                hasStandard={open.hasVideo}
+                hasFemale={open.hasFemaleVideo}
+                onUploaded={(variant) => {
+                  void updateTask(open, variant, "uploaded");
+                  void load();
+                }}
+              />
             </motion.div>
           </>
         ) : null}

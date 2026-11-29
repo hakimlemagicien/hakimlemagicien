@@ -18,6 +18,7 @@ type QueueRow = {
   muscle: string | null;
   locations: string[] | null;
   video_status: string | null;
+  female_video?: string | null;
   templates: number;
   slots: number;
   in_glute: boolean;
@@ -73,7 +74,8 @@ export async function fetchVideoQueue(): Promise<VideoQueueItem[]> {
     const media = bundledExerciseMedia(row.external_id);
     const dbReady = String(row.video_status ?? "").toLowerCase() === "ready";
     const hasVideo = media.video || dbReady;
-    const hasFemaleVideo = media.femaleVideo;
+    const hasFemaleVideo =
+      media.femaleVideo || String(row.female_video ?? "").toUpperCase() === "READY";
     const id = row.external_id.toUpperCase();
     return {
       ...row,
