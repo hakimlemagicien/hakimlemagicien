@@ -178,8 +178,34 @@ export async function setStaffStatus(
   ).rpc("admin_set_staff_status", { p_user_id: userId, p_status: status, p_reason: reason });
   if (error) {
     const m = error.message ?? "";
+    if (m.includes("owner_protected")) throw new Error("حساب مالك المنصة محمي ولا يمكن إيقافه.");
     if (m.includes("last_super_admin")) throw new Error("لا يمكن إيقاف آخر مدير كامل.");
     if (m.includes("cannot_change_self")) throw new Error("لا يمكنك إيقاف حسابك بنفسك.");
     throw new Error("تعذر تغيير حالة العضو.");
+  }
+}
+
+type RpcAny = {
+  rpc: (
+    n: string,
+    a?: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { message?: string } | null }>;
+};
+
+/** Platform owner (protected account). */
+export async function fetchPlatformOwner(): Promise<{ ownerId: string | null; isMe: boolean }> {
+  const { data, error } = await (supabase as unknown as RpcAny).rpc("admin_get_platform_owner");
+  if (error) return { ownerId: null, isMe: false };
+  const d = (data ?? {}) as { owner_id?: string | null; is_me?: boolean };
+  return { ownerId: d.owner_id ?? null, isMe: Boolean(d.is_me) };
+}
+
+export async function claimPlatformOwner(): Promise<void> {
+  const { error } = await (supabase as unknown as RpcAny).rpc("admin_claim_platform_owner");
+  if (error) {
+    const m = error.message ?? "";
+    if (m.includes("owner_exists")) throw new Error("يوجد مالك للمنصة بالفعل.");
+    if (m.includes("forbidden")) throw new Error("فقط مدير النظام يستطيع تثبيت نفسه كمالك.");
+    throw new Error("تعذر تثبيت المالك.");
   }
 }

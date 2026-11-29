@@ -1,5 +1,15 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, ChevronLeft, Mail, Plus, ShieldCheck, UserX, X } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  Crown,
+  Lock,
+  Mail,
+  Plus,
+  ShieldCheck,
+  UserX,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
   AdminConfirmDialog,
@@ -17,6 +27,8 @@ import {
 } from "@/lib/admin/admin-permissions";
 import { ADMIN_NAV_GROUPS, ADMIN_NAV_PRIMARY } from "@/lib/admin/admin-nav";
 import {
+  claimPlatformOwner,
+  fetchPlatformOwner,
   inviteStaffMember,
   listStaffMembers,
   setStaffStatus,
@@ -388,6 +400,10 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [owner, setOwner] = useState<{ ownerId: string | null; isMe: boolean }>({
+    ownerId: null,
+    isMe: false,
+  });
 
   const load = useCallback(async () => {
     if (section !== "team") {
@@ -397,7 +413,9 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
     setLoading(true);
     setError(null);
     try {
-      setRows(await listStaffMembers());
+      const [list, own] = await Promise.all([listStaffMembers(), fetchPlatformOwner()]);
+      setRows(list);
+      setOwner(own);
     } catch (err) {
       console.error(err);
       setError("تعذر تحميل قائمة الطاقم.");
@@ -496,6 +514,36 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
               <CheckCircle2 aria-hidden /> {notice}
             </p>
           ) : null}
+          {!loading && !owner.ownerId ? (
+            <section className="cc-owner-banner">
+              <Crown aria-hidden />
+              <div>
+                <b>ثبّت حسابك كمالك للمنصة</b>
+                <p>
+                  حساب المالك لا يمكن إيقافه أو تغيير دوره أو حذفه من لوحة الإدارة، حتى من مدير آخر.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfirm({
+                    title: "تثبيت مالك المنصة",
+                    body: "سيصبح حسابك الحالي مالك المنصة: مدير كامل دائم ومحمي. يمكن تثبيت مالك واحد فقط.",
+                    impact: "لا يمكن التراجع عنه من لوحة الإدارة.",
+                    confirmLabel: "تثبيت حسابي كمالك",
+                    tone: "primary",
+                    onConfirm: async () => {
+                      await claimPlatformOwner();
+                      setNotice("تم تثبيت حسابك كمالك للمنصة. حسابك محمي الآن.");
+                      await load();
+                    },
+                  })
+                }
+              >
+                تثبيت
+              </button>
+            </section>
+          ) : null}
           {loading ? <AdminSkeletonRows rows={4} /> : null}
           {!loading && rows.length === 0 ? (
             <AdminEmptyState
@@ -532,7 +580,15 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
                         className="cc-team-row__role"
                         style={{ background: tone.bg, color: tone.fg }}
                       >
-                        {row.status === "active" ? STAFF_ROLE_LABELS[row.staffRole] : "موقوف"}
+                        {row.userId === owner.ownerId ? (
+                          <>
+                            <Crown className="inline h-3 w-3" aria-hidden /> المالك
+                          </>
+                        ) : row.status === "active" ? (
+                          STAFF_ROLE_LABELS[row.staffRole]
+                        ) : (
+                          "موقوف"
+                        )}
                       </span>
                       <ChevronLeft className="cc-client-card__chev" aria-hidden />
                     </button>
@@ -570,8 +626,20 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
             <p className="cc-team-sheet__email">
               <bdi>{open.email}</bdi> · {open.status === "active" ? "نشط" : "موقوف"}
             </p>
-            <span className="cc-team-form__label">المسؤولية (الدور)</span>
-            <RolePicker value={open.staffRole} onChange={(role) => openRoleChange(open, role)} />
+            {open.userId === owner.ownerId ? (
+              <p className="cc-owner-locked">
+                <Lock aria-hidden /> حساب مالك المنصة محمي: مدير كامل دائم، لا يمكن تغيير دوره أو
+                إيقافه.
+              </p>
+            ) : (
+              <>
+                <span className="cc-team-form__label">المسؤولية (الدور)</span>
+                <RolePicker
+                  value={open.staffRole}
+                  onChange={(role) => openRoleChange(open, role)}
+                />
+              </>
+            )}
             <p className="cc-team-form__sees">
               <ShieldCheck aria-hidden /> يرى الآن: {roleSections(open.staffRole).join("، ")}
             </p>
@@ -589,6 +657,7 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
               <button
                 type="button"
                 className={open.status === "active" ? "is-danger" : undefined}
+                disabled={open.userId === owner.ownerId}
                 onClick={() => openStatusChange(open)}
               >
                 <UserX aria-hidden /> {open.status === "active" ? "إيقاف العضو" : "إعادة التفعيل"}

@@ -5,6 +5,7 @@ import {
   EMPTY_ACTION_INBOX,
   buildActionItems,
   dismissInboxItem,
+  restoreInboxItem,
   fetchActionInbox,
   resolveUpgradeRequest,
   type ActionInboxPayload,
@@ -92,6 +93,11 @@ function AdminActionHome() {
         onDismiss={async (item) => {
           if (!item.dismissKey) return;
           await dismissInboxItem(item.dismissKey);
+          await load();
+        }}
+        onRestore={async (item) => {
+          if (!item.dismissKey) return;
+          await restoreInboxItem(item.dismissKey);
           await load();
         }}
       />
