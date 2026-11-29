@@ -6,7 +6,11 @@ import {
   AdminPageHeader,
   AdminSearchInput,
 } from "@/components/admin/AdminPage";
-import { AdminFilterBar, AdminSkeletonRows, type AdminConfirmRequest } from "@/components/admin/AdminConfirmDialog";
+import {
+  AdminFilterBar,
+  AdminSkeletonRows,
+  type AdminConfirmRequest,
+} from "@/components/admin/AdminConfirmDialog";
 import {
   AdminLibraryDialogs,
   AdminPagination,
@@ -53,10 +57,21 @@ import {
   TEMPLATE_ENVIRONMENTS,
   TEMPLATE_LEVELS,
 } from "@/lib/platform/training-templates";
-import { CANONICAL_ALL_KEYS, CANONICAL_TEMPLATE_COUNT } from "@/lib/platform/training-templates/phase9/canonical-locked-master";
+import {
+  CANONICAL_ALL_KEYS,
+  CANONICAL_TEMPLATE_COUNT,
+} from "@/lib/platform/training-templates/phase9/canonical-locked-master";
 import { syncCanonicalTemplatesToLibrary } from "@/lib/admin/admin-canonical-template-sync";
 
-const CANONICAL_SLUG_SET = new Set<string>(CANONICAL_ALL_KEYS);
+/** Owner-approved additions after the locked master (2026-11-29 audit: home glute coverage gap). */
+const APPROVED_EXTRA_TEMPLATE_SLUGS = [
+  "GLUTE_FOCUS_FOUNDATION_BEGINNER_HOME_3D",
+  "GLUTE_FOCUS_PROGRESS_INTERMEDIATE_HOME_4D",
+];
+const CANONICAL_SLUG_SET = new Set<string>([
+  ...CANONICAL_ALL_KEYS,
+  ...APPROVED_EXTRA_TEMPLATE_SLUGS,
+]);
 
 export function ProgramLibraryManager() {
   const [query, setQuery] = useState("");
@@ -69,7 +84,9 @@ export function ProgramLibraryManager() {
   const [readinessFilter, setReadinessFilter] = useState("");
   const [canonicalOnly, setCanonicalOnly] = useState(true);
   const [offset, setOffset] = useState(0);
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listAdminProgramTemplates>>["rows"]>([]);
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof listAdminProgramTemplates>>["rows"]>(
+    [],
+  );
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -118,51 +135,60 @@ export function ProgramLibraryManager() {
 
   const visibleRows = useMemo(() => {
     try {
-    const pilotDetails = listPilotAdminDetails();
-    const pilotAsList = pilotDetails.map((detail) => ({
-      id: detail.id,
-      slug: detail.slug,
-      name_ar: detail.name_ar,
-      name_en: detail.name_en,
-      goal: detail.goal,
-      level: detail.level,
-      duration_weeks: detail.duration_weeks,
-      days_per_week: detail.days_per_week,
-      version: detail.version,
-      is_published: detail.is_published,
-      archived_at: detail.archived_at,
-      assignment_count: detail.assignment_count,
-      updated_at: detail.updated_at,
-      training_location: detail.training_location,
-      metadata: detail.metadata,
-      template_contract: (detail.metadata?.template_contract as Record<string, unknown>) ?? null,
-    }));
-    const bySlug = new Map<string, (typeof rows)[number]>();
-    for (const row of rows) bySlug.set(row.slug, row);
-    for (const pilot of pilotAsList) {
-      const existing = bySlug.get(pilot.slug);
-      // Phase 6: DB rows with template_contract take precedence; merge pilot-local only when missing/legacy.
-      if (!existing || !existing.metadata?.template_contract) {
-        bySlug.set(pilot.slug, { ...existing, ...pilot, id: existing?.id ?? pilot.id });
+      const pilotDetails = listPilotAdminDetails();
+      const pilotAsList = pilotDetails.map((detail) => ({
+        id: detail.id,
+        slug: detail.slug,
+        name_ar: detail.name_ar,
+        name_en: detail.name_en,
+        goal: detail.goal,
+        level: detail.level,
+        duration_weeks: detail.duration_weeks,
+        days_per_week: detail.days_per_week,
+        version: detail.version,
+        is_published: detail.is_published,
+        archived_at: detail.archived_at,
+        assignment_count: detail.assignment_count,
+        updated_at: detail.updated_at,
+        training_location: detail.training_location,
+        metadata: detail.metadata,
+        template_contract: (detail.metadata?.template_contract as Record<string, unknown>) ?? null,
+      }));
+      const bySlug = new Map<string, (typeof rows)[number]>();
+      for (const row of rows) bySlug.set(row.slug, row);
+      for (const pilot of pilotAsList) {
+        const existing = bySlug.get(pilot.slug);
+        // Phase 6: DB rows with template_contract take precedence; merge pilot-local only when missing/legacy.
+        if (!existing || !existing.metadata?.template_contract) {
+          bySlug.set(pilot.slug, { ...existing, ...pilot, id: existing?.id ?? pilot.id });
+        }
       }
-    }
-    return [...bySlug.values()].filter((row) => {
-      if (canonicalOnly && !CANONICAL_SLUG_SET.has(row.slug)) return false;
-      const presentation = presentListItem(row);
-      return matchesTemplatePresentation(presentation, {
-        primary_strategy: primaryStrategy || undefined,
-        level: level || undefined,
-        environment: environmentFilter || undefined,
-        days: daysFilter || undefined,
-        status: status || undefined,
-        library_readiness: readinessFilter || undefined,
+      return [...bySlug.values()].filter((row) => {
+        if (canonicalOnly && !CANONICAL_SLUG_SET.has(row.slug)) return false;
+        const presentation = presentListItem(row);
+        return matchesTemplatePresentation(presentation, {
+          primary_strategy: primaryStrategy || undefined,
+          level: level || undefined,
+          environment: environmentFilter || undefined,
+          days: daysFilter || undefined,
+          status: status || undefined,
+          library_readiness: readinessFilter || undefined,
+        });
       });
-    });
     } catch (err) {
       console.error(err);
       return rows;
     }
-  }, [rows, primaryStrategy, level, environmentFilter, daysFilter, status, readinessFilter, canonicalOnly]);
+  }, [
+    rows,
+    primaryStrategy,
+    level,
+    environmentFilter,
+    daysFilter,
+    status,
+    readinessFilter,
+    canonicalOnly,
+  ]);
 
   const canonicalInLibrary = useMemo(
     () => rows.filter((row) => CANONICAL_SLUG_SET.has(row.slug)).length,
@@ -260,7 +286,9 @@ export function ProgramLibraryManager() {
         const weeks =
           item.weeks.length > 0
             ? item.weeks.map((week) =>
-                week.days.length === 7 ? week : { ...week, days: buildSevenDayWeek(item.days_per_week) },
+                week.days.length === 7
+                  ? week
+                  : { ...week, days: buildSevenDayWeek(item.days_per_week) },
               )
             : [emptyProgramWeek(1, item.days_per_week)];
         const next = { ...item, weeks };
@@ -478,15 +506,30 @@ export function ProgramLibraryManager() {
         subtitle="قوالب جاهزة للتعيين من ملف العميل"
         actions={
           <>
-            <button type="button" className="cc-btn cc-btn--primary" onClick={() => openItem("new")}>
+            <button
+              type="button"
+              className="cc-btn cc-btn--primary"
+              onClick={() => openItem("new")}
+            >
               برنامج جديد
             </button>
             {canonicalInLibrary < CANONICAL_TEMPLATE_COUNT ? (
-              <button type="button" className="cc-btn" disabled={syncingCanonical} onClick={runCanonicalSync}>
-                {syncingCanonical ? "جاري الاستيراد…" : `استيراد المعتمدة (${CANONICAL_TEMPLATE_COUNT})`}
+              <button
+                type="button"
+                className="cc-btn"
+                disabled={syncingCanonical}
+                onClick={runCanonicalSync}
+              >
+                {syncingCanonical
+                  ? "جاري الاستيراد…"
+                  : `استيراد المعتمدة (${CANONICAL_TEMPLATE_COUNT})`}
               </button>
             ) : null}
-            <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setShowQaDemo((v) => !v)}>
+            <button
+              type="button"
+              className="cc-btn cc-btn--ghost"
+              onClick={() => setShowQaDemo((v) => !v)}
+            >
               {showQaDemo ? "إخفاء التوصية" : "حالات التوصية"}
             </button>
           </>
@@ -495,7 +538,8 @@ export function ProgramLibraryManager() {
       {syncStatus ? <p className="cc-muted">{syncStatus}</p> : null}
       {canonicalInLibrary < CANONICAL_TEMPLATE_COUNT ? (
         <p className="cc-inline-alert" role="status">
-          في قاعدة البيانات {canonicalInLibrary.toLocaleString("ar-AE")} / {CANONICAL_TEMPLATE_COUNT} قالبًا معتمدًا — استورد الماستر لإظهار الكل.
+          في قاعدة البيانات {canonicalInLibrary.toLocaleString("ar-AE")} /{" "}
+          {CANONICAL_TEMPLATE_COUNT} قالبًا معتمدًا — استورد الماستر لإظهار الكل.
         </p>
       ) : null}
       <AdminConceptKpiRow
@@ -505,7 +549,10 @@ export function ProgramLibraryManager() {
             id: "canonical",
             label: "المعتمدة",
             value: `${canonicalInLibrary.toLocaleString("ar-AE")} / ${CANONICAL_TEMPLATE_COUNT}`,
-            hint: canonicalInLibrary === CANONICAL_TEMPLATE_COUNT ? "جاهزة للتعيين" : "ناقصة في قاعدة البيانات",
+            hint:
+              canonicalInLibrary === CANONICAL_TEMPLATE_COUNT
+                ? "جاهزة للتعيين"
+                : "ناقصة في قاعدة البيانات",
             tone: canonicalInLibrary === CANONICAL_TEMPLATE_COUNT ? "positive" : "neutral",
           },
           {
@@ -520,7 +567,12 @@ export function ProgramLibraryManager() {
       {showQaDemo ? <TemplateRecommendationDemoStates /> : null}
 
       <div className="cc-library-toolbar">
-        <AdminSearchInput value={query} onChange={setQuery} placeholder="اسم البرنامج" label="بحث البرامج" />
+        <AdminSearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="اسم البرنامج"
+          label="بحث البرامج"
+        />
         <button
           type="button"
           className="cc-btn cc-btn--ghost"
@@ -531,121 +583,121 @@ export function ProgramLibraryManager() {
         </button>
       </div>
       {filtersOpen ? (
-      <AdminFilterBar>
-        <label className="cc-filter">
-          الاستراتيجية
-          <select
-            value={primaryStrategy}
-            onChange={(event) => {
-              setPrimaryStrategy(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">الكل</option>
-            {PRIMARY_TRAINING_STRATEGIES.map((item) => (
-              <option key={item} value={item}>
-                {primaryStrategyLabelAr(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="cc-filter">
-          المستوى
-          <select
-            value={level}
-            onChange={(event) => {
-              setLevel(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">الكل</option>
-            {TEMPLATE_LEVELS.map((item) => (
-              <option key={item} value={item}>
-                {item === "BEGINNER" ? "مبتدئ" : item === "INTERMEDIATE" ? "متوسط" : "متقدم"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="cc-filter">
-          المكان
-          <select
-            value={environmentFilter}
-            onChange={(event) => {
-              setEnvironmentFilter(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">الكل</option>
-            {TEMPLATE_ENVIRONMENTS.map((item) => (
-              <option key={item} value={item}>
-                {item === "HOME" ? "منزل" : "صالة"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="cc-filter">
-          الأيام
-          <select
-            value={daysFilter}
-            onChange={(event) => {
-              setDaysFilter(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">الكل</option>
-            {[3, 4, 5].map((days) => (
-              <option key={days} value={String(days)}>
-                {days}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="cc-filter">
-          الحالة
-          <select
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">الكل</option>
-            <option value="draft">مسودة</option>
-            <option value="published">منشور</option>
-            <option value="archived">مؤرشف</option>
-          </select>
-        </label>
-        <label className="cc-filter">
-          جاهزية المكتبة
-          <select
-            value={readinessFilter}
-            onChange={(event) => {
-              setReadinessFilter(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">الكل</option>
-            {LIBRARY_READINESS_STATES.map((item) => (
-              <option key={item} value={item}>
-                {libraryReadinessLabelAr(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="cc-filter">
-          نطاق المكتبة
-          <select
-            value={canonicalOnly ? "canonical" : "all"}
-            onChange={(event) => {
-              setCanonicalOnly(event.target.value === "canonical");
-              setOffset(0);
-            }}
-          >
-            <option value="canonical">المعتمدة فقط ({CANONICAL_TEMPLATE_COUNT})</option>
-            <option value="all">الكل (يشمل النسخ غير المعتمدة)</option>
-          </select>
-        </label>
-      </AdminFilterBar>
+        <AdminFilterBar>
+          <label className="cc-filter">
+            الاستراتيجية
+            <select
+              value={primaryStrategy}
+              onChange={(event) => {
+                setPrimaryStrategy(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="">الكل</option>
+              {PRIMARY_TRAINING_STRATEGIES.map((item) => (
+                <option key={item} value={item}>
+                  {primaryStrategyLabelAr(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cc-filter">
+            المستوى
+            <select
+              value={level}
+              onChange={(event) => {
+                setLevel(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="">الكل</option>
+              {TEMPLATE_LEVELS.map((item) => (
+                <option key={item} value={item}>
+                  {item === "BEGINNER" ? "مبتدئ" : item === "INTERMEDIATE" ? "متوسط" : "متقدم"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cc-filter">
+            المكان
+            <select
+              value={environmentFilter}
+              onChange={(event) => {
+                setEnvironmentFilter(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="">الكل</option>
+              {TEMPLATE_ENVIRONMENTS.map((item) => (
+                <option key={item} value={item}>
+                  {item === "HOME" ? "منزل" : "صالة"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cc-filter">
+            الأيام
+            <select
+              value={daysFilter}
+              onChange={(event) => {
+                setDaysFilter(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="">الكل</option>
+              {[3, 4, 5].map((days) => (
+                <option key={days} value={String(days)}>
+                  {days}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cc-filter">
+            الحالة
+            <select
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="">الكل</option>
+              <option value="draft">مسودة</option>
+              <option value="published">منشور</option>
+              <option value="archived">مؤرشف</option>
+            </select>
+          </label>
+          <label className="cc-filter">
+            جاهزية المكتبة
+            <select
+              value={readinessFilter}
+              onChange={(event) => {
+                setReadinessFilter(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="">الكل</option>
+              {LIBRARY_READINESS_STATES.map((item) => (
+                <option key={item} value={item}>
+                  {libraryReadinessLabelAr(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cc-filter">
+            نطاق المكتبة
+            <select
+              value={canonicalOnly ? "canonical" : "all"}
+              onChange={(event) => {
+                setCanonicalOnly(event.target.value === "canonical");
+                setOffset(0);
+              }}
+            >
+              <option value="canonical">المعتمدة فقط ({CANONICAL_TEMPLATE_COUNT})</option>
+              <option value="all">الكل (يشمل النسخ غير المعتمدة)</option>
+            </select>
+          </label>
+        </AdminFilterBar>
       ) : null}
       {error ? <AdminErrorState message={error} onRetry={() => setOffset(0)} /> : null}
       {loading ? (
@@ -653,7 +705,11 @@ export function ProgramLibraryManager() {
       ) : visibleRows.length === 0 ? (
         <AdminEmptyState
           title="لا قوالب مطابقة"
-          body={rows.length === 0 ? "لا توجد قوالب بعد. أنشئ قالباً جديداً." : "الفلاتر قد تخفي النتائج. غيّر التصفية."}
+          body={
+            rows.length === 0
+              ? "لا توجد قوالب بعد. أنشئ قالباً جديداً."
+              : "الفلاتر قد تخفي النتائج. غيّر التصفية."
+          }
         />
       ) : (
         <div className="tpl-card-grid" aria-label="قائمة قوالب البرامج">
@@ -675,7 +731,12 @@ export function ProgramLibraryManager() {
           })}
         </div>
       )}
-      <AdminPagination offset={offset} pageSize={ADMIN_LIBRARY_MAX_PAGE_SIZE} total={total} onPage={setOffset} />
+      <AdminPagination
+        offset={offset}
+        pageSize={ADMIN_LIBRARY_MAX_PAGE_SIZE}
+        total={total}
+        onPage={setOffset}
+      />
       <AdminLibraryDialogs request={confirm} onClose={() => setConfirm(null)} />
     </>
   );

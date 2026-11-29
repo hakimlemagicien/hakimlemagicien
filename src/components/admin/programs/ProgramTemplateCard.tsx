@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { AdminLibraryStatusBadge } from "@/components/admin/AdminLibraryKit";
 import type { TemplatePresentation } from "@/lib/admin/admin-template-ui";
 import type { AdminProgramListItem } from "@/lib/admin/admin-programs-api";
+import { templateCoverSrc, templateRowStrategy } from "@/lib/admin/template-cover";
 
 type Props = {
   row: AdminProgramListItem;
@@ -52,7 +53,9 @@ export function ProgramTemplateCard({
   return (
     <article
       ref={rootRef}
-      className={["tpl-card", menuOpen ? "is-open" : "", selected ? "is-selected" : ""].filter(Boolean).join(" ")}
+      className={["tpl-card", menuOpen ? "is-open" : "", selected ? "is-selected" : ""]
+        .filter(Boolean)
+        .join(" ")}
     >
       <button
         type="button"
@@ -61,6 +64,7 @@ export function ProgramTemplateCard({
         aria-controls={menuId}
         onClick={() => setMenuOpen((open) => !open)}
       >
+        <TemplateCover strategy={presentation.primary_strategy ?? templateRowStrategy(row)} />
         <span className="tpl-card__title-block">
           <strong className="tpl-card__title">{presentation.name}</strong>
           <AdminLibraryStatusBadge
@@ -74,14 +78,34 @@ export function ProgramTemplateCard({
       </button>
 
       {menuOpen ? (
-        <div id={menuId} className="tpl-card__menu" role="menu" aria-label={`خيارات ${presentation.name}`}>
-          <button type="button" role="menuitem" className="tpl-card__menu-item" onClick={() => run(onOpen)}>
+        <div
+          id={menuId}
+          className="tpl-card__menu"
+          role="menu"
+          aria-label={`خيارات ${presentation.name}`}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="tpl-card__menu-item"
+            onClick={() => run(onOpen)}
+          >
             تعديل القالب
           </button>
-          <button type="button" role="menuitem" className="tpl-card__menu-item" onClick={() => run(onPreview)}>
+          <button
+            type="button"
+            role="menuitem"
+            className="tpl-card__menu-item"
+            onClick={() => run(onPreview)}
+          >
             معاينة لعميل
           </button>
-          <button type="button" role="menuitem" className="tpl-card__menu-item" onClick={() => run(onNewVersion)}>
+          <button
+            type="button"
+            role="menuitem"
+            className="tpl-card__menu-item"
+            onClick={() => run(onNewVersion)}
+          >
             نسخة جديدة
           </button>
           {onArchive ? (
@@ -97,5 +121,15 @@ export function ProgramTemplateCard({
         </div>
       ) : null}
     </article>
+  );
+}
+
+/** Small cover picture: same goal imagery the client sees, so templates are recognisable at a glance. */
+export function TemplateCover({ strategy }: { strategy: string | null | undefined }) {
+  const src = templateCoverSrc(strategy);
+  return (
+    <span className="tpl-cover" aria-hidden="true">
+      {src ? <img src={src} alt="" loading="lazy" decoding="async" width={56} height={56} /> : null}
+    </span>
   );
 }
