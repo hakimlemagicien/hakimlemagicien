@@ -5,8 +5,9 @@ import { FeatureCheck, featureCheckToneForPlan } from "@/components/platform/upg
 import { PlanActivateBlock } from "@/components/platform/upgrade/PlanActivateBlock";
 import { UpgradeContextHeader, UpgradeSurfaceLink } from "@/components/platform/upgrade/upgrade-ui";
 import { ACTIVATE_PROGRAM_CTA } from "@/lib/pricing-presentation";
-import { getPublicPaidTiers } from "@/lib/payments/catalog";
+import { getDisplayPaidTiers } from "@/lib/payments/catalog";
 import { useUpgradeFlow } from "./UpgradeContext";
+import { UpgradeTopStrip } from "./UpgradeTopStrip";
 
 const backdropMotion = {
   initial: { opacity: 0 },
@@ -73,8 +74,11 @@ export function MembershipUpgradeSheet() {
                 {ACTIVATE_PROGRAM_CTA} — صفحة الباقات الكاملة
               </UpgradeSurfaceLink>
 
+              <UpgradeTopStrip onAction={closeUpgrade} />
+
               <div className="platform-upgrade-dialog__plans">
-                {getPublicPaidTiers().map((plan, index) => {
+                {getDisplayPaidTiers().map((plan, index) => {
+                  const vip = plan.id === "vip";
                   const motionProps = {
                     initial: { opacity: 0, y: 18, scale: 0.97 },
                     animate: { opacity: 1, y: 0, scale: 1 },
@@ -90,8 +94,17 @@ export function MembershipUpgradeSheet() {
                     <motion.article
                       key={plan.id}
                       {...motionProps}
-                      className={`relative overflow-hidden rounded-[20px] bg-white p-4 text-center shadow-[0_12px_28px_-18px_rgba(15,23,42,0.22)] ${
-                        plan.popular ? "border-2 border-[#5C9E54]" : "border border-[#E8E4DE]"
+                      style={
+                        vip
+                          ? { background: "#17130F", border: "1px solid rgba(212,175,120,.55)" }
+                          : undefined
+                      }
+                      className={`relative overflow-hidden rounded-[20px] p-4 text-center shadow-[0_12px_28px_-18px_rgba(15,23,42,0.22)] ${
+                        vip
+                          ? ""
+                          : plan.popular
+                            ? "border-2 border-[#5C9E54] bg-white"
+                            : "border border-[#E8E4DE] bg-white"
                       }`}
                     >
                       {plan.popular ? (
@@ -101,10 +114,20 @@ export function MembershipUpgradeSheet() {
                         </span>
                       ) : null}
 
-                      <h3 className="font-[Tajawal] text-[18px] font-extrabold text-[#0F172A]">
+                      {vip ? (
+                        <span className="absolute left-0 top-3 inline-flex items-center gap-1 rounded-r-md bg-gradient-to-l from-[#D4AF78] to-[#F0D9A8] px-2.5 py-1 font-[Tajawal] text-[10px] font-bold text-[#1A140C]">
+                          <Crown className="h-3 w-3" aria-hidden />
+                          مقاعد محدودة
+                        </span>
+                      ) : null}
+                      <h3
+                        className={`font-[Tajawal] text-[18px] font-extrabold ${vip ? "text-[#F0D9A8]" : "text-[#0F172A]"}`}
+                      >
                         {plan.name}
                       </h3>
-                      <p className="mt-0.5 font-[Tajawal] text-[12px] font-medium text-[#64748B]">
+                      <p
+                        className={`mt-0.5 font-[Tajawal] text-[12px] font-medium ${vip ? "text-white/65" : "text-[#64748B]"}`}
+                      >
                         {plan.tagline}
                       </p>
 

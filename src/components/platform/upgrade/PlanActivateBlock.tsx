@@ -3,11 +3,17 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { isPublicPaidTier } from "@/lib/payments/catalog";
+import { SITE_WHATSAPP_URL } from "@/lib/site-legal";
+import { useWelcomeOffer } from "@/hooks/useWelcomeOffer";
 import {
   ACTIVATE_PROGRAM_CTA,
   formatIllustrativeDaily,
   formatOfficialTotal,
   formatSavings,
+  effectivePrice,
+  formatMonthly,
+  VIP_MONTHLY_SEATS,
+  type EffectivePrice,
   type PaidTierCatalog,
   type SubscriptionTermMonths,
   type SubscriptionTermOffer,
@@ -16,45 +22,56 @@ import { cn } from "@/lib/utils";
 
 function BaseTermPrice({
   offer,
+  price,
   compact,
   vip,
 }: {
   offer: SubscriptionTermOffer;
+  price: EffectivePrice;
   compact?: boolean;
   vip?: boolean;
 }) {
-  const daily = formatIllustrativeDaily(offer.totalPrice, offer.duration.days);
-
+  const daily = formatIllustrativeDaily(price.total, offer.duration.days);
+  const mute = vip ? "text-white/55" : "text-[#64748B]";
   return (
     <div className={cn("text-center", compact ? "mt-4" : "mt-5")}>
-      <div
-        className={cn(
-          "font-[Tajawal] font-black leading-none tracking-tight",
-          compact ? "text-[26px]" : "text-[34px]",
-          vip
-            ? "bg-gradient-to-l from-[#F0D9A8] via-[#FFF3D6] to-[#D4AF78] bg-clip-text text-transparent"
-            : "text-[#0F172A]",
-        )}
-      >
-        {formatOfficialTotal(offer.totalPrice)}
+      {price.savePctVsMonthly && price.savePctVsMonthly > 0 ? (
+        <span className="mb-1.5 inline-block rounded-full bg-[#5C9E54]/12 px-2.5 py-0.5 font-[Tajawal] text-[11px] font-extrabold text-[#3F7D38]">
+          وفّر {price.savePctVsMonthly}% مقارنة بالدفع شهرياً
+        </span>
+      ) : null}
+      <div className="flex items-baseline justify-center gap-1.5" dir="ltr">
+        {price.discounted ? (
+          <s className={cn("font-[Tajawal] text-[14px] font-bold", mute)}>
+            {formatMonthly(price.regularMonthly)}
+          </s>
+        ) : null}
+        <span
+          className={cn(
+            "font-[Tajawal] font-black leading-none tracking-tight",
+            compact ? "text-[30px]" : "text-[36px]",
+            vip
+              ? "bg-gradient-to-l from-[#F0D9A8] via-[#FFF3D6] to-[#D4AF78] bg-clip-text text-transparent"
+              : "text-[#0F172A]",
+          )}
+        >
+          {formatMonthly(price.monthly)}
+        </span>
+        <span className={cn("font-[Tajawal] text-[13px] font-bold", mute)}>/ شهر</span>
       </div>
       <p
         className={cn(
-          "mt-1.5 font-[Tajawal] text-[13px] font-bold",
+          "mt-1.5 font-[Tajawal] text-[12px] font-bold",
           vip ? "text-[#F0D9A8]/90" : "text-[#0F172A]/80",
         )}
       >
-        {offer.duration.label}
+        تُدفع {formatOfficialTotal(price.total)} مرة واحدة لمدة {offer.duration.label}
+        {price.discounted ? (
+          <s className={cn("ms-1 font-medium", mute)}>{formatOfficialTotal(price.regularTotal)}</s>
+        ) : null}
       </p>
       {daily ? (
-        <p
-          className={cn(
-            "mt-1 font-[Tajawal] text-[12px] font-medium",
-            vip ? "text-white/55" : "text-[#64748B]",
-          )}
-        >
-          {daily}
-        </p>
+        <p className={cn("mt-0.5 font-[Tajawal] text-[11px] font-medium", mute)}>{daily}</p>
       ) : null}
     </div>
   );
@@ -62,19 +79,26 @@ function BaseTermPrice({
 
 function SixMonthUpsell({
   offer,
+  price,
   selected,
   onToggle,
   compact,
   vip,
 }: {
   offer: SubscriptionTermOffer;
+  price: EffectivePrice;
   selected: boolean;
   onToggle: () => void;
   compact?: boolean;
   vip?: boolean;
 }) {
-  const daily = formatIllustrativeDaily(offer.totalPrice, offer.duration.days);
-  const savings = offer.savingsUsd ? formatSavings(offer.savingsUsd, offer.savingsNote) : null;
+  const daily = `${formatOfficialTotal(price.total)} مرة واحدة`;
+  const savings =
+    price.savePctVsMonthly && price.savePctVsMonthly > 0
+      ? `وفّر ${price.savePctVsMonthly}% مقارنة بالدفع شهرياً`
+      : offer.savingsUsd
+        ? formatSavings(offer.savingsUsd, offer.savingsNote)
+        : null;
 
   return (
     <motion.button
@@ -144,7 +168,8 @@ function SixMonthUpsell({
                   : "text-[#0F172A]",
               )}
             >
-              {formatOfficialTotal(offer.totalPrice)}
+              {formatMonthly(price.monthly)}
+              <span className="text-[11px] font-bold opacity-70"> / شهر</span>
             </span>
             {daily ? (
               <span
@@ -205,6 +230,10 @@ export function PlanActivateBlock({
   const [selectedMonths, setSelectedMonths] = useState<SubscriptionTermMonths>(3);
 
   const selectedOffer = selectedMonths === 6 && term6 ? term6 : term3;
+  const welcome = useWelcomeOffer();
+  const price3 = effectivePrice(plan.id, term3.months, welcome.active);
+  const price6 = term6 ? effectivePrice(plan.id, term6.months, welcome.active) : null;
+  const selectedPrice = selectedMonths === 6 && price6 ? price6 : price3;
 
   const isVip = plan.id === "vip";
   const isPremium = plan.id === "premium";
@@ -224,13 +253,14 @@ export function PlanActivateBlock({
 
   return (
     <div>
-      <BaseTermPrice offer={term3} compact={compact} vip={isVip} />
+      <BaseTermPrice offer={term3} price={price3} compact={compact} vip={isVip} />
 
       <AnimatePresence initial={false}>
         {upsellOpen && term6 ? (
           <SixMonthUpsell
             key="six-month-upsell"
             offer={term6}
+            price={price6!}
             selected={selectedMonths === 6}
             compact={compact}
             vip={isVip}
@@ -240,16 +270,7 @@ export function PlanActivateBlock({
       </AnimatePresence>
 
       {!upsellOpen ? (
-        isVip ? (
-          <p
-            className={cn(
-              "mt-4 rounded-xl border border-[#D4AF78]/35 bg-white/5 px-3 py-2.5 text-center font-[Tajawal] text-[12px] font-semibold text-[#F0D9A8]",
-              compact ? "mt-4" : "mt-5",
-            )}
-          >
-            باقة VIP متاحة بدعوة خاصة فقط
-          </p>
-        ) : (
+        <>
           <button
             type="button"
             onClick={() => {
@@ -258,9 +279,37 @@ export function PlanActivateBlock({
             }}
             className={cn(ctaClass, compact ? "mt-4" : "mt-5")}
           >
-            {ACTIVATE_PROGRAM_CTA}
+            {isVip ? "احجز مقعدك في VIP" : ACTIVATE_PROGRAM_CTA}
           </button>
-        )
+          {isVip ? (
+            <p className="mt-1.5 text-center font-[Tajawal] text-[10px] font-semibold text-[#F0D9A8]/80">
+              {VIP_MONTHLY_SEATS} مقعداً فقط كل شهر
+            </p>
+          ) : null}
+        </>
+      ) : isVip ? (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+          className={cn(compact ? "mt-3" : "mt-4")}
+        >
+          <a
+            href={`${SITE_WHATSAPP_URL}?text=${encodeURIComponent(
+              `مرحباً كوتش حكيم 👋\nأريد حجز مقعد في باقة VIP لمدة ${selectedOffer.duration.label} (${formatOfficialTotal(selectedPrice.total)}) في MAAKFIT.`,
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onActivated}
+            className={ctaClass}
+          >
+            احجز مقعدك عبر واتساب
+          </a>
+          <p className="mt-1.5 text-center font-[Tajawal] text-[10px] font-medium text-white/50">
+            {formatOfficialTotal(selectedPrice.total)} · {selectedOffer.duration.label} — يؤكد حكيم
+            المقعد ويرسل طريقة الدفع
+          </p>
+        </motion.div>
       ) : isPublicPlan ? (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -282,7 +331,7 @@ export function PlanActivateBlock({
               isVip ? "text-white/50" : "text-[#94A3B8]",
             )}
           >
-            {formatOfficialTotal(selectedOffer.totalPrice)} · {selectedOffer.duration.label}
+            {formatOfficialTotal(selectedPrice.total)} · {selectedOffer.duration.label}
             {selectedMonths === 3 ? " — السعر الأساسي" : " — عرض أفضل قيمة"}
           </p>
         </motion.div>

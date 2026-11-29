@@ -25,6 +25,8 @@ const QUIZ_STEPS = [
   "bodyType",
   "femaleBodyType",
   "trainingEnvironment",
+  "trainingDays",
+  "trainingLevel",
   "analysis",
   "contact",
   "congrats",
@@ -78,6 +80,8 @@ function applySnapshot(
     setInvestment: (v: string | undefined) => void;
     setBodyType: (v: string | undefined) => void;
     setTrainingEnvironment: (v: "home" | "gym" | "anywhere" | undefined) => void;
+    setTrainingDaysPerWeek: (v: number | undefined) => void;
+    setTrainingLevel: (v: string | undefined) => void;
     setUserLocation: (v: "dubai" | "remote" | null) => void;
     setSelectedTierId: (v: "transform" | "pro" | "vip") => void;
   },
@@ -97,6 +101,8 @@ function applySnapshot(
   setters.setInvestment(saved.investment);
   setters.setBodyType(saved.bodyType);
   setters.setTrainingEnvironment(saved.trainingEnvironment);
+  setters.setTrainingDaysPerWeek(saved.trainingDaysPerWeek);
+  setters.setTrainingLevel(saved.trainingLevel);
   setters.setUserLocation(saved.userLocation);
   setters.setSelectedTierId(saved.selectedTierId);
 }
@@ -128,6 +134,8 @@ export function useQuizProgress() {
   const [investment, setInvestment] = useState<string | undefined>();
   const [bodyType, setBodyType] = useState<string | undefined>();
   const [trainingEnvironment, setTrainingEnvironment] = useState<"home" | "gym" | "anywhere" | undefined>();
+  const [trainingDaysPerWeek, setTrainingDaysPerWeek] = useState<number | undefined>();
+  const [trainingLevel, setTrainingLevel] = useState<string | undefined>();
   const [userLocation, setUserLocation] = useState<"dubai" | "remote" | null>(null);
   const [selectedTierId, setSelectedTierId] = useState<"transform" | "pro" | "vip">("transform");
 
@@ -192,6 +200,8 @@ export function useQuizProgress() {
             setInvestment,
             setBodyType,
             setTrainingEnvironment,
+            setTrainingDaysPerWeek,
+            setTrainingLevel,
             setUserLocation,
             setSelectedTierId,
           });
@@ -237,6 +247,8 @@ export function useQuizProgress() {
       investment,
       bodyType,
       trainingEnvironment,
+      trainingDaysPerWeek,
+      trainingLevel,
       userLocation,
       selectedTierId,
     };
@@ -260,6 +272,8 @@ export function useQuizProgress() {
     investment,
     bodyType,
     trainingEnvironment,
+    trainingDaysPerWeek,
+    trainingLevel,
     userLocation,
     selectedTierId,
   ]);
@@ -301,6 +315,10 @@ export function useQuizProgress() {
     setBodyType,
     trainingEnvironment,
     setTrainingEnvironment,
+    trainingDaysPerWeek,
+    setTrainingDaysPerWeek,
+    trainingLevel,
+    setTrainingLevel,
     userLocation,
     setUserLocation,
     selectedTierId,

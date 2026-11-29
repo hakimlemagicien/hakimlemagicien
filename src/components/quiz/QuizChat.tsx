@@ -37,6 +37,8 @@ export type QuizChatAppStep =
   | "bodyType"
   | "femaleBodyType"
   | "trainingEnvironment"
+  | "trainingDays"
+  | "trainingLevel"
   | "analysis"
   | "contact"
   | "congrats";
@@ -55,6 +57,8 @@ export const QUIZ_CHAT_STEPS: ReadonlySet<string> = new Set<QuizChatAppStep>([
   "bodyType",
   "femaleBodyType",
   "trainingEnvironment",
+  "trainingDays",
+  "trainingLevel",
   "analysis",
   "contact",
   "congrats",
@@ -90,6 +94,8 @@ export type QuizChatProps = {
     investment?: string;
     bodyType?: string;
     trainingEnvironment?: "home" | "gym" | "anywhere";
+    trainingDaysPerWeek?: number;
+    trainingLevel?: string;
     userName: string;
   };
   setters: {
@@ -104,6 +110,8 @@ export type QuizChatProps = {
     setInvestment: (v: string) => void;
     setBodyType: (v: string) => void;
     setTrainingEnvironment: (v: "home" | "gym") => void;
+    setTrainingDaysPerWeek: (v: number) => void;
+    setTrainingLevel: (v: string) => void;
   };
   options: {
     genderImages: Record<Gender, string>;
@@ -132,6 +140,8 @@ type ChatStep =
   | "investment"
   | "body"
   | "env"
+  | "days"
+  | "level"
   | "analysis"
   | "contact"
   | "done";
@@ -147,6 +157,8 @@ const CHAT_ORDER: ChatStep[] = [
   "investment",
   "body",
   "env",
+  "days",
+  "level",
   "analysis",
   "contact",
   "done",
@@ -164,6 +176,8 @@ const QUESTION_STEPS: ChatStep[] = [
   "investment",
   "body",
   "env",
+  "days",
+  "level",
   "contact",
 ];
 
@@ -180,6 +194,10 @@ function toChat(step: QuizChatAppStep): ChatStep {
       return "body";
     case "trainingEnvironment":
       return "env";
+    case "trainingDays":
+      return "days";
+    case "trainingLevel":
+      return "level";
     case "congrats":
       return "done";
     default:
@@ -198,6 +216,10 @@ function toApp(step: ChatStep, gender: Gender | null): QuizChatAppStep {
       return female ? "femaleBodyType" : "bodyType";
     case "env":
       return "trainingEnvironment";
+    case "days":
+      return "trainingDays";
+    case "level":
+      return "trainingLevel";
     case "done":
       return "congrats";
     default:
@@ -211,6 +233,34 @@ type Item =
   | { key: string; kind: "card"; tone?: "dark" | "soft" | "plain"; body: ReactNode };
 
 type ContactPhase = "name" | "email" | "phone" | "saving";
+
+const TRAINING_DAY_OPTIONS = [2, 3, 4, 5, 6] as const;
+
+function daysPhrase(d: number): string {
+  return d === 2 ? "يومان" : `${d} أيام`;
+}
+
+const DAYS_REACT: Record<number, string> = {
+  2: "يومان بانتظام أفضل من خمسة بلا التزام 👌 سأجعل كل حصة تحسب.",
+  3: "3 أيام توازن ممتاز بين التمرين والراحة 💪",
+  4: "4 أيام رقم قوي 🔥 سأوزّع العضلات بذكاء.",
+  5: "5 أيام! التزام عالي 🔥 سأضمن لك وقت راحة كافي.",
+  6: "6 أيام مستوى محترف 🏆 سأوزّع الحمل حتى يستشفي جسمك.",
+};
+
+const LEVEL_OPTIONS: QuizChatOption[] = [
+  { id: "beginner", label: "مبتدئ", desc: "جديد على التمرين أو أقل من 6 أشهر بانتظام" },
+  { id: "intermediate", label: "متوسط", desc: "أتمرّن بانتظام من 6 أشهر إلى سنتين" },
+  { id: "advanced", label: "متقدم", desc: "أتمرّن بانتظام أكثر من سنتين وأعرف التمارين جيداً" },
+];
+
+const LEVEL_EMOJI: Record<string, string> = { beginner: "🌱", intermediate: "💪", advanced: "🏆" };
+
+const LEVEL_REACT: Record<string, string> = {
+  beginner: "بداية ممتازة 🌱 سأبدأ بأساس صحيح وأرفع المستوى خطوة بخطوة.",
+  intermediate: "رائع 💪 سأعطيك برنامجاً يناسب خبرتك ويكسر الثبات.",
+  advanced: "ممتاز 🏆 برنامج بحجم وكثافة تناسب مستواك.",
+};
 
 const ACTIVITY_EMOJI: Record<string, string> = {
   sedentary: "🛋️",
@@ -315,7 +365,8 @@ function mapGoal(goalId: string): CaloriePreviewGoal {
   return "maintain";
 }
 
-function trainingDays(activity: string | undefined): number {
+function trainingDays(activity: string | undefined, chosen?: number): number {
+  if (chosen && chosen >= 2 && chosen <= 6) return chosen;
   if (activity === "sedentary" || activity === "light") return 3;
   if (activity === "moderate") return 4;
   return 5;
@@ -429,7 +480,7 @@ export function QuizChat(props: QuizChatProps) {
       case "gender":
         return [
           coach("أهلاً 👋 أنا حكيم، مدربك الشخصي."),
-          coach("سأسألك 11 سؤالاً سريعاً، وبعدها أجهّز خطتك على مقاسك."),
+          coach(`سأسألك ${QUESTION_STEPS.length} سؤالاً سريعاً، وبعدها أجهّز خطتك على مقاسك.`),
           coach("نبدأ: هل أنت رجل أم امرأة؟", true),
         ];
       case "goal":
@@ -455,7 +506,11 @@ export function QuizChat(props: QuizChatProps) {
       case "body":
         return [coach("أي شكل أقرب لجسمك الآن؟", true), coach("كن صريحاً، لا أحد يرى هذا غيري 😉")];
       case "env":
-        return [coach("وأخيراً للتمرين: أين ستتدرب؟", true)];
+        return [coach("للتمرين: أين ستتدرب؟", true)];
+      case "days":
+        return [coach("كم يوماً تستطيع أن تتمرن في الأسبوع؟", true)];
+      case "level":
+        return [coach("وأخيراً: ما مستوى خبرتك في التمرين؟", true)];
       case "contact":
         if (phase === "email")
           return [coach("بريدك الإلكتروني؟ أرسل لك عليه رمزاً لفتح خطتك.", true)];
@@ -513,6 +568,14 @@ export function QuizChat(props: QuizChatProps) {
       case "env": {
         const o = findOption(options.environments, answers.trainingEnvironment);
         return o ? me(o.label, o.image) : null;
+      }
+      case "days":
+        return answers.trainingDaysPerWeek
+          ? me(`${daysPhrase(answers.trainingDaysPerWeek)} في الأسبوع`)
+          : null;
+      case "level": {
+        const o = findOption(LEVEL_OPTIONS, answers.trainingLevel);
+        return o ? me(o.label) : null;
       }
       default:
         return null;
@@ -611,6 +674,12 @@ export function QuizChat(props: QuizChatProps) {
               : "النادي 🏋️ سنستغل كل الأجهزة.",
           ),
         ];
+      case "days": {
+        const d = Number(value ?? answers.trainingDaysPerWeek);
+        return [coach(DAYS_REACT[d] ?? "تمام 👌")];
+      }
+      case "level":
+        return [coach(LEVEL_REACT[value ?? answers.trainingLevel ?? ""] ?? "تمام 👌")];
       default:
         return [];
     }
@@ -623,7 +692,10 @@ export function QuizChat(props: QuizChatProps) {
     body: (
       <>
         <strong className="qchat-card__mile">🔥 نصف الطريق!</strong>
-        <span className="qchat-card__s">بقي 5 أسئلة فقط و{say("خطتك")} جاهزة</span>
+        <span className="qchat-card__s">
+          بقي {QUESTION_STEPS.length - QUESTION_STEPS.indexOf("challenge") - 1} أسئلة فقط و
+          {say("خطتك")} جاهزة
+        </span>
       </>
     ),
   });
@@ -653,7 +725,10 @@ export function QuizChat(props: QuizChatProps) {
             ) : null}
             <div>
               <span>أيام التمرين</span>
-              <b>{trainingDays(answers.activityLevel)} أيام أسبوعياً</b>
+              <b>
+                {daysPhrase(trainingDays(answers.activityLevel, answers.trainingDaysPerWeek))}{" "}
+                أسبوعياً
+              </b>
             </div>
             <div>
               <span>المكان</span>
@@ -794,6 +869,12 @@ export function QuizChat(props: QuizChatProps) {
       case "env":
         setters.setTrainingEnvironment(value as "home" | "gym");
         break;
+      case "days":
+        setters.setTrainingDaysPerWeek(Number(value));
+        break;
+      case "level":
+        setters.setTrainingLevel(value);
+        break;
     }
     later(() => {
       play(reactFor(cs, value), () => {
@@ -913,7 +994,7 @@ export function QuizChat(props: QuizChatProps) {
     const index = CHAT_ORDER.indexOf(chatStep);
     if (index <= 0 || chatStep === "done") return;
     let prev = CHAT_ORDER[index - 1];
-    if (prev === "analysis") prev = "env";
+    if (prev === "analysis") prev = "level";
     askedRef.current = null;
     goToStep(toApp(prev, answers.gender));
   };
@@ -938,7 +1019,7 @@ export function QuizChat(props: QuizChatProps) {
     chatStep === "done"
       ? 100
       : chatStep === "analysis"
-        ? (10 / 11) * 100
+        ? ((QUESTION_STEPS.length - 1) / QUESTION_STEPS.length) * 100
         : ((questionIndex + 1) / QUESTION_STEPS.length) * 100;
   const counter =
     chatStep === "done"
@@ -1169,6 +1250,53 @@ export function QuizChat(props: QuizChatProps) {
                 <span className="qchat-opt__label">{o.label}</span>
               </button>
             ))}
+          </div>
+        ) : null}
+
+        {dock === "days" ? (
+          <div className="qchat-days" role="group" aria-label="أيام التمرين في الأسبوع">
+            {TRAINING_DAY_OPTIONS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                className={`qchat-day${answers.trainingDaysPerWeek === d ? " is-on" : ""}`}
+                onClick={() =>
+                  answer(
+                    "days",
+                    String(d),
+                    `${daysPhrase(d)} في الأسبوع`,
+                    undefined,
+                    d >= 5 ? "🔥" : "💪",
+                  )
+                }
+              >
+                <b>{d}</b>
+                <small>{d === 2 ? "يومان" : "أيام"}</small>
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {dock === "level" ? (
+          <div className="qchat-dock__scroll">
+            <div className="qchat-list">
+              {LEVEL_OPTIONS.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  className="qchat-li"
+                  onClick={() => answer("level", o.id, o.label, undefined, LEVEL_EMOJI[o.id])}
+                >
+                  <span className="qchat-li__emoji" aria-hidden>
+                    {LEVEL_EMOJI[o.id]}
+                  </span>
+                  <span>
+                    <b>{o.label}</b>
+                    {o.desc ? <small>{o.desc}</small> : null}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
 

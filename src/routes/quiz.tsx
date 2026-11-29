@@ -148,7 +148,7 @@ export const Route = createFileRoute("/quiz")({
 });
 
 const FONT = "'Tajawal', sans-serif";
-type Step = "loading" | "gender" | "goals" | "femaleGoals" | "age" | "measure" | "activity" | "challenge" | "femaleChallenge" | "injuries" | "investment" | "bodyType" | "femaleBodyType" | "trainingEnvironment" | "analysis" | "contact" | "congrats" | "reveal" | "verifyEmail" | "createPassword" | "profilePhoto" | "platformWelcome" | "trainingType" | "pricing" | "pricingDubai" | "offlinePackages" | "payment";
+type Step = "loading" | "gender" | "goals" | "femaleGoals" | "age" | "measure" | "activity" | "challenge" | "femaleChallenge" | "injuries" | "investment" | "bodyType" | "femaleBodyType" | "trainingEnvironment" | "trainingDays" | "trainingLevel" | "analysis" | "contact" | "congrats" | "reveal" | "verifyEmail" | "createPassword" | "profilePhoto" | "platformWelcome" | "trainingType" | "pricing" | "pricingDubai" | "offlinePackages" | "payment";
 
 export function QuizPage() {
   const {
@@ -188,6 +188,10 @@ export function QuizPage() {
     setBodyType,
     trainingEnvironment,
     setTrainingEnvironment,
+    trainingDaysPerWeek,
+    setTrainingDaysPerWeek,
+    trainingLevel,
+    setTrainingLevel,
     setUserLocation,
     selectedTierId,
     setSelectedTierId,
@@ -213,6 +217,8 @@ export function QuizPage() {
     investment,
     bodyType,
     trainingEnvironment,
+    trainingDaysPerWeek,
+    trainingLevel,
   };
 
   const totalSteps = QUIZ_PROGRESS_TOTAL;
@@ -261,6 +267,8 @@ export function QuizPage() {
             investment,
             bodyType,
             trainingEnvironment,
+            trainingDaysPerWeek,
+            trainingLevel,
             userName,
           }}
           setters={{
@@ -275,6 +283,8 @@ export function QuizPage() {
             setInvestment,
             setBodyType,
             setTrainingEnvironment,
+            setTrainingDaysPerWeek,
+            setTrainingLevel,
           }}
           options={getQuizChatOptions()}
         />

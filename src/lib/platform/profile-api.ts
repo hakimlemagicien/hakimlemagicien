@@ -40,6 +40,7 @@ export type TrainingProfileSnapshot = {
     bodyType?: string | null;
     investment?: string | null;
     trainingDaysPerWeek?: number | null;
+    trainingLevel?: string | null;
     trainingEnvironment?: "home" | "gym" | "anywhere" | null;
     selectedTierId?: string | null;
   };
@@ -163,6 +164,7 @@ export async function fetchMyTrainingProfile(): Promise<TrainingProfileSnapshot 
             : null,
       trainingEnvironment:
         envRaw === "home" || envRaw === "gym" || envRaw === "anywhere" ? envRaw : null,
+      trainingLevel: typeof answers.trainingLevel === "string" ? answers.trainingLevel : null,
       selectedTierId:
         typeof answers.selectedTierId === "string"
           ? answers.selectedTierId

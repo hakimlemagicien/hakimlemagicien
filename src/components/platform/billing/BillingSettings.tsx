@@ -118,7 +118,7 @@ export function BillingSettings() {
         <Row label="الباقة الحالية" value={getMembershipTierLabel((billing?.plan as MembershipTier) || "free")} />
         <Row
           label="مدة الفوترة"
-          value={billing?.billingPeriodMonths ? `${billing.billingPeriodMonths} أشهر` : paid ? "—" : "—"}
+          value={billing?.billingPeriodMonths ? (Number(billing.billingPeriodMonths) === 1 ? "شهر واحد" : `${billing.billingPeriodMonths} أشهر`) : paid ? "—" : "—"}
         />
         <Row label="السعر" value={displayPrice} />
         <Row label="حالة الاشتراك" value={billingStatusLabel(lifecycle)} />
@@ -219,7 +219,7 @@ export function BillingSettings() {
                   <tr key={row.id} className="border-t border-border/60">
                     <td className="px-3 py-2">{formatBillingDate(row.paidAt ?? row.createdAt)}</td>
                     <td className="px-3 py-2">{getMembershipTierLabel(row.tier as MembershipTier)}</td>
-                    <td className="px-3 py-2">{row.billingPeriodMonths ? `${row.billingPeriodMonths} أشهر` : "—"}</td>
+                    <td className="px-3 py-2">{row.billingPeriodMonths ? (row.billingPeriodMonths === 1 ? "شهر واحد" : `${row.billingPeriodMonths} أشهر`) : "—"}</td>
                     <td className="px-3 py-2">
                       {formatBillingPrice(row.tier, row.amount, row.currency)}
                     </td>

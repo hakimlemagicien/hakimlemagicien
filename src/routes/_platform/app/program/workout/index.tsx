@@ -18,8 +18,8 @@ import { PlatformStack } from "@/components/platform/layout/PlatformLayout";
 import { WorkoutStickyStartBar } from "@/components/platform/workout/WorkoutStickyStartBar";
 import {
   FreeSessionStructureLock,
-  FreeTrainingPromoVideo,
 } from "@/components/platform/workout/FreeTrainingMembershipPreview";
+import { ProgramRevealCard } from "@/components/platform/workout/ProgramRevealCard";
 import { WorkoutCalendarOverlay } from "@/components/platform/workout/WorkoutCalendarOverlay";
 import {
   ExerciseLockedCard,
@@ -1457,9 +1457,23 @@ function WorkoutDayPage() {
 
       {showWeeklySchedule ? (
         <>
-          {freePreview ? (
-            <FreeTrainingPromoVideo
+          {freePreview && assignedPreviewQuery.data ? (
+            <ProgramRevealCard
               className={cn(WORKOUT_SECTION_PULL.step1, WORKOUT_CARD_BLEED)}
+              goalLabel={goalLabel}
+              answers={trainingQuery.data?.answers}
+              trainingDays={
+                assignedPreviewQuery.data.days.filter(
+                  (day) => day.day_type !== "rest" && day.exercise_count > 0,
+                ).length
+              }
+              weekExercises={assignedPreviewQuery.data.days.reduce(
+                (sum, day) => sum + (day.day_type === "rest" ? 0 : day.exercise_count),
+                0,
+              )}
+              durationWeeks={assignedPreviewQuery.data.assignment?.duration_weeks ?? null}
+              safetyAdjusted={assignedPreviewQuery.data.safetyAdjusted}
+              onSeeIncluded={openTrainingUpgrade}
             />
           ) : null}
           <section

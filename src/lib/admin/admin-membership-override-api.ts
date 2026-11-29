@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const MEMBERSHIP_OVERRIDE_TIERS = ["free", "essential", "premium", "vip"] as const;
 export type MembershipOverrideTier = (typeof MEMBERSHIP_OVERRIDE_TIERS)[number];
 
-export const MEMBERSHIP_OVERRIDE_PERIODS = [3, 6] as const;
+/** 1 = PLUS trial month (essential only — enforced in the RPC too). */
+export const MEMBERSHIP_OVERRIDE_PERIODS = [1, 3, 6] as const;
 export type MembershipOverridePeriod = (typeof MEMBERSHIP_OVERRIDE_PERIODS)[number];
 
 export type MembershipOverrideResult = {
@@ -18,7 +19,9 @@ export type MembershipOverrideResult = {
 };
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 export function parseMembershipOverrideError(error: unknown): string {
@@ -34,7 +37,7 @@ export function parseMembershipOverrideError(error: unknown): string {
     return "تعذر التعديل بسبب سجل مرتبط بمزوّد دفع لنفس المستوى.";
   }
   if (lower.includes("invalid_billing_period")) {
-    return "اختر مدة 3 أو 6 أشهر للعضوية المدفوعة.";
+    return "اختر مدة 3 أو 6 أشهر (أو شهراً واحداً لـ PLUS فقط).";
   }
   if (lower.includes("reason_required")) {
     return "السبب إلزامي (5 أحرف على الأقل).";
@@ -60,7 +63,8 @@ export async function applyAdminMembershipOverride(input: {
   const { data, error } = await supabase.rpc("admin_apply_membership_override", {
     p_client_id: input.clientId,
     p_tier: input.tier,
-    p_billing_period_months: input.tier === "free" ? null : (input.billingPeriodMonths ?? undefined),
+    p_billing_period_months:
+      input.tier === "free" ? null : (input.billingPeriodMonths ?? undefined),
     p_reason: input.reason.trim(),
   });
   if (error) throw error;
@@ -74,7 +78,9 @@ export async function applyAdminMembershipOverride(input: {
     tier: typeof row.tier === "string" ? row.tier : input.tier,
     endsAt: typeof row.ends_at === "string" ? row.ends_at : null,
     billingPeriodMonths:
-      row.billing_period_months === 3 || row.billing_period_months === 6
+      row.billing_period_months === 1 ||
+      row.billing_period_months === 3 ||
+      row.billing_period_months === 6
         ? row.billing_period_months
         : null,
     source: typeof row.source === "string" ? row.source : null,

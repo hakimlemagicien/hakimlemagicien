@@ -112,10 +112,10 @@ function ProductSettingsPage() {
             </div>
             <div className="cc-form-grid cc-sheet-form">
               <label className="cc-command-field">
-                <span>مدة التحضير الأولى بالدقائق</span>
+                <span>مدة التحضير الأولى بالدقائق (0 = فوري)</span>
                 <input
                   type="number"
-                  min={1}
+                  min={0}
                   max={1440}
                   value={draft.first_app_preparation_minutes}
                   onChange={(e) =>

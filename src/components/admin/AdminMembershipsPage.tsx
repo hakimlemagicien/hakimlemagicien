@@ -242,7 +242,7 @@ export function AdminMembershipsPage() {
                       </AdminStatusBadge>
                     </td>
                     <td>
-                      <div>{row.billingPeriodMonths ? `${row.billingPeriodMonths} أشهر` : "—"}</div>
+                      <div>{row.billingPeriodMonths ? (row.billingPeriodMonths === 1 ? "شهر واحد" : `${row.billingPeriodMonths} أشهر`) : "—"}</div>
                       <div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>
                         {formatMembershipPlanPrice(row)}
                       </div>
@@ -282,7 +282,7 @@ export function AdminMembershipsPage() {
                     </div>
                     <div>
                       <dt>المدة</dt>
-                      <dd>{row.billingPeriodMonths ? `${row.billingPeriodMonths} أشهر` : "—"}</dd>
+                      <dd>{row.billingPeriodMonths ? (row.billingPeriodMonths === 1 ? "شهر واحد" : `${row.billingPeriodMonths} أشهر`) : "—"}</dd>
                     </div>
                     <div>
                       <dt>السعر</dt>
