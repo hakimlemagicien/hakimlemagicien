@@ -355,6 +355,9 @@ function ExercisePlayerStage({
                 <ExerciseMedia
                   status={currentExercise.videoStatus}
                   path={currentExercise.videoPath}
+                  externalId={currentExercise.external_id}
+                  preferredVariant={currentExercise.preferredMediaVariant ?? "STANDARD"}
+                  fallbackImageSrc={femaleStill ?? stageCover?.src ?? null}
                   kind="exercise"
                   title={currentExercise.name}
                   label="فيديو التمرين"

@@ -8,6 +8,7 @@ import {
   type ExerciseMediaKind,
   type ExerciseMediaStatus,
 } from "@/lib/platform/exercise-media";
+import { bundledExerciseVideoUrl } from "@/lib/platform/exercise-real-motion-video";
 
 type ExerciseMediaProps = {
   status: ExerciseMediaStatus;
@@ -22,6 +23,11 @@ type ExerciseMediaProps = {
   aspect?: "video" | "square";
   showCaption?: boolean;
   className?: string;
+  /** When set, a real video bundled with the app is played directly (no Storage lookup). */
+  externalId?: string | null;
+  preferredVariant?: "STANDARD" | "FEMALE";
+  /** Still image (exercise stage photo) shown when no video exists yet — better than an empty box. */
+  fallbackImageSrc?: string | null;
 };
 
 export function ExerciseMedia({
@@ -36,14 +42,26 @@ export function ExerciseMedia({
   aspect = "video",
   showCaption = true,
   className,
+  externalId,
+  preferredVariant = "STANDARD",
+  fallbackImageSrc,
 }: ExerciseMediaProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const mediaQuery = useQuery({
+  // Storage video marked ready wins; otherwise a bundled real video; otherwise the Storage placeholder.
+  const bundledUrl =
+    kind === "exercise" && externalId && !(status === "ready" && path)
+      ? bundledExerciseVideoUrl(externalId, preferredVariant)
+      : null;
+  const storageQuery = useQuery({
     queryKey: ["exercise-media", exerciseMediaQueryKey({ status, path, kind })],
     queryFn: () => fetchResolvedExerciseMediaUrl({ status, path, kind }),
     staleTime: 50 * 60 * 1000,
     retry: 1,
+    enabled: !bundledUrl,
   });
+  const mediaQuery = bundledUrl
+    ? { data: bundledUrl, isLoading: false, isError: false }
+    : storageQuery;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -64,15 +82,52 @@ export function ExerciseMedia({
 
   if (mediaQuery.isLoading) {
     return (
-      <div className={cn("flex items-center justify-center rounded-2xl border border-border bg-muted", frameClass, className)}>
-        <LoaderCircle className="h-7 w-7 animate-spin text-primary" aria-label="جاري تحميل الفيديو" />
+      <div
+        className={cn(
+          "flex items-center justify-center rounded-2xl border border-border bg-muted",
+          frameClass,
+          className,
+        )}
+      >
+        <LoaderCircle
+          className="h-7 w-7 animate-spin text-primary"
+          aria-label="جاري تحميل الفيديو"
+        />
+      </div>
+    );
+  }
+
+  if ((!mediaQuery.data || mediaQuery.isError) && fallbackImageSrc) {
+    return (
+      <div
+        className={cn(
+          "relative overflow-hidden rounded-2xl border border-border bg-muted",
+          frameClass,
+          className,
+        )}
+      >
+        <img
+          src={fallbackImageSrc}
+          alt={title}
+          className="absolute inset-0 h-full w-full object-cover"
+          decoding="async"
+        />
+        <span className="absolute bottom-2 start-2 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold text-white">
+          صورة توضيحية · الفيديو قريباً
+        </span>
       </div>
     );
   }
 
   if (!mediaQuery.data || mediaQuery.isError) {
     return (
-      <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted px-6 text-center", frameClass, className)}>
+      <div
+        className={cn(
+          "flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted px-6 text-center",
+          frameClass,
+          className,
+        )}
+      >
         <span className="grid h-14 w-14 place-items-center rounded-full bg-card text-primary shadow-sm">
           <Dumbbell className="h-6 w-6" />
         </span>
@@ -87,7 +142,13 @@ export function ExerciseMedia({
   }
 
   return (
-    <div className={cn("relative overflow-hidden rounded-2xl border border-border bg-muted shadow-sm", frameClass, className)}>
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl border border-border bg-muted shadow-sm",
+        frameClass,
+        className,
+      )}
+    >
       <video
         ref={videoRef}
         key={mediaQuery.data}
