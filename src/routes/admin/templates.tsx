@@ -11,6 +11,7 @@ import {
   Lock,
   RefreshCw,
   Repeat,
+  Play,
   Sparkles,
   Users,
   Video,
@@ -39,6 +40,10 @@ import {
   type summarizeAudience,
 } from "@/lib/admin/admin-templates-review";
 import { goalCoverSrc, templateCoverSrc } from "@/lib/admin/template-cover";
+import { bundledExerciseMedia } from "@/lib/platform/exercise-media-manifest.generated";
+import { bundledVariantVideoUrl } from "@/lib/platform/exercise-real-motion-video";
+import { fetchExerciseMediaUrl } from "@/lib/platform/exercise-media";
+import { getExerciseStageListThumb } from "@/lib/platform/exercise-stage-media";
 
 /**
  * «مراجعة القوالب» — coach mode (owner decision 2026-11-29).
@@ -723,6 +728,7 @@ function TemplateSheet({
   const workoutDays = (template.sessions ?? []).filter((s) => (s.exercises ?? []).length > 0);
   const [day, setDay] = useState(workoutDays[0]?.day ?? 1);
   const [uploadFor, setUploadFor] = useState<ReviewExercise | null>(null);
+  const [playing, setPlaying] = useState<ReviewExercise | null>(null);
   const session = workoutDays.find((s) => s.day === day) ?? workoutDays[0];
   const cover = templateCoverSrc(template.strategy);
   const cov = templateVideoCoverage(template);
@@ -814,42 +820,16 @@ function TemplateSheet({
               ))}
             </div>
             <ul className="cc-tpl-sheet__exercises">
-              {(session?.exercises ?? []).map((ex) => {
-                const m = exerciseMediaState(ex);
-                return (
-                  <li key={`${ex.id}-${ex.role}`}>
-                    <span className="cc-tpl-sheet__ex-main">
-                      <b>
-                        <bdi>{ex.name_ar}</bdi>
-                      </b>
-                      <small>
-                        {ROLE_AR[ex.role ?? ""] ?? "تمرين"} · {ex.sets ?? 1}×
-                        {(ex.reps ?? "—").replace(/\s*sec\b/i, " ث")} ·{" "}
-                        <code>{ex.external_id}</code>
-                      </small>
-                    </span>
-                    <span className="cc-tpl-sheet__badges">
-                      <i data-on={m.female} title="فيديو نسائي">
-                        ♀
-                      </i>
-                      <i data-on={m.standard} title="فيديو رجالي">
-                        ♂
-                      </i>
-                      <i data-on={m.stills} title="صور">
-                        <ImageIcon aria-hidden />
-                      </i>
-                    </span>
-                    <button
-                      type="button"
-                      className="cc-tpl-sheet__upload"
-                      onClick={() => setUploadFor(ex)}
-                      aria-label={`رفع فيديو ${ex.name_ar}`}
-                    >
-                      <Video aria-hidden />
-                    </button>
-                  </li>
-                );
-              })}
+              {(session?.exercises ?? []).map((ex, index) => (
+                <ExerciseCard
+                  key={`${ex.id}-${ex.role}-${index}`}
+                  ex={ex}
+                  index={index}
+                  preferFemale={template.female_media}
+                  onPlay={() => setPlaying(ex)}
+                  onUpload={() => setUploadFor(ex)}
+                />
+              ))}
             </ul>
           </section>
 
@@ -858,6 +838,20 @@ function TemplateSheet({
           </Link>
         </div>
 
+        <AnimatePresence>
+          {playing ? (
+            <ExercisePlayerPanel
+              key={playing.id}
+              ex={playing}
+              preferFemale={template.female_media}
+              onClose={() => setPlaying(null)}
+              onUpload={() => {
+                setUploadFor(playing);
+                setPlaying(null);
+              }}
+            />
+          ) : null}
+        </AnimatePresence>
         <AnimatePresence>
           {uploadFor ? (
             <motion.div
@@ -887,5 +881,206 @@ function TemplateSheet({
         </AnimatePresence>
       </motion.div>
     </>
+  );
+}
+
+/* ───────── exercise card + player (session content) ───────── */
+
+function exerciseThumb(ex: ReviewExercise, preferFemale: boolean): string | null {
+  const b = bundledExerciseMedia(ex.external_id);
+  const id = ex.external_id.toUpperCase();
+  const female = b.femaleStills ? `/exercises/${id}/female/stages/stage-b-thumb.webp` : null;
+  const standard =
+    getExerciseStageListThumb(id) ??
+    (b.stills ? `/exercises/${id}/stages/stage-b-thumb.webp` : null);
+  return preferFemale ? (female ?? standard) : (standard ?? female);
+}
+
+type VideoSource = { variant: "female" | "standard"; storage?: string; url?: string };
+
+function exerciseVideoSources(ex: ReviewExercise): VideoSource[] {
+  const id = ex.external_id.toUpperCase();
+  const out: VideoSource[] = [];
+  if (String(ex.female_video ?? "").toUpperCase() === "READY")
+    out.push({ variant: "female", storage: `exercises/${id}/female/exercise.mp4` });
+  const bf = bundledVariantVideoUrl(id, "FEMALE");
+  if (bf) out.push({ variant: "female", url: bf });
+  if (String(ex.video_status ?? "").toLowerCase() === "ready")
+    out.push({ variant: "standard", storage: `exercises/${id}/exercise.mp4` });
+  const bs = bundledVariantVideoUrl(id, "STANDARD");
+  if (bs) out.push({ variant: "standard", url: bs });
+  return out;
+}
+
+function ExerciseCard({
+  ex,
+  index,
+  preferFemale,
+  onPlay,
+  onUpload,
+}: {
+  ex: ReviewExercise;
+  index: number;
+  preferFemale: boolean;
+  onPlay: () => void;
+  onUpload: () => void;
+}) {
+  const m = exerciseMediaState(ex);
+  const thumb = exerciseThumb(ex, preferFemale);
+  const hasVideo = m.female || m.standard;
+  const [broken, setBroken] = useState(false);
+  return (
+    <motion.li
+      className="cc-ex-card"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, delay: Math.min(index, 10) * 0.03 }}
+    >
+      <button
+        type="button"
+        className="cc-ex-card__media"
+        onClick={hasVideo ? onPlay : onUpload}
+        aria-label={hasVideo ? `تشغيل فيديو ${ex.name_ar}` : `رفع فيديو ${ex.name_ar}`}
+      >
+        {thumb && !broken ? (
+          <img src={thumb} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+        ) : (
+          <Dumbbell aria-hidden />
+        )}
+        {hasVideo ? (
+          <span className="cc-ex-card__play">
+            <Play aria-hidden />
+          </span>
+        ) : (
+          <span className="cc-ex-card__novideo">بلا فيديو</span>
+        )}
+      </button>
+      <span className="cc-ex-card__body">
+        <b>
+          <bdi>{ex.name_ar}</bdi>
+        </b>
+        <small>
+          <span className="cc-ex-card__role" data-role={ex.role ?? ""}>
+            {ROLE_AR[ex.role ?? ""] ?? "تمرين"}
+          </span>
+          {ex.sets ?? 1}×{(ex.reps ?? "—").replace(/\s*sec\b/i, " ث")}
+        </small>
+        <span className="cc-tpl-sheet__badges">
+          <i data-on={m.female} title="فيديو نسائي">
+            ♀
+          </i>
+          <i data-on={m.standard} title="فيديو رجالي">
+            ♂
+          </i>
+          <i data-on={m.stills} title="صور">
+            <ImageIcon aria-hidden />
+          </i>
+          <code>{ex.external_id}</code>
+        </span>
+      </span>
+      <button
+        type="button"
+        className="cc-tpl-sheet__upload"
+        onClick={onUpload}
+        aria-label={`رفع فيديو ${ex.name_ar}`}
+      >
+        <Video aria-hidden />
+      </button>
+    </motion.li>
+  );
+}
+
+function ExercisePlayerPanel({
+  ex,
+  preferFemale,
+  onClose,
+  onUpload,
+}: {
+  ex: ReviewExercise;
+  preferFemale: boolean;
+  onClose: () => void;
+  onUpload: () => void;
+}) {
+  const sources = exerciseVideoSources(ex);
+  const variants = [...new Set(sources.map((s) => s.variant))];
+  const [variant, setVariant] = useState<"female" | "standard">(
+    preferFemale && variants.includes("female") ? "female" : (variants[0] ?? "standard"),
+  );
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setUrl(null);
+    setFailed(false);
+    void (async () => {
+      for (const s of sources.filter((x) => x.variant === variant)) {
+        if (s.url) {
+          if (!cancelled) setUrl(s.url);
+          return;
+        }
+        try {
+          const signed = s.storage ? await fetchExerciseMediaUrl(s.storage) : null;
+          if (signed) {
+            if (!cancelled) setUrl(signed);
+            return;
+          }
+        } catch {
+          // next source
+        }
+      }
+      if (!cancelled) setFailed(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variant, ex.id]);
+
+  return (
+    <motion.div
+      className="cc-tpl-sheet__upload-panel cc-ex-player"
+      initial={{ y: "100%" }}
+      animate={{ y: 0 }}
+      exit={{ y: "100%" }}
+      transition={{ type: "spring", stiffness: 320, damping: 32 }}
+    >
+      <div className="cc-focus-clients__sheet-head">
+        <strong>
+          <bdi>{ex.name_ar}</bdi>
+        </strong>
+        <button type="button" aria-label="إغلاق" onClick={onClose}>
+          <X aria-hidden />
+        </button>
+      </div>
+      {variants.length > 1 ? (
+        <div className="cc-ex-player__switch" role="tablist" aria-label="نسخة الفيديو">
+          {variants.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={variant === v}
+              className={variant === v ? "is-active" : undefined}
+              onClick={() => setVariant(v)}
+            >
+              {v === "female" ? "♀ نسائي" : "♂ رجالي"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="cc-ex-player__frame">
+        {url ? (
+          <video key={url} src={url} autoPlay muted loop playsInline controls />
+        ) : failed ? (
+          <p>تعذر تشغيل الفيديو. ارفعه من جديد.</p>
+        ) : (
+          <p>نحمّل الفيديو…</p>
+        )}
+      </div>
+      <button type="button" className="cc-btn cc-btn--ghost" onClick={onUpload}>
+        <Video aria-hidden /> استبدال أو رفع نسخة أخرى
+      </button>
+    </motion.div>
   );
 }

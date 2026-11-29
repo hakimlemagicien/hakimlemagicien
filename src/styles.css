@@ -27154,6 +27154,93 @@ button.cc-directory-summary__card {
   box-shadow: 0 -12px 30px rgba(42, 30, 20, 0.16);
 }
 
+/* session content: exercise cards with media */
+.cc-tpl-sheet__exercises { gap: 8px; }
+.cc-tpl-sheet__exercises li.cc-ex-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid #f4ece2;
+  border-radius: 18px;
+  background: #fff;
+}
+.cc-shell .cc-ex-card__media {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  min-height: 0 !important;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #f4ece2;
+  color: #c9bcab;
+}
+.cc-ex-card__media img { width: 100%; height: 100%; object-fit: cover; }
+.cc-ex-card__media > svg { width: 26px; height: 26px; }
+.cc-ex-card__play {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(31, 26, 20, 0.62);
+  color: #fff;
+  backdrop-filter: blur(4px);
+  transition: transform 0.16s ease;
+}
+.cc-ex-card__play svg { width: 14px; height: 14px; fill: currentColor; margin-inline-start: 2px; }
+.cc-ex-card__media:active .cc-ex-card__play { transform: scale(0.88); }
+.cc-ex-card__novideo {
+  position: absolute;
+  inset-inline: 4px;
+  bottom: 4px;
+  padding: 1px 0;
+  border-radius: 7px;
+  background: rgba(192, 38, 45, 0.86);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  text-align: center;
+}
+.cc-ex-card__body { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.cc-ex-card__body b { overflow: hidden; color: #1f1a14; font-size: 14px; font-weight: 900; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.cc-ex-card__body small { display: flex; align-items: center; gap: 6px; color: #8c8173; font-size: 11.5px; font-weight: 800; }
+.cc-ex-card__role { padding: 1px 7px; border-radius: 999px; background: #f4ece2; color: #2a1e14; font-size: 10.5px; }
+.cc-ex-card__role[data-role*="WARM_UP"], .cc-ex-card__role[data-role="EXERCISE_SPECIFIC_RAMP_UP"] { background: #fff4d6; color: #8a5a00; }
+.cc-ex-card__role[data-role="MAIN_RESISTANCE"] { background: #fdebdd; color: #c2500f; }
+.cc-ex-card__role[data-role="POST_WORKOUT_CARDIO"] { background: #e3f1ff; color: #1d5fa8; }
+.cc-ex-card__body .cc-tpl-sheet__badges { align-items: center; }
+.cc-ex-card__body code { direction: ltr; margin-inline-start: 2px; padding: 1px 5px; border-radius: 6px; background: #fbf6ef; color: #8c8173; font-size: 10px; }
+.cc-ex-player__switch { display: flex; gap: 6px; padding: 4px; border-radius: 14px; background: #fbf6ef; }
+.cc-shell .cc-ex-player__switch button {
+  flex: 1;
+  min-height: 34px !important;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #8c8173;
+  font-size: 13px;
+  font-weight: 900;
+}
+.cc-shell .cc-ex-player__switch button.is-active { background: #fff; color: #1f1a14; box-shadow: 0 2px 8px rgba(42, 30, 20, 0.08); }
+.cc-ex-player__frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  max-height: 52vh;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1f1a14;
+}
+.cc-ex-player__frame video { width: 100%; height: 100%; object-fit: contain; background: #1f1a14; }
+.cc-ex-player__frame p { margin: 0; color: #f4ece2; font-size: 13px; font-weight: 800; }
+
 /* video uploader (shared) */
 .cc-video-upload { display: grid; gap: 8px; }
 .cc-video-upload__row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: #fbf6ef; }
