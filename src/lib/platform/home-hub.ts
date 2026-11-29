@@ -11,7 +11,11 @@ import type { HeroGoalCardTheme } from "@/lib/platform/hero-goal-framing";
 import type { PlatformActivitySnapshot } from "@/lib/platform/platform-activity";
 import { getEmptyActivitySnapshot } from "@/lib/platform/platform-activity";
 import { DAILY_GREETING_NAME_FALLBACK, WORKOUT_DAY_SEED } from "@/lib/platform/seed-content";
-import { getWeekdayIdFromDate, resolveWeekdayPlan, type WeekdayWorkoutPlan } from "@/lib/platform/weekly-workout-schedule";
+import {
+  getWeekdayIdFromDate,
+  resolveWeekdayPlan,
+  type WeekdayWorkoutPlan,
+} from "@/lib/platform/weekly-workout-schedule";
 import { TRAINING_PRODUCT_COPY } from "@/lib/platform/training-product-copy";
 import { readQuizProgress } from "@/lib/quiz-progress-storage";
 import {
@@ -379,7 +383,11 @@ export function buildDailyTasks(input: {
     }
 
     const freePick =
-      rotation === 0 ? [water, weight] : rotation === 1 ? [water, calories] : [water, weight, calories];
+      rotation === 0
+        ? [water, weight]
+        : rotation === 1
+          ? [water, calories]
+          : [water, weight, calories];
 
     return [...paid, ...freePick].slice(0, 4);
   }
@@ -422,13 +430,8 @@ export function buildMessageOfDay(input: {
   const activity = input.activity ?? getEmptyActivitySnapshot();
   const greeting = buildTimeGreeting(input.displayName, input.date);
   const remaining =
-    activity.startWeight != null &&
-    activity.goalWeight != null &&
-    activity.currentWeight != null
-      ? Math.max(
-          0,
-          Math.round((activity.currentWeight - activity.goalWeight) * 10) / 10,
-        )
+    activity.startWeight != null && activity.goalWeight != null && activity.currentWeight != null
+      ? Math.max(0, Math.round((activity.currentWeight - activity.goalWeight) * 10) / 10)
       : 0;
   const dayIndex = dayOfYear(input.date);
 
@@ -460,13 +463,8 @@ export function buildQuickGlance(input: {
 }): QuickGlanceItem[] {
   const activity = input.activity ?? getEmptyActivitySnapshot();
   const remaining =
-    activity.startWeight != null &&
-    activity.goalWeight != null &&
-    activity.currentWeight != null
-      ? Math.max(
-          0,
-          Math.round((activity.currentWeight - activity.goalWeight) * 10) / 10,
-        )
+    activity.startWeight != null && activity.goalWeight != null && activity.currentWeight != null
+      ? Math.max(0, Math.round((activity.currentWeight - activity.goalWeight) * 10) / 10)
       : 0;
   const totalToLose =
     activity.startWeight != null && activity.goalWeight != null
@@ -492,11 +490,7 @@ export function buildQuickGlance(input: {
       id: "remaining",
       label: "المتبقي للهدف",
       value:
-        activity.goalWeight == null
-          ? "حدّد هدفك"
-          : remaining > 0
-            ? `${remaining} كجم`
-            : "وصلت!",
+        activity.goalWeight == null ? "حدّد هدفك" : remaining > 0 ? `${remaining} كجم` : "وصلت!",
       icon: "target",
       iconBg: "bg-[#FEF9C3]",
       iconColor: "text-[#CA8A04]",
@@ -675,6 +669,8 @@ export type NextSessionKind = "workout" | "meal" | "rest" | "done";
 
 export type NextSessionState = {
   kind: NextSessionKind;
+  /** Today is a training rest day, even when the card shows the next meal instead. */
+  restDay?: boolean;
   eyebrow: string;
   title: string;
   meta: string;
@@ -720,7 +716,10 @@ export type DiscoverPreviewItem = {
 };
 
 /** Home discover row — starts with 3 cards; add items to enable smooth horizontal scroll. */
-export function buildDiscoverPreviewItems(_goal: UserGoal, _date = new Date()): DiscoverPreviewItem[] {
+export function buildDiscoverPreviewItems(
+  _goal: UserGoal,
+  _date = new Date(),
+): DiscoverPreviewItem[] {
   const defaults: DiscoverPreviewItem[] = [
     {
       id: "discover-article",
@@ -902,7 +901,9 @@ export function buildDailySnapshot(input: {
     startWeight != null && goalWeight != null ? Math.abs(startWeight - goalWeight) : 0;
   const weightDone =
     startWeight != null && currentWeight != null ? Math.abs(startWeight - currentWeight) : 0;
-  const weightProgress = weightSpan ? Math.min(100, Math.round((weightDone / weightSpan) * 100)) : 0;
+  const weightProgress = weightSpan
+    ? Math.min(100, Math.round((weightDone / weightSpan) * 100))
+    : 0;
 
   /* RTL 2×2: يمين أعلى تمرين، يساره ماء، أسفل يمين تغذية، يسارها وزن */
   return [
@@ -1032,16 +1033,22 @@ export function buildNextSession(input: {
     return {
       kind: "done",
       eyebrow: "البرنامج",
-      title: input.assignmentReason === "legacy_incomplete"
-        ? TRAINING_PRODUCT_COPY.strategySetupTitle
-        : TRAINING_PRODUCT_COPY.paidNoProgramTitle,
+      title:
+        input.assignmentReason === "legacy_incomplete"
+          ? TRAINING_PRODUCT_COPY.strategySetupTitle
+          : TRAINING_PRODUCT_COPY.paidNoProgramTitle,
       meta: TRAINING_PRODUCT_COPY.strategySetupBody,
       href: "/app/program/workout",
       cta: TRAINING_PRODUCT_COPY.strategySetupCta,
     };
   }
 
-  if (input.features.workout_program && !plan.isRestDay && !workoutDone && plan.prescriptions.length > 0) {
+  if (
+    input.features.workout_program &&
+    !plan.isRestDay &&
+    !workoutDone &&
+    plan.prescriptions.length > 0
+  ) {
     const exerciseCount = plan.prescriptions.length;
     return {
       kind: "workout",
@@ -1056,6 +1063,7 @@ export function buildNextSession(input: {
   if (input.nutritionState === "ready" && input.nextNutritionMeal) {
     const nextMeal = input.nextNutritionMeal;
     return {
+      restDay: Boolean(input.features.workout_program && plan.isRestDay),
       kind: "meal",
       eyebrow: "وجبتك التالية",
       title: `${nextMeal.slotLabel} — ${nextMeal.name}`,
@@ -1067,6 +1075,7 @@ export function buildNextSession(input: {
 
   if (input.nutritionState === "missing" || input.nutritionState === "error") {
     return {
+      restDay: Boolean(input.features.workout_program && plan.isRestDay),
       kind: "meal",
       eyebrow: "خطة التغذية",
       title: "خطتك الغذائية قيد التجهيز",
@@ -1117,7 +1126,11 @@ export function buildDiscoverItem(goal: UserGoal, date = new Date()): DiscoverSt
   const item = featured[0];
   if (!item) return null;
 
-  const type: DiscoverState["type"] = item.showPlay ? "video" : item.category.includes("معلومة") ? "tip" : "article";
+  const type: DiscoverState["type"] = item.showPlay
+    ? "video"
+    : item.category.includes("معلومة")
+      ? "tip"
+      : "article";
 
   return {
     id: item.id,

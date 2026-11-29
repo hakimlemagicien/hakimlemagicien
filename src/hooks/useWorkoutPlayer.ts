@@ -590,9 +590,12 @@ export function useWorkoutPlayer(
         setSessionStartedAt((value) => value ?? record.startedAt ?? new Date().toISOString());
         if (!startedTrackedRef.current) {
           startedTrackedRef.current = true;
-          trackTrainingEvent(record.status === "IN_PROGRESS" ? "workout_resumed" : "workout_started", {
-            runtime: "v2",
-          });
+          trackTrainingEvent(
+            record.status === "IN_PROGRESS" ? "workout_resumed" : "workout_started",
+            {
+              runtime: "v2",
+            },
+          );
         }
         const level = await ensureTrainingLevel();
         if (level) setTrainingLevel(level.trainingLevel);
@@ -610,10 +613,17 @@ export function useWorkoutPlayer(
     return Math.min(Math.round((doneSets / totalSets) * 100), 100);
   }, [exercises, progress]);
 
-  const completedWorkingSets = useMemo(
-    () => setLogs.filter((log) => !log.skipped && log.setType !== "WARMUP").length,
-    [setLogs],
-  );
+  const completedWorkingSets = useMemo(() => {
+    // Warm-up exercises never count as working sets, whatever set_type an older/stale log carries.
+    const warmUpIds = new Set(
+      exercises
+        .filter((exercise) => isWarmUpActivityRole(exercise.activityRole))
+        .map((exercise) => exercise.id),
+    );
+    return setLogs.filter(
+      (log) => !log.skipped && log.setType !== "WARMUP" && !warmUpIds.has(log.exerciseId),
+    ).length;
+  }, [setLogs, exercises]);
 
   const nextExercise = exercises[exerciseIndex + 1] ?? null;
 
@@ -871,7 +881,8 @@ export function useWorkoutPlayer(
           completedAt: logEntry.completedAt ?? null,
         });
         setSyncStatus(result.status);
-        if (result.status === "PENDING_SYNC") trackTrainingEvent("set_sync_failed", { runtime: "v2" });
+        if (result.status === "PENDING_SYNC")
+          trackTrainingEvent("set_sync_failed", { runtime: "v2" });
         setSetLogs((prev) =>
           prev.map((item) =>
             item.exerciseExternalId === logEntry.exerciseExternalId &&
@@ -1004,7 +1015,9 @@ export function useWorkoutPlayer(
     setVideoAutoPlay(false);
     void persistSession().then((id) => {
       if (id) void updateWorkoutSessionStatus(id, remaining ? "PARTIALLY_COMPLETED" : "COMPLETED");
-      trackTrainingEvent(remaining ? "workout_partial" : "workout_completed", { runtime: isV2 ? "v2" : "legacy_free" });
+      trackTrainingEvent(remaining ? "workout_partial" : "workout_completed", {
+        runtime: isV2 ? "v2" : "legacy_free",
+      });
       void runClientLoopAfterSession(isV2);
     });
   }, [exercises, isV2, persistSession, progress]);

@@ -80,7 +80,7 @@ const REGION_LABEL_AR: Record<SessionMuscleRegion, string> = {
   TRICEPS: "ترايسبس",
   QUADRICEPS: "أرجل",
   HAMSTRINGS: "أرجل",
-  GLUTES: "أرجل",
+  GLUTES: "أرداف",
   CALVES: "أرجل",
   CORE: "بطن",
 };
@@ -130,7 +130,13 @@ export function summarizeSessionMuscles(input: {
   if (focus.includes("تراي")) addWeight(weights, "TRICEPS", 2);
   if (focus.includes("رجل") || focus.includes("أرجل") || focus.includes("فخذ"))
     addWeight(weights, "QUADRICEPS", 2);
-  if (focus.includes("جلوت") || focus.includes("مقعد")) addWeight(weights, "GLUTES", 2);
+  if (
+    focus.includes("جلوت") ||
+    focus.includes("مقعد") ||
+    focus.includes("ألوية") ||
+    focus.includes("أرداف")
+  )
+    addWeight(weights, "GLUTES", 2);
   if (focus.includes("بطن") || focus.includes("عضلات البطن")) addWeight(weights, "CORE", 2);
   if (focus.includes("جسم كامل") || focus.includes("كامل")) addWeight(weights, "CHEST", 1);
 
@@ -227,8 +233,11 @@ export function buildSessionDisplayName(
   const triceps = weights.TRICEPS ?? 0;
 
   if (regions.length >= 5 || (lowerScore >= 4 && upperScore >= 4)) return "الجسم كامل";
-  if (lowerScore >= 3 && lowerScore >= upperScore * 2) return "أرجل";
-  if (lowerScore > 0 && upperScore === 0) return "أرجل";
+  // Glute-dominant lower days (glute programs) are named «أرداف», not generic «أرجل».
+  const glutes = weights.GLUTES ?? 0;
+  const lowerName = glutes > 0 && glutes * 2 >= lowerScore ? "أرداف" : "أرجل";
+  if (lowerScore >= 3 && lowerScore >= upperScore * 2) return lowerName;
+  if (lowerScore > 0 && upperScore === 0) return lowerName;
   if (upperScore > 0 && lowerScore === 0) {
     if (chest > 0 && triceps > 0 && back === 0 && biceps === 0) return "صدر وترايسبس";
     if (back > 0 && biceps > 0 && chest === 0) return "ظهر وبايسبس";
