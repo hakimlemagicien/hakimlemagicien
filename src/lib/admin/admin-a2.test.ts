@@ -72,7 +72,9 @@ assert(shellSource.includes("ابحث عن عميل بالاسم أو البري
 // T7 — client route
 assert(hrefs.includes("/admin/clients"), "clients in nav");
 assert(
-  clientRoute.includes('to: "/admin/clients"') || clientRoute.includes('to="/admin/clients"'),
+  clientRoute.includes('to: "/admin/clients"') ||
+    clientRoute.includes('to="/admin/clients"') ||
+    clientHeader.includes('to="/admin/clients"'),
   "client directory breadcrumb",
 );
 

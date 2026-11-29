@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { isPublicPaidTier } from "@/lib/payments/catalog";
 import { SITE_WHATSAPP_URL } from "@/lib/site-legal";
 import { useWelcomeOffer } from "@/hooks/useWelcomeOffer";
+import { logUpgradeRequest } from "@/lib/platform/upgrade-request-api";
 import {
   ACTIVATE_PROGRAM_CTA,
   formatIllustrativeDaily,
@@ -300,7 +301,15 @@ export function PlanActivateBlock({
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={onActivated}
+            onClick={() => {
+              logUpgradeRequest({
+                tier: "vip",
+                months: selectedMonths,
+                priceUsd: selectedPrice.total,
+                source: "vip_card",
+              });
+              onActivated?.();
+            }}
             className={ctaClass}
           >
             احجز مقعدك عبر واتساب

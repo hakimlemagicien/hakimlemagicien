@@ -83,7 +83,7 @@ assert(clientsIndex.includes("العملاء"), "directory title");
 assert(clientsIndex.includes("إدارة العملاء ومتابعة تقدمهم"), "directory subtitle");
 
 // T2 search preserved
-assert(clientsIndex.includes("AdminSearchInput"), "search input");
+assert(clientsIndex.includes('type="search"') && clientsIndex.includes("بحث العملاء"), "search input");
 assert(clientsIndex.includes("ADMIN_CLIENT_MIN_QUERY"), "min query contract");
 
 // T3 filters use real contracts

@@ -1,6 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import {
   AdminCard,
   AdminEmptyState,
@@ -35,7 +34,25 @@ import { normalizeClientAccountStatus } from "@/lib/admin/admin-client-account";
 import { ClientMembershipWorkspace } from "@/components/admin/ClientMembershipWorkspace";
 import { ClientActivityPanel } from "@/components/admin/ClientActivityPanel";
 import { ClientTrainingWorkspace } from "@/components/admin/ClientTrainingWorkspace";
-import { ClientMobileQuickActions } from "@/components/admin/ClientMobileQuickActions";
+import {
+  Activity,
+  Crown,
+  Dumbbell,
+  LayoutGrid,
+  StickyNote,
+  TrendingUp,
+  UtensilsCrossed,
+} from "lucide-react";
+
+const SECTION_ICON: Record<Client360Section, typeof Activity> = {
+  overview: LayoutGrid,
+  training: Dumbbell,
+  nutrition: UtensilsCrossed,
+  progress: TrendingUp,
+  membership: Crown,
+  activity: Activity,
+  notes: StickyNote,
+};
 
 const ClientNutritionWorkspace = lazy(() =>
   import("@/components/admin/ClientNutritionWorkspace").then((module) => ({
@@ -58,6 +75,14 @@ function AdminClient360Page() {
   const navigate = useNavigate({ from: "/admin/clients/$clientId" });
   const [overview, setOverview] = useState<AdminClientOverview | null>(null);
   const [notes, setNotes] = useState<AdminCoachNote[] | null>(null);
+
+  // Keep the active section pill visible on phones (tabs scroll horizontally).
+  useEffect(() => {
+    const active = document.querySelector<HTMLElement>(
+      '.cc-client-360__tabs [aria-current="page"]',
+    );
+    active?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [tab, overview?.id]);
   const [loading, setLoading] = useState(true);
   const [notesLoading, setNotesLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -150,24 +175,17 @@ function AdminClient360Page() {
 
   return (
     <>
-      <AdminBreadcrumb
-        items={[
-          { label: "العملاء", to: "/admin/clients" },
-          { label: overview?.full_name || "عميل" },
-          ...(tab !== "overview"
-            ? [{ label: CLIENT_360_SECTION_LABELS[tab as Client360Section] }]
-            : []),
-        ]}
-      />
-
       {loading ? <AdminSkeletonRows rows={5} /> : null}
       {error ? <AdminErrorState message={error} /> : null}
       {!loading && !overview && !error ? (
-        <AdminEmptyState title="العميل غير موجود" body="لا يوجد صف في الملفات الشخصية لهذا المعرّف." />
+        <AdminEmptyState
+          title="العميل غير موجود"
+          body="لا يوجد صف في الملفات الشخصية لهذا المعرّف."
+        />
       ) : null}
 
       {overview ? (
-        <div className="cc-client-360">
+        <div className="cc-client-360 cc-focus-profile-page">
           <Client360Header
             overview={overview}
             conversationId={conversationId}
@@ -194,19 +212,26 @@ function AdminClient360Page() {
             </div>
           ) : null}
 
-          <nav className="cc-tabs cc-tabs--line cc-client-360__tabs" aria-label="أقسام العميل">
-            {CLIENT_360_SECTIONS.map((section) => (
-              <Link
-                key={section}
-                to="/admin/clients/$clientId"
-                params={{ clientId }}
-                search={{ tab: section }}
-                className={tab === section ? "is-active" : undefined}
-                aria-current={tab === section ? "page" : undefined}
-              >
-                {CLIENT_360_SECTION_LABELS[section]}
-              </Link>
-            ))}
+          <nav
+            className="cc-tabs cc-tabs--line cc-client-360__tabs cc-focus-profile__tabs"
+            aria-label="أقسام العميل"
+          >
+            {CLIENT_360_SECTIONS.map((section) => {
+              const Icon = SECTION_ICON[section];
+              return (
+                <Link
+                  key={section}
+                  to="/admin/clients/$clientId"
+                  params={{ clientId }}
+                  search={{ tab: section }}
+                  className={tab === section ? "is-active" : undefined}
+                  aria-current={tab === section ? "page" : undefined}
+                >
+                  <Icon aria-hidden />
+                  {CLIENT_360_SECTION_LABELS[section]}
+                </Link>
+              );
+            })}
           </nav>
 
           {tab === "overview" ? (
@@ -225,7 +250,10 @@ function AdminClient360Page() {
             <AdminSection>
               <AdminCard>
                 <h2 className="cc-section__title">ملاحظة داخلية — لا تظهر للعميل.</h2>
-                <p className="cc-muted">لا يمكن إرسال ملاحظة فارغة. الحد 8000 حرف. الأرشفة تخفي العرض التشغيلي دون حذف السجل.</p>
+                <p className="cc-muted">
+                  لا يمكن إرسال ملاحظة فارغة. الحد 8000 حرف. الأرشفة تخفي العرض التشغيلي دون حذف
+                  السجل.
+                </p>
                 <div className="cc-thread__draft">
                   <textarea
                     id="client-note-draft"
@@ -266,7 +294,11 @@ function AdminClient360Page() {
                     {note.archivedAt ? " · مؤرشفة" : ""}
                   </p>
                   {!note.archivedAt ? (
-                    <button type="button" className="cc-btn cc-btn--compact" onClick={() => requestArchive(note.id)}>
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--compact"
+                      onClick={() => requestArchive(note.id)}
+                    >
                       أرشفة
                     </button>
                   ) : null}
@@ -314,8 +346,6 @@ function AdminClient360Page() {
               />
             </Suspense>
           ) : null}
-
-          <ClientMobileQuickActions clientId={clientId} />
         </div>
       ) : null}
 

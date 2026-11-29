@@ -1,17 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
-import { AdminConfirmDialog, type AdminConfirmRequest } from "@/components/admin/AdminConfirmDialog";
-import { AdminErrorState, AdminStatusBadge } from "@/components/admin/AdminPage";
-import { CoachChatComposer, type ChatComposerPayload } from "@/components/platform/support/CoachChatComposer";
+import { Archive, ChevronRight, Crown, RotateCcw, Sparkles, UserRound } from "lucide-react";
+import {
+  AdminConfirmDialog,
+  type AdminConfirmRequest,
+} from "@/components/admin/AdminConfirmDialog";
+import { AdminErrorState } from "@/components/admin/AdminPage";
+import {
+  CoachChatComposer,
+  type ChatComposerPayload,
+} from "@/components/platform/support/CoachChatComposer";
 import { CoachingMessageList } from "@/components/platform/support/CoachingMessageList";
 import { triageMemberMessage } from "@/lib/platform/coach-chat-triage";
-import {
-  conversationStatusKind,
-  formatRelativeAge,
-  planLabel,
-  planStatusKind,
-} from "@/lib/admin/admin-status";
+import { formatRelativeAge, planLabel } from "@/lib/admin/admin-status";
 import {
   COACHING_MESSAGE_PAGE_SIZE,
   conversationStatusLabel,
@@ -49,12 +50,17 @@ function AdminConversationPage() {
   const [confirm, setConfirm] = useState<AdminConfirmRequest | null>(null);
 
   const lastMemberText = useMemo(
-    () => [...messages].reverse().find((message) => message.actor === "member" && message.body)?.body ?? "",
+    () =>
+      [...messages].reverse().find((message) => message.actor === "member" && message.body)?.body ??
+      "",
     [messages],
   );
 
   const reload = useCallback(async () => {
-    const [inbox, page] = await Promise.all([fetchCoachingInbox(), fetchCoachingMessages(conversationId)]);
+    const [inbox, page] = await Promise.all([
+      fetchCoachingInbox(),
+      fetchCoachingMessages(conversationId),
+    ]);
     setRow(inbox.find((item) => item.id === conversationId) ?? null);
     setMessages(page);
     setHasOlder(page.length >= COACHING_MESSAGE_PAGE_SIZE);
@@ -66,7 +72,16 @@ function AdminConversationPage() {
     void reload().finally(() => setLoading(false));
   }, [reload]);
 
-  useEffect(() => watchCoachingThread(conversationId, () => void reload()), [conversationId, reload]);
+  useEffect(
+    () => watchCoachingThread(conversationId, () => void reload()),
+    [conversationId, reload],
+  );
+
+  // Phone chat mode: the reply bar owns the bottom of the screen (admin tab bar hides).
+  useEffect(() => {
+    document.body.classList.add("cc-chat-open");
+    return () => document.body.classList.remove("cc-chat-open");
+  }, []);
 
   async function deliver(payload: ChatComposerPayload) {
     const clientId = createClientMessageId();
@@ -124,60 +139,58 @@ function AdminConversationPage() {
     });
   }
 
-  const vip = row?.membershipTier?.toLowerCase() === "vip";
+  const tier = (row?.membershipTier ?? "free").toLowerCase();
+  const closed = row?.status === "closed";
 
   return (
-    <div className="cc-thread">
-      <header className="cc-thread__head">
-        <Link to="/admin/messages" className="cc-thread__back">
-          <ChevronRight className="h-4 w-4" />
-          الصندوق
+    <div className="cc-thread cc-focus-thread">
+      <header className="cc-focus-thread__head">
+        <Link to="/admin/messages" className="cc-focus-thread__back" aria-label="الصندوق">
+          <ChevronRight aria-hidden />
         </Link>
-        <div className="cc-thread__identity">
-          <h1>{row?.memberName ?? "محادثة"}</h1>
-          <div className="cc-thread__meta">
-            {row ? (
-              <AdminStatusBadge tone={conversationStatusKind(row.status)}>
-                {conversationStatusLabel(row.status)}
-              </AdminStatusBadge>
-            ) : null}
-            {vip ? <AdminStatusBadge tone="vip">VIP</AdminStatusBadge> : null}
-            {row?.membershipTier && !vip ? (
-              <AdminStatusBadge tone={planStatusKind(row.membershipTier)}>
+        <span className="cc-focus-thread__avatar" data-plan={tier}>
+          {row?.memberAvatarUrl ? (
+            <img src={row.memberAvatarUrl} alt="" />
+          ) : (
+            (row?.memberName ?? "؟").slice(0, 1)
+          )}
+        </span>
+        <div className="cc-focus-thread__identity">
+          <h1>
+            <bdi>{row?.memberName ?? "محادثة"}</bdi>
+            {tier !== "free" && row?.membershipTier ? (
+              <span className="cc-client-card__plan" data-plan={tier}>
+                {tier === "vip" ? <Crown aria-hidden /> : null}
                 {planLabel(row.membershipTier)}
-              </AdminStatusBadge>
+              </span>
             ) : null}
-            {row?.memberGoal ? <span>{row.memberGoal}</span> : null}
-            {row?.lastMessageAt ? <span>منذ {formatRelativeAge(row.lastMessageAt)}</span> : null}
-          </div>
+          </h1>
+          <p>
+            {row ? conversationStatusLabel(row.status) : ""}
+            {row?.memberGoal ? ` · ${row.memberGoal}` : ""}
+            {row?.lastMessageAt ? ` · منذ ${formatRelativeAge(row.lastMessageAt)}` : ""}
+          </p>
         </div>
-        <div className="cc-thread__actions">
-          {row?.memberId ? (
-            <Link to="/admin/clients/$clientId" params={{ clientId: row.memberId }} className="cc-btn cc-btn--primary">
-              ملف العميل
-            </Link>
-          ) : null}
-          <button type="button" className="cc-btn cc-btn--ghost" onClick={requestClose}>
-            إغلاق
-          </button>
-          <button type="button" className="cc-btn cc-btn--ghost" onClick={() => void applyStatus("waiting_for_reply")}>
-            إعادة فتح
-          </button>
-          <button
-            type="button"
-            className="cc-btn"
-            onClick={() => {
-              if (!lastMemberText) return;
-              const suggestion = triageMemberMessage({
-                text: lastMemberText,
-                hasImage: messages.some((message) => message.kind === "image" && message.actor === "member"),
-              });
-              setDraft(suggestion.suggestedText);
-            }}
+        {row?.memberId ? (
+          <Link
+            to="/admin/clients/$clientId"
+            params={{ clientId: row.memberId }}
+            search={{ tab: "overview" }}
+            className="cc-focus-thread__icon"
+            aria-label="ملف العميل"
           >
-            اقتراح رد
-          </button>
-        </div>
+            <UserRound aria-hidden />
+          </Link>
+        ) : null}
+        <button
+          type="button"
+          className="cc-focus-thread__icon"
+          aria-label={closed ? "إعادة فتح" : "إغلاق"}
+          title={closed ? "إعادة فتح" : "إغلاق"}
+          onClick={() => (closed ? void applyStatus("waiting_for_reply") : requestClose())}
+        >
+          {closed ? <RotateCcw aria-hidden /> : <Archive aria-hidden />}
+        </button>
       </header>
       {error ? <AdminErrorState message={error} /> : null}
       <div className="cc-thread__chat">
@@ -202,6 +215,24 @@ function AdminConversationPage() {
             onClick={() => void deliver({ kind: "text", text: draft.trim() })}
           >
             اعتماد المسودة وإرسالها
+          </button>
+        ) : null}
+        {lastMemberText && !draft ? (
+          <button
+            type="button"
+            className="cc-focus-thread__suggest"
+            onClick={() => {
+              const suggestion = triageMemberMessage({
+                text: lastMemberText,
+                hasImage: messages.some(
+                  (message) => message.kind === "image" && message.actor === "member",
+                ),
+              });
+              setDraft(suggestion.suggestedText);
+            }}
+          >
+            <Sparkles aria-hidden />
+            اقتراح رد
           </button>
         ) : null}
         <CoachChatComposer sending={sending} onSend={(payload) => deliver(payload)} />

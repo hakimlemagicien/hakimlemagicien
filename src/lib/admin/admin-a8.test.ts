@@ -65,10 +65,9 @@ const finance: StaffSession = { userId: "3", staffRole: "finance", permissions: 
 const readOnly: StaffSession = { userId: "4", staffRole: "read_only", permissions: permissionsForRole("read_only") };
 
 // T1–T4 Dashboard
-assert(dashboard.includes("AttentionCenter"), "T2 dashboard");
-assert(dashboard.includes("DashboardQuickStatus"), "T2 quick status");
-assert(dashboard.includes("buildAttentionQueue"), "T3 attention source");
-assert(dashboard.includes("retryAttention") || dashboard.includes("attentionError"), "T4 error handling");
+assert(dashboard.includes("ActionInbox"), "T2 dashboard");
+assert(dashboard.includes("buildActionItems"), "T3 attention source");
+assert(dashboard.includes("setError("), "T4 error handling");
 assert(!dashboard.includes("MRR"), "no fake MRR");
 
 // T5–T10 Clients
@@ -144,7 +143,7 @@ assert(styles.includes("@media (max-width: 700px)"), "T63 mobile");
 assert(styles.includes("cc-mobile-cards") || styles.includes("cc-client-card-list"), "T63 mobile cards");
 
 // T71–T75 Milestone regression hooks
-assert(dashboard.includes("fetchAdminOperationsSnapshot"), "A3 regression");
+assert(dashboard.includes("fetchActionInbox"), "A3 regression");
 assert(client360.includes("ClientMembershipWorkspace"), "A4 regression");
 assert(trainingOps.includes("OpsAttentionQueue") || trainingOps.includes("buildTrainingQuickStatus"), "A5 regression");
 assert(billing.includes("ProviderBindingBanner") || memberships.includes("ProviderBindingBanner"), "A6 regression");

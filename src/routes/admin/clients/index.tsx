@@ -1,15 +1,23 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AlertCircle, Clock, Plus, SlidersHorizontal, UserCheck, Users } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Search,
+  SlidersHorizontal,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   AdminEmptyState,
   AdminErrorState,
-  AdminPageHeader,
-  AdminSearchInput,
   AdminStatusBadge,
   AdminTable,
 } from "@/components/admin/AdminPage";
-import { AdminConfirmDialog, AdminFilterBar, AdminSkeletonRows } from "@/components/admin/AdminConfirmDialog";
+import { AdminConfirmDialog } from "@/components/admin/AdminConfirmDialog";
 import {
   ADMIN_CLIENT_MIN_QUERY,
   ADMIN_CLIENT_PAGE_SIZE,
@@ -27,7 +35,7 @@ import {
   directoryPlanTone,
   paginationPages,
 } from "@/lib/admin/admin-client-ops";
-import { formatAdminActivityStamp, formatAdminDate } from "@/lib/admin/admin-status";
+import { formatAdminActivityStamp } from "@/lib/admin/admin-status";
 import { AdminClientAvatar } from "@/components/admin/AdminClientAvatar";
 
 type ClientsSearch = { q?: string };
@@ -51,10 +59,16 @@ function AdminClientsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
-  const [onboardingFilter, setOnboardingFilter] = useState<"all" | "complete" | "incomplete">("all");
-  const [planFilter, setPlanFilter] = useState<"all" | "vip" | "premium" | "essential" | "free">("all");
+  const [onboardingFilter, setOnboardingFilter] = useState<"all" | "complete" | "incomplete">(
+    "all",
+  );
+  const [planFilter, setPlanFilter] = useState<"all" | "vip" | "premium" | "essential" | "free">(
+    "all",
+  );
   const [sort, setSort] = useState<ClientSort>("joined");
-  const [accountFilter, setAccountFilter] = useState<"daily" | "all" | "active" | "suspended" | "archived">("all");
+  const [accountFilter, setAccountFilter] = useState<
+    "daily" | "all" | "active" | "suspended" | "archived"
+  >("all");
   const [attentionFilter, setAttentionFilter] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
@@ -140,7 +154,11 @@ function AdminClientsPage() {
   );
 
   const extraFiltersActive =
-    onboardingFilter !== "all" || planFilter !== "all" || sort !== "joined" || accountFilter === "daily" || accountFilter === "archived";
+    onboardingFilter !== "all" ||
+    planFilter !== "all" ||
+    sort !== "joined" ||
+    accountFilter === "daily" ||
+    accountFilter === "archived";
 
   const hasActiveFilters = extraFiltersActive || directoryTab !== "all";
 
@@ -166,178 +184,172 @@ function AdminClientsPage() {
   const rangeStart = totalCount === 0 ? 0 : offset + 1;
   const rangeEnd = Math.min(offset + (result?.rows.length ?? 0), totalCount);
 
+  const tabs: Array<{
+    id: DirectoryTab | "incomplete";
+    label: string;
+    count: number;
+    dot?: string;
+  }> = [
+    { id: "all", label: "الكل", count: summary.totalClients },
+    { id: "active", label: "نشط", count: summary.activeClients, dot: "#16A34A" },
+    { id: "attention", label: "متابعة", count: summary.needsAttention, dot: "#F26B1D" },
+    { id: "incomplete", label: "غير مكتمل", count: summary.incompleteOnboarding, dot: "#A8A29E" },
+  ];
+  const activeTab =
+    onboardingFilter === "incomplete" && directoryTab === "all" ? "incomplete" : directoryTab;
+  const plans: Array<[typeof planFilter, string]> = [
+    ["all", "كل الباقات"],
+    ["vip", "VIP"],
+    ["premium", "PRO"],
+    ["essential", "PLUS"],
+    ["free", "FREE"],
+  ];
+
   return (
-    <>
-      <AdminPageHeader
-        title="العملاء"
-        subtitle="إدارة العملاء ومتابعة تقدمهم"
-        actions={
-          <button type="button" className="cc-btn cc-btn--primary" onClick={() => setSignupOpen(true)}>
-            <Plus size={16} aria-hidden />
-            إضافة عميل
-          </button>
-        }
-      />
-
-      {!blocked && result ? (
-        <div className="cc-directory-summary" aria-label="ملخص العملاء">
-          <button type="button" className="cc-directory-summary__card" onClick={() => setDirectoryTab("all")}>
-            <span className="cc-directory-summary__icon" aria-hidden>
-              <Users size={18} />
-            </span>
-            <span className="cc-directory-summary__label">إجمالي العملاء</span>
-            <strong className="cc-directory-summary__value">{summary.totalClients}</strong>
-          </button>
-          <button type="button" className="cc-directory-summary__card" onClick={() => setDirectoryTab("active")}>
-            <span className="cc-directory-summary__icon cc-directory-summary__icon--ok" aria-hidden>
-              <UserCheck size={18} />
-            </span>
-            <span className="cc-directory-summary__label">نشطون</span>
-            <strong className="cc-directory-summary__value cc-directory-summary__value--ok">
-              {summary.activeClients}
-            </strong>
-            {summary.fromVisibleRows ? (
-              <span className="cc-directory-summary__hint">من الصفحة الحالية</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            className="cc-directory-summary__card cc-directory-summary__card--attention"
-            onClick={() => setDirectoryTab("attention")}
-          >
-            <span className="cc-directory-summary__icon cc-directory-summary__icon--warn" aria-hidden>
-              <AlertCircle size={18} />
-            </span>
-            <span className="cc-directory-summary__label">يحتاج متابعة</span>
-            <strong className="cc-directory-summary__value cc-directory-summary__value--warn">
-              {summary.needsAttention}
-            </strong>
-            {summary.fromVisibleRows ? (
-              <span className="cc-directory-summary__hint">من الصفحة الحالية</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            className="cc-directory-summary__card"
-            onClick={() => {
-              setOnboardingFilter("incomplete");
-              setFiltersOpen(true);
-            }}
-          >
-            <span className="cc-directory-summary__icon" aria-hidden>
-              <Clock size={18} />
-            </span>
-            <span className="cc-directory-summary__label">تسجيل غير مكتمل</span>
-            <strong className="cc-directory-summary__value">{summary.incompleteOnboarding}</strong>
-            {summary.fromVisibleRows ? (
-              <span className="cc-directory-summary__hint">من الصفحة الحالية</span>
-            ) : null}
-          </button>
-        </div>
-      ) : null}
-
-      <div className="cc-directory-toolbar">
-        <AdminSearchInput
-          label="بحث العملاء"
-          value={value}
-          onChange={setValue}
-          placeholder="ابحث بالاسم أو البريد الإلكتروني"
-        />
-        <div className="cc-seg" role="tablist" aria-label="حالة العملاء">
-          {(
-            [
-              ["all", "الكل"],
-              ["active", "نشط"],
-              ["paused", "متوقف"],
-              ["attention", "يحتاج متابعة"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={directoryTab === id}
-              className={directoryTab === id ? "is-active" : undefined}
-              onClick={() => setDirectoryTab(id)}
-            >
-              {label}
-            </button>
-          ))}
+    <div dir="rtl" className="cc-focus-clients" style={{ gridColumn: "1 / -1" }}>
+      {/* header */}
+      <header className="cc-focus-clients__head">
+        <div className="min-w-0 flex-1">
+          <h1>العملاء</h1>
+          <p>
+            إدارة العملاء ومتابعة تقدمهم
+            {result ? <> · {totalCount.toLocaleString("ar-AE")} عميل</> : null}
+          </p>
         </div>
         <button
           type="button"
-          className={filtersOpen || extraFiltersActive ? "cc-btn cc-btn--compact is-active" : "cc-btn cc-btn--compact"}
-          onClick={() => setFiltersOpen((open) => !open)}
+          className="cc-focus-clients__add"
+          onClick={() => setSignupOpen(true)}
+          aria-label="إضافة عميل"
+        >
+          <UserPlus aria-hidden />
+          <span>إضافة عميل</span>
+        </button>
+      </header>
+
+      {/* search + filters */}
+      <div className="cc-focus-clients__search">
+        <label className="cc-focus-clients__field">
+          <Search aria-hidden />
+          <input
+            type="search"
+            aria-label="بحث العملاء"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder="ابحث بالاسم أو البريد أو الهاتف"
+          />
+          {value ? (
+            <button type="button" aria-label="مسح البحث" onClick={() => setValue("")}>
+              <X aria-hidden />
+            </button>
+          ) : null}
+        </label>
+        <button
+          type="button"
+          className={
+            extraFiltersActive ? "cc-focus-clients__filter is-on" : "cc-focus-clients__filter"
+          }
+          onClick={() => setFiltersOpen(true)}
+          aria-label="تصفية وترتيب"
           aria-expanded={filtersOpen}
         >
-          <SlidersHorizontal size={14} aria-hidden />
-          تصفية
+          <SlidersHorizontal aria-hidden />
+          {extraFiltersActive ? <i aria-hidden /> : null}
         </button>
+      </div>
+
+      {/* status chips = live counters + filters */}
+      <div className="cc-focus-clients__tabs" role="tablist" aria-label="حالة العملاء">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={active ? "is-active" : undefined}
+              onClick={() => {
+                if (tab.id === "incomplete") {
+                  setDirectoryTab("all");
+                  setOnboardingFilter("incomplete");
+                } else {
+                  setOnboardingFilter("all");
+                  setDirectoryTab(tab.id);
+                }
+              }}
+            >
+              <b>{result ? tab.count.toLocaleString("ar-AE") : "–"}</b>
+              <span>
+                {tab.dot ? <i style={{ background: tab.dot }} aria-hidden /> : null}
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* plan chips */}
+      <div className="cc-focus-clients__plans" aria-label="الباقة">
+        {plans.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={planFilter === id}
+            className={planFilter === id ? "is-active" : undefined}
+            data-plan={id}
+            onClick={() => setPlanFilter(id)}
+          >
+            {id === "vip" ? <Crown aria-hidden /> : null}
+            {label}
+          </button>
+        ))}
         {hasActiveFilters ? (
-          <button type="button" className="cc-btn cc-btn--ghost cc-btn--compact" onClick={clearFilters}>
-            مسح الفلاتر
+          <button type="button" className="is-clear" onClick={clearFilters}>
+            <X aria-hidden /> مسح الفلاتر
           </button>
         ) : null}
       </div>
 
-      {filtersOpen ? (
-        <AdminFilterBar>
-          <label className="cc-filter">
-            <span>الخطة</span>
-            <select value={planFilter} onChange={(event) => setPlanFilter(event.target.value as typeof planFilter)}>
-              <option value="all">الكل</option>
-              <option value="vip">Internal VIP</option>
-              <option value="premium">PRO</option>
-              <option value="essential">PLUS</option>
-              <option value="free">FREE</option>
-            </select>
-          </label>
-          <label className="cc-filter">
-            <span>الحالة</span>
-            <select
-              value={accountFilter}
-              onChange={(event) => setAccountFilter(event.target.value as typeof accountFilter)}
-            >
-              <option value="daily">التشغيل اليومي</option>
-              <option value="all">الكل</option>
-              <option value="active">نشط</option>
-              <option value="suspended">موقوف</option>
-              <option value="archived">مؤرشف</option>
-            </select>
-          </label>
-          <label className="cc-filter">
-            <span>التسجيل</span>
-            <select
-              value={onboardingFilter}
-              onChange={(event) => setOnboardingFilter(event.target.value as typeof onboardingFilter)}
-            >
-              <option value="all">الكل</option>
-              <option value="complete">مكتمل</option>
-              <option value="incomplete">غير مكتمل</option>
-            </select>
-          </label>
-          <label className="cc-filter">
-            <span>ترتيب الصفحة</span>
-            <select value={sort} onChange={(event) => setSort(event.target.value as ClientSort)}>
-              <option value="joined">تاريخ الانضمام</option>
-              <option value="activity">آخر نشاط</option>
-              <option value="unread">غير مقروء</option>
-            </select>
-          </label>
+      {blocked ? (
+        <AdminEmptyState
+          title="أكمل البحث"
+          body="أدخل حرفين على الأقل أو امسح الحقل لتصفح الصفحة."
+        />
+      ) : null}
+      {error ? (
+        <AdminErrorState message={error} onRetry={() => void navigate({ search: { q } })} />
+      ) : null}
+
+      {loading ? (
+        <div className="cc-focus-clients__list" aria-busy="true">
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="cc-focus-clients__skeleton">
+              <span />
+              <div>
+                <span />
+                <span />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!loading && result && rows.length === 0 && !blocked ? (
+        <div className="cc-focus-clients__empty">
+          <Users aria-hidden />
+          <strong>لا نتائج</strong>
+          <p>لا يوجد عميل مطابق لهذه التصفية.</p>
           {hasActiveFilters ? (
-            <button type="button" className="cc-btn cc-btn--ghost cc-btn--compact" onClick={clearFilters}>
+            <button
+              type="button"
+              className="cc-btn cc-btn--ghost cc-btn--compact"
+              onClick={clearFilters}
+            >
               مسح الفلاتر
             </button>
           ) : null}
-        </AdminFilterBar>
-      ) : null}
-
-      {blocked ? <AdminEmptyState title="أكمل البحث" body="أدخل حرفين على الأقل أو امسح الحقل لتصفح الصفحة." /> : null}
-      {error ? <AdminErrorState message={error} onRetry={() => void navigate({ search: { q } })} /> : null}
-      {loading ? <AdminSkeletonRows rows={6} /> : null}
-
-      {!loading && result && rows.length === 0 && !blocked ? (
-        <AdminEmptyState title="لا نتائج" body="لا يوجد عميل مطابق لهذه التصفية." />
+        </div>
       ) : null}
 
       {!loading && result && rows.length > 0 ? (
@@ -364,60 +376,139 @@ function AdminClientsPage() {
               </AdminTable>
             </div>
 
-            <div className="cc-client-card-list">
-              {rows.map((row) => (
-                <ClientDirectoryCard key={row.id} row={row} />
+            <div className="cc-client-card-list cc-focus-clients__list">
+              {rows.map((row, index) => (
+                <ClientDirectoryCard key={row.id} row={row} index={index} />
               ))}
             </div>
           </div>
 
-          <div className="cc-pagination">
-            <p className="cc-pagination__range">
-              عرض {rangeStart.toLocaleString("ar-AE")}–{rangeEnd.toLocaleString("ar-AE")} من{" "}
+          <div className="cc-focus-clients__pager">
+            <button
+              type="button"
+              disabled={currentPage <= 1 || loading}
+              onClick={() => setOffset(Math.max(0, offset - pageSize))}
+              aria-label="الصفحة السابقة"
+            >
+              <ChevronRight aria-hidden />
+            </button>
+            <p>
+              {rangeStart.toLocaleString("ar-AE")}–{rangeEnd.toLocaleString("ar-AE")} من{" "}
               {totalCount.toLocaleString("ar-AE")}
-              {attentionFilter ? " · فلتر المتابعة على الصفحة الحالية" : ""}
-              {sort !== "joined" ? " · الترتيب على الصفحة الحالية فقط" : ""}
+              {pageCount > 1 ? (
+                <small>
+                  {" "}
+                  · صفحة {currentPage} من {pageCount}
+                </small>
+              ) : null}
             </p>
-            <div className="cc-pagination__pages">
-              <button
-                type="button"
-                className="cc-pagination__btn"
-                disabled={currentPage <= 1 || loading}
-                onClick={() => setOffset(Math.max(0, offset - pageSize))}
-                aria-label="الصفحة السابقة"
-              >
-                ‹
-              </button>
-              {paginationPages(currentPage, pageCount).map((page, index) =>
-                page === "gap" ? (
-                  <span key={`gap-${index}`} className="cc-pagination__gap">
-                    …
-                  </span>
-                ) : (
-                  <button
-                    key={page}
-                    type="button"
-                    className={page === currentPage ? "cc-pagination__btn is-active" : "cc-pagination__btn"}
-                    disabled={loading}
-                    onClick={() => setOffset((page - 1) * pageSize)}
-                  >
-                    {page}
-                  </button>
-                ),
-              )}
-              <button
-                type="button"
-                className="cc-pagination__btn"
-                disabled={currentPage >= pageCount || loading || !result.truncated}
-                onClick={() => setOffset(offset + pageSize)}
-                aria-label="الصفحة التالية"
-              >
-                ›
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={currentPage >= pageCount || loading || !result.truncated}
+              onClick={() => setOffset(offset + pageSize)}
+              aria-label="الصفحة التالية"
+            >
+              <ChevronLeft aria-hidden />
+            </button>
           </div>
         </>
       ) : null}
+
+      {/* filters sheet */}
+      <AnimatePresence>
+        {filtersOpen ? (
+          <>
+            <motion.div
+              className="fixed inset-0 bg-black/40"
+              style={{ zIndex: 80 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setFiltersOpen(false)}
+            />
+            <motion.div
+              dir="rtl"
+              role="dialog"
+              aria-modal="true"
+              aria-label="تصفية وترتيب"
+              className="cc-focus-clients__sheet"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            >
+              <div className="cc-focus-clients__sheet-head">
+                <strong>تصفية وترتيب</strong>
+                <button type="button" aria-label="إغلاق" onClick={() => setFiltersOpen(false)}>
+                  <X aria-hidden />
+                </button>
+              </div>
+              <label className="cc-filter">
+                <span>الخطة</span>
+                <select
+                  value={planFilter}
+                  onChange={(event) => setPlanFilter(event.target.value as typeof planFilter)}
+                >
+                  <option value="all">الكل</option>
+                  <option value="vip">Internal VIP</option>
+                  <option value="premium">PRO</option>
+                  <option value="essential">PLUS</option>
+                  <option value="free">FREE</option>
+                </select>
+              </label>
+              <label className="cc-filter">
+                <span>الحالة</span>
+                <select
+                  value={accountFilter}
+                  onChange={(event) => setAccountFilter(event.target.value as typeof accountFilter)}
+                >
+                  <option value="daily">التشغيل اليومي</option>
+                  <option value="all">الكل</option>
+                  <option value="active">نشط</option>
+                  <option value="suspended">موقوف</option>
+                  <option value="archived">مؤرشف</option>
+                </select>
+              </label>
+              <label className="cc-filter">
+                <span>التسجيل</span>
+                <select
+                  value={onboardingFilter}
+                  onChange={(event) =>
+                    setOnboardingFilter(event.target.value as typeof onboardingFilter)
+                  }
+                >
+                  <option value="all">الكل</option>
+                  <option value="complete">مكتمل</option>
+                  <option value="incomplete">غير مكتمل</option>
+                </select>
+              </label>
+              <label className="cc-filter">
+                <span>ترتيب الصفحة</span>
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as ClientSort)}
+                >
+                  <option value="joined">تاريخ الانضمام</option>
+                  <option value="activity">آخر نشاط</option>
+                  <option value="unread">غير مقروء</option>
+                </select>
+              </label>
+              <div className="cc-focus-clients__sheet-actions">
+                <button type="button" className="cc-btn cc-btn--ghost" onClick={clearFilters}>
+                  مسح الفلاتر
+                </button>
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--primary"
+                  onClick={() => setFiltersOpen(false)}
+                >
+                  عرض النتائج
+                </button>
+              </div>
+            </motion.div>
+          </>
+        ) : null}
+      </AnimatePresence>
 
       {signupOpen ? (
         <AdminConfirmDialog
@@ -433,7 +524,7 @@ function AdminClientsPage() {
           onClose={() => setSignupOpen(false)}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -483,35 +574,66 @@ function ClientDirectoryRow({ row }: { row: AdminClientListItem }) {
   );
 }
 
-function ClientDirectoryCard({ row }: { row: AdminClientListItem }) {
+const PLAN_RING: Record<string, string> = {
+  vip: "#F5B800",
+  premium: "#F26B1D",
+  essential: "#10B981",
+  free: "#E5DACB",
+};
+
+function ClientDirectoryCard({ row, index }: { row: AdminClientListItem; index: number }) {
   const status = directoryOperationalStatus(row);
+  const plan = (row.membershipPlan ?? "free").toLowerCase();
+  const unread = row.unreadCoachingCount;
+  const statusColor =
+    status === "attention" ? "#F26B1D" : status === "paused" ? "#A8A29E" : "#16A34A";
 
   return (
-    <article className="cc-client-card">
-      <div className="cc-client-card__head">
-        <AdminClientAvatar name={row.fullName} avatarPath={row.avatarPath} />
-        <div>
-          <strong>{row.fullName || "بدون اسم"}</strong>
-          <p className="cc-meta">{row.email || row.phone || "—"}</p>
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, delay: Math.min(index, 10) * 0.025 }}
+    >
+      <Link
+        to="/admin/clients/$clientId"
+        params={{ clientId: row.id }}
+        search={{ tab: "overview" }}
+        className="cc-client-card"
+        aria-label={`فتح العميل ${row.fullName || ""}`}
+      >
+        <span
+          className="cc-client-card__ring"
+          style={{ background: PLAN_RING[plan] ?? PLAN_RING.free }}
+        >
+          <AdminClientAvatar name={row.fullName} avatarPath={row.avatarPath} />
+        </span>
+        <div className="cc-client-card__body">
+          <div className="cc-client-card__line">
+            <strong>
+              <bdi>{row.fullName || "بدون اسم"}</bdi>
+            </strong>
+            {row.membershipPlan && plan !== "free" ? (
+              <span className="cc-client-card__plan" data-plan={plan}>
+                {plan === "vip" ? <Crown aria-hidden /> : null}
+                {directoryPlanLabelAr(row.membershipPlan)}
+              </span>
+            ) : null}
+          </div>
+          <p className="cc-meta">
+            <i style={{ background: statusColor }} aria-hidden />
+            {directoryOperationalLabel(status)} ·{" "}
+            {row.lastActivityAt ? formatAdminActivityStamp(row.lastActivityAt) : "لم يبدأ بعد"}
+          </p>
         </div>
-      </div>
-      <div className="cc-client-card__meta">
-        <AdminStatusBadge tone={directoryOperationalTone(status)}>
-          {directoryOperationalLabel(status)}
-        </AdminStatusBadge>
-        {row.membershipPlan ? (
-          <AdminStatusBadge tone={directoryPlanTone(row.membershipPlan)}>
-            {directoryPlanLabelAr(row.membershipPlan)}
-          </AdminStatusBadge>
-        ) : null}
-      </div>
-      <p className="cc-meta">
-        آخر نشاط: {formatAdminActivityStamp(row.lastActivityAt)} · انضم {formatAdminDate(row.createdAt)}
-      </p>
-      <Link to="/admin/clients/$clientId" params={{ clientId: row.id }} className="cc-btn cc-btn--primary">
-        فتح العميل
+        {unread > 0 ? (
+          <span className="cc-client-card__unread" aria-label={`${unread} رسالة غير مقروءة`}>
+            {unread}
+          </span>
+        ) : (
+          <ChevronLeft className="cc-client-card__chev" aria-hidden />
+        )}
       </Link>
-    </article>
+    </motion.div>
   );
 }
 

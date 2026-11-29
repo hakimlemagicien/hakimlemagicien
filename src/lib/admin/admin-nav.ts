@@ -277,12 +277,12 @@ export function isAdminNavActive(pathname: string, href: string): boolean {
   return !longerMatch;
 }
 
-/** Mobile Command Center bottom tabs — never dump the full sidebar here. */
+/** Mobile bottom tabs — today (focus inbox), clients, messages; a raised «+» create button sits in the middle. */
 export const ADMIN_MOBILE_BOTTOM_NAV: AdminNavItem[] = [
   {
     id: "home",
     to: "/admin",
-    label: "الرئيسية",
+    label: "اليوم",
     status: "live",
     requiredPermission: "clients.basic_read",
   },
@@ -294,99 +294,47 @@ export const ADMIN_MOBILE_BOTTOM_NAV: AdminNavItem[] = [
     requiredPermission: "clients.read",
   },
   {
-    id: "programs",
-    to: "/admin/programs",
-    label: "التدريب",
-    status: "live",
-    requiredPermission: "training.manage",
-  },
-  {
-    id: "nutrition",
-    to: "/admin/nutrition",
-    label: "التغذية",
-    status: "live",
-    requiredPermission: "meal_library.manage",
-  },
-];
-
-/** Items under mobile «المزيد» sheet. */
-export const ADMIN_MOBILE_MORE_LINKS: AdminNavItem[] = [
-  {
-    id: "memberships",
-    to: "/admin/memberships",
-    label: "العضويات",
-    status: "live",
-    requiredPermission: "membership.read",
-  },
-  {
-    id: "commercial",
-    to: "/admin/commercial",
-    label: "الأسعار والعروض",
-    status: "live",
-    requiredPermission: "memberships.manage",
-  },
-  {
-    id: "automation",
-    to: "/admin/automation",
-    label: "أتمتة البرامج",
-    status: "live",
-    requiredPermission: "staff.manage",
-  },
-  {
-    id: "payments",
-    to: "/admin/payments",
-    label: "المدفوعات",
-    status: "live",
-    requiredPermission: "payments.read",
-  },
-  {
     id: "messages",
     to: "/admin/messages",
     label: "الرسائل",
     status: "live",
     requiredPermission: "messages.manage",
   },
+];
+
+export type AdminMobileMoreGroup = "templates" | "billing" | "system";
+
+export const ADMIN_MOBILE_MORE_GROUPS: Array<{ id: AdminMobileMoreGroup; label: string }> = [
+  { id: "templates", label: "القوالب والمكتبات" },
+  { id: "billing", label: "الاشتراكات والتحليلات" },
+  { id: "system", label: "النظام والتقارير" },
+];
+
+/** Items under mobile «المزيد» sheet, grouped. */
+export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileMoreGroup }> = [
   {
-    id: "content",
-    to: "/admin/content",
-    label: "المحتوى",
+    id: "programs",
+    to: "/admin/programs",
+    label: "قوالب التدريب",
     status: "live",
-    requiredPermission: "content.manage",
+    requiredPermission: "training.manage",
+    group: "templates",
   },
   {
-    id: "notifications",
-    to: "/admin/notifications",
-    label: "الإشعارات",
+    id: "nutrition-templates",
+    to: "/admin/nutrition/templates",
+    label: "قوالب التغذية",
     status: "live",
-    requiredPermission: "support.manage",
+    requiredPermission: "nutrition.manage",
+    group: "templates",
   },
   {
-    id: "alerts",
-    to: "/admin/alerts",
-    label: "المشاكل والتنبيهات",
+    id: "nutrition",
+    to: "/admin/nutrition",
+    label: "مكتبة الوجبات",
     status: "live",
-    requiredPermission: "clients.basic_read",
-  },
-  {
-    id: "analytics",
-    to: "/admin/analytics",
-    label: "التحليلات",
-    status: "live",
-    requiredPermission: "audit.read",
-  },
-  {
-    id: "product-settings",
-    to: "/admin/product-settings",
-    label: "إعدادات المنتج",
-    status: "live",
-    requiredPermission: "staff.manage",
-  },
-  {
-    id: "audit",
-    to: "/admin/audit",
-    label: "سجل التدقيق",
-    status: "live",
-    requiredPermission: "audit.read",
+    requiredPermission: "meal_library.manage",
+    group: "templates",
   },
   {
     id: "exercises",
@@ -394,13 +342,47 @@ export const ADMIN_MOBILE_MORE_LINKS: AdminNavItem[] = [
     label: "مكتبة التمارين",
     status: "live",
     requiredPermission: "exercise.read",
+    group: "templates",
   },
   {
-    id: "staff",
-    to: "/admin/settings",
-    label: "الفريق والإعدادات",
+    id: "memberships",
+    to: "/admin/memberships",
+    label: "العضويات",
+    status: "live",
+    requiredPermission: "membership.read",
+    group: "billing",
+  },
+  {
+    id: "payments",
+    to: "/admin/payments",
+    label: "المدفوعات",
+    status: "live",
+    requiredPermission: "payments.read",
+    group: "billing",
+  },
+  {
+    id: "commercial",
+    to: "/admin/commercial",
+    label: "الأسعار والعروض",
+    status: "live",
+    requiredPermission: "memberships.manage",
+    group: "billing",
+  },
+  {
+    id: "analytics",
+    to: "/admin/analytics",
+    label: "التحليلات",
+    status: "live",
+    requiredPermission: "audit.read",
+    group: "billing",
+  },
+  {
+    id: "automation",
+    to: "/admin/automation",
+    label: "أتمتة البرامج",
     status: "live",
     requiredPermission: "staff.manage",
+    group: "system",
   },
   {
     id: "progress",
@@ -408,6 +390,55 @@ export const ADMIN_MOBILE_MORE_LINKS: AdminNavItem[] = [
     label: "التقدم",
     status: "live",
     requiredPermission: "progress.read",
+    group: "system",
+  },
+  {
+    id: "content",
+    to: "/admin/content",
+    label: "المحتوى",
+    status: "live",
+    requiredPermission: "content.manage",
+    group: "system",
+  },
+  {
+    id: "notifications",
+    to: "/admin/notifications",
+    label: "الإشعارات",
+    status: "live",
+    requiredPermission: "support.manage",
+    group: "system",
+  },
+  {
+    id: "alerts",
+    to: "/admin/alerts",
+    label: "المشاكل والتنبيهات",
+    status: "live",
+    requiredPermission: "clients.basic_read",
+    group: "system",
+  },
+  {
+    id: "product-settings",
+    to: "/admin/product-settings",
+    label: "إعدادات المنتج",
+    status: "live",
+    requiredPermission: "staff.manage",
+    group: "system",
+  },
+  {
+    id: "staff",
+    to: "/admin/settings",
+    label: "الفريق والإعدادات",
+    status: "live",
+    requiredPermission: "staff.manage",
+    group: "system",
+  },
+  {
+    id: "audit",
+    to: "/admin/audit",
+    label: "سجل التدقيق",
+    status: "live",
+    requiredPermission: "audit.read",
+    group: "system",
   },
 ];
 

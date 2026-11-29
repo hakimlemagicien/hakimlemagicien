@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { SITE_WHATSAPP_URL } from "@/lib/site-legal";
 import { useWelcomeOffer } from "@/hooks/useWelcomeOffer";
+import { logUpgradeRequest } from "@/lib/platform/upgrade-request-api";
 import { effectivePrice } from "@/lib/pricing-presentation";
 import type { CheckoutReturnSurface } from "@/lib/payments/types";
 
@@ -145,6 +146,15 @@ export function AppCheckoutPanel({
             href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              logUpgradeRequest({
+                tier: plan,
+                months: termMonths,
+                priceUsd: payTotal,
+                welcomeOffer: welcome.active,
+                source: "upgrade_page",
+              })
+            }
             className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] font-[Tajawal] text-[14px] font-extrabold text-white"
           >
             <WhatsAppIcon className="h-5 w-5" />
