@@ -148,6 +148,9 @@ function clientTab(kind: ActionKind): "training" | "membership" | "overview" {
 /* session-local state: «تم» for items with no server dismissal, and today's handled count */
 const LOCAL_DONE_KEY = "cc-focus-done";
 const HANDLED_KEY = () => `cc-focus-handled:${new Date().toISOString().slice(0, 10)}`;
+/** Today's «تم» log (snapshot of each item) so a mistaken «تم» can be restored. */
+const DONE_LOG_KEY = () => `cc-focus-done-log:${new Date().toISOString().slice(0, 10)}`;
+type DoneEntry = { item: ActionItem; at: string };
 
 function readJson<T>(storage: () => Storage, key: string, fallback: T): T {
   try {
@@ -175,6 +178,7 @@ export function ActionInbox({
   onRefresh,
   onActivate,
   onDismiss,
+  onRestore,
 }: {
   items: ActionItem[];
   loading: boolean;
@@ -183,6 +187,8 @@ export function ActionInbox({
   onRefresh: () => void;
   onActivate: (item: ActionItem) => void;
   onDismiss: (item: ActionItem) => Promise<void>;
+  /** Undo a server-side «تم» (deletes the dismissal). */
+  onRestore?: (item: ActionItem) => Promise<void>;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -199,6 +205,24 @@ export function ActionInbox({
 
   useEffect(() => writeJson(() => sessionStorage, LOCAL_DONE_KEY, localDone), [localDone]);
   useEffect(() => writeJson(() => localStorage, HANDLED_KEY(), handled), [handled]);
+  const [doneLog, setDoneLog] = useState<DoneEntry[]>(() =>
+    readJson(() => localStorage, DONE_LOG_KEY(), [] as DoneEntry[]),
+  );
+  useEffect(() => writeJson(() => localStorage, DONE_LOG_KEY(), doneLog), [doneLog]);
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [doneOpen, setDoneOpen] = useState(false);
+
+  const restore = async (entry: DoneEntry) => {
+    setRestoring(entry.item.id);
+    try {
+      if (entry.item.dismissKey && onRestore) await onRestore(entry.item);
+      setLocalDone((d) => d.filter((id) => id !== entry.item.id));
+      setDoneLog((log) => log.filter((e) => e.item.id !== entry.item.id));
+      setHandled((h) => Math.max(0, h - 1));
+    } finally {
+      setRestoring(null);
+    }
+  };
 
   const open = useMemo(() => items.filter((i) => !localDone.includes(i.id)), [items, localDone]);
   const counts = useMemo(
@@ -237,6 +261,12 @@ export function ActionInbox({
       if (item.dismissKey) await onDismiss(item);
       else setLocalDone((d) => [...d, item.id]);
       setHandled((h) => h + 1);
+      setDoneLog((log) =>
+        [{ item, at: new Date().toISOString() }, ...log.filter((e) => e.item.id !== item.id)].slice(
+          0,
+          60,
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -459,6 +489,71 @@ export function ActionInbox({
               {showAll ? "عرض أقل" : `عرض الكل (${rest.length})`}
             </button>
           ) : null}
+        </section>
+      ) : null}
+
+      {/* done today — restore a mistaken «تم» */}
+      {doneLog.length ? (
+        <section className="mt-5 px-1">
+          <button
+            type="button"
+            onClick={() => setDoneOpen((o) => !o)}
+            className="flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 text-[13px] font-black shadow-sm"
+            style={{ color: C.ink }}
+            aria-expanded={doneOpen}
+          >
+            <span className="flex items-center gap-2">
+              <Check className="h-4 w-4" style={{ color: "#16A34A" }} />
+              أنجزت اليوم ({doneLog.length})
+            </span>
+            <span className="text-[11px] font-bold" style={{ color: C.mute }}>
+              {doneOpen ? "إخفاء" : "عرض وإرجاع"}
+            </span>
+          </button>
+          <AnimatePresence initial={false}>
+            {doneOpen ? (
+              <motion.ul
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-1.5 space-y-1.5 overflow-hidden"
+              >
+                {doneLog.map((entry) => (
+                  <li
+                    key={entry.item.id}
+                    className="flex items-center gap-2.5 rounded-2xl bg-white px-3 py-2.5 shadow-sm"
+                  >
+                    <span
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+                      style={{ background: "#ECFDF3", color: "#16A34A" }}
+                    >
+                      {KIND_META[entry.item.kind].icon("h-4 w-4")}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-black">
+                        <bdi>{entry.item.title}</bdi>
+                      </span>
+                      <span
+                        className="block truncate text-[11px] font-semibold"
+                        style={{ color: C.mute }}
+                      >
+                        {KIND_META[entry.item.kind].label} · {age(entry.at)}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={restoring === entry.item.id}
+                      onClick={() => void restore(entry)}
+                      className="shrink-0 rounded-xl px-3 py-2 text-[12px] font-black disabled:opacity-50"
+                      style={{ background: C.sand, color: C.acc }}
+                    >
+                      {restoring === entry.item.id ? "…" : "إرجاع"}
+                    </button>
+                  </li>
+                ))}
+              </motion.ul>
+            ) : null}
+          </AnimatePresence>
         </section>
       ) : null}
 

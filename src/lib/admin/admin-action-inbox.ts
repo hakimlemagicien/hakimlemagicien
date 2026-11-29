@@ -108,6 +108,11 @@ export async function resolveUpgradeRequest(id: string, status: "activated" | "d
   if (error) throw new Error(error.message || "resolve_failed");
 }
 
+export async function restoreInboxItem(key: string) {
+  const { error } = await db.rpc("admin_restore_inbox_item", { p_key: key });
+  if (error) throw new Error(error.message || "restore_failed");
+}
+
 export async function dismissInboxItem(key: string) {
   const { error } = await db.rpc("admin_dismiss_inbox_item", { p_key: key });
   if (error) throw new Error(error.message || "dismiss_failed");
