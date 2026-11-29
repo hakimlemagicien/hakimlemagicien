@@ -17,7 +17,7 @@ const matrixSource = readFileSync(resolve(process.cwd(), "src/components/admin/M
 
 // T1 header
 assert(dashboardSource.includes("dayGreeting"), "time-aware greeting");
-assert(dashboardSource.includes("Coach Hakim"), "coach greeting");
+assert(dashboardSource.includes("حكيم"), "coach greeting");
 assert(!dashboardSource.includes("COMMAND CENTER"), "no technical header");
 
 // T2–T4 KPI
@@ -40,7 +40,7 @@ assert(!kpis.some((k) => String(k.hint).includes("%")), "no fake trends");
 assert(kpis.every((k) => k.href), "kpi routes");
 
 // T6–T8 attention
-assert(dashboardSource.includes("يحتاج انتباهك"), "attention section");
+assert(dashboardSource.includes("ما يحتاجك الآن"), "attention section");
 assert(attentionSource.includes("cc-attention-table"), "compact attention rows");
 assert(attentionSource.includes("cc-attention-row--mobile"), "mobile attention cards");
 
@@ -76,22 +76,20 @@ assert(queue[0]?.clientId === "m1", "client id on attention");
 assert(attentionSource.includes("لا توجد حالات تتطلب تدخلك حاليًا"), "attention empty");
 
 // T12 partial error
-assert(dashboardSource.includes("cc-inline-alert"), "partial error");
+assert(dashboardSource.includes("setError("), "partial error");
 
 // T13–T14 clients
-assert(dashboardSource.includes("personInitials"), "client initials");
-assert(dashboardSource.includes('to="/admin/clients/$clientId"'), "client links");
+const inboxSource = readFileSync(resolve(process.cwd(), "src/components/admin/ActionInbox.tsx"), "utf8");
+assert(inboxSource.includes('to="/admin/clients/$clientId"'), "client links");
 
 // T15 membership snapshot
-assert(dashboardSource.includes("الاشتراكات والمدفوعات"), "membership snapshot");
-assert(dashboardSource.includes("buildMembershipOperationalSnapshot"), "membership helper");
+assert(dashboardSource.includes("applyAdminMembershipOverride"), "one-tap membership activation");
+assert(dashboardSource.includes("resolveUpgradeRequest"), "activation request resolved");
 
 // T16 recent activity
-assert(dashboardSource.includes("formatAuditEventLabel"), "readable audit labels");
 
 // T17 quick actions
-assert(dashboardSource.includes("QUICK_ACTIONS"), "quick actions");
-assert((dashboardSource.match(/QUICK_ACTIONS/g) ?? []).length >= 1, "quick actions defined");
+assert(inboxSource.includes("/admin/programs") && inboxSource.includes("/admin/nutrition/templates"), "quick links to templates");
 
 // T18 no raw audit payload
 const sample: AdminAuditEvent = {

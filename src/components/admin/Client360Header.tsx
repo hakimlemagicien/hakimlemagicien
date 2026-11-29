@@ -1,22 +1,26 @@
 import { Link } from "@tanstack/react-router";
-import { Crown, Eye, MoreHorizontal, StickyNote } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ChevronRight,
+  Crown,
+  Dumbbell,
+  Eye,
+  MessageCircle,
+  MessageSquare,
+  StickyNote,
+  UtensilsCrossed,
+} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { AdminClientOverview } from "@/lib/admin/admin-clients-api";
 import { presentClientTrainingGoal } from "@/lib/admin/admin-client-goal";
 import { AdminClientAvatar } from "@/components/admin/AdminClientAvatar";
-import { AdminStatusBadge } from "@/components/admin/AdminPage";
 import { formatAdminDate } from "@/lib/admin/admin-status";
 import {
   clientAccountStatusLabel,
-  clientAccountStatusTone,
   normalizeClientAccountStatus,
 } from "@/lib/admin/admin-client-account";
-import {
-  directoryPlanLabelAr,
-  directoryPlanTone,
-  trainingLocationLabel,
-} from "@/lib/admin/admin-client-ops";
+import { directoryPlanLabelAr, trainingLocationLabel } from "@/lib/admin/admin-client-ops";
 import { getClientExperiencePreview } from "@/lib/admin/admin-command-center-api";
+import { waLink } from "@/lib/admin/admin-action-inbox";
 
 type Props = {
   overview: AdminClientOverview;
@@ -24,9 +28,20 @@ type Props = {
   onAddNote?: () => void;
 };
 
+const PLAN_RING: Record<string, string> = {
+  vip: "#F5B800",
+  premium: "#F26B1D",
+  essential: "#10B981",
+  free: "rgba(255,255,255,.25)",
+};
+
+/**
+ * Client profile hero — Focus design: one dark card with identity, plan, the two things that
+ * matter (training / nutrition ready) and one-tap actions. Everything else lives in the tabs below.
+ */
 export function Client360Header({ overview, conversationId, onAddNote }: Props) {
   const account = normalizeClientAccountStatus(overview.account_status);
-  const plan = overview.membership?.tier;
+  const plan = (overview.membership?.tier ?? "free").toLowerCase();
   const [profileMeta, setProfileMeta] = useState<{
     gender: string | null;
     level: string | null;
@@ -45,129 +60,165 @@ export function Client360Header({ overview, conversationId, onAddNote }: Props) 
     };
   }, [overview.id]);
 
+  const firstName = (overview.full_name ?? "").trim().split(/\s+/)[0] ?? "";
+  const whatsapp = waLink(overview.phone, `أهلاً ${firstName} 👋 معك الكوتش حكيم من MAAKFIT.`);
+  const facts = [
+    presentClientTrainingGoal(overview.goal).displayAr,
+    profileMeta?.gender === "female" ? "أنثى" : profileMeta?.gender === "male" ? "ذكر" : null,
+    profileMeta?.level || null,
+    trainingLocationLabel(overview.training_type),
+    `انضم ${formatAdminDate(overview.created_at)}`,
+  ].filter(Boolean);
+  const ends = overview.membership?.ends_at;
+
   return (
-    <header className="cc-client-hero cc-client-hero--a4">
-      <AdminClientAvatar name={overview.full_name} avatarPath={overview.avatar_path} size="lg" />
-      <div className="cc-client-hero__text">
-        <h2>{overview.full_name || "بدون اسم"}</h2>
-        <p>
-          {overview.email || overview.phone || "بدون بريد"}
-          {" · "}
-          {presentClientTrainingGoal(overview.goal).displayAr}
-          {" · "}
-          {profileMeta?.gender === "female"
-            ? "أنثى"
-            : profileMeta?.gender === "male"
-              ? "ذكر"
-              : "الجنس غير محدد"}
-          {" · "}
-          {profileMeta?.level || overview.assignment?.progression_strategy || "المستوى غير محدد"}
-          {" · "}
-          {trainingLocationLabel(overview.training_type)}
-          {" · انضم "}
-          {formatAdminDate(overview.created_at)}
-        </p>
-        <div className="cc-client-hero__badges">
-          <AdminStatusBadge tone={clientAccountStatusTone(account)}>
-            {clientAccountStatusLabel(account)}
-          </AdminStatusBadge>
-          {plan ? (
-            <AdminStatusBadge tone={directoryPlanTone(plan)}>
-              {directoryPlanLabelAr(plan)}
-            </AdminStatusBadge>
-          ) : null}
-          <AdminStatusBadge tone={overview.assignment ? "success" : "review"}>
-            {overview.assignment ? "التدريب جاهز" : "بدون تدريب"}
-          </AdminStatusBadge>
-          <AdminStatusBadge tone={overview.nutrition_assignment ? "success" : "review"}>
-            {overview.nutrition_assignment ? "التغذية جاهزة" : "بدون تغذية"}
-          </AdminStatusBadge>
+    <div className="cc-focus-profile">
+      <Link to="/admin/clients" search={{ q: undefined }} className="cc-focus-profile__back">
+        <ChevronRight aria-hidden />
+        العملاء
+      </Link>
+
+      <header className="cc-focus-profile__hero">
+        <div className="cc-focus-profile__identity">
+          <span
+            className="cc-focus-profile__ring"
+            style={{ background: PLAN_RING[plan] ?? PLAN_RING.free }}
+          >
+            <AdminClientAvatar
+              name={overview.full_name}
+              avatarPath={overview.avatar_path}
+              size="lg"
+            />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="cc-focus-profile__name">
+              <h2>
+                <bdi>{overview.full_name || "بدون اسم"}</bdi>
+              </h2>
+              <span className="cc-focus-profile__plan" data-plan={plan}>
+                {plan === "vip" ? <Crown aria-hidden /> : null}
+                {directoryPlanLabelAr(plan)}
+              </span>
+            </div>
+            <p className="cc-focus-profile__contact">
+              <bdi>{overview.email || overview.phone || "بدون بريد"}</bdi>
+            </p>
+            <p className="cc-focus-profile__facts">{facts.join(" · ")}</p>
+          </div>
         </div>
-      </div>
-      <div className="cc-client-hero__actions">
-        <Link
-          to="/admin/client-preview/$clientId"
-          params={{ clientId: overview.id }}
-          search={{ screen: "home" }}
-          className="cc-btn"
-        >
-          <Eye size={15} aria-hidden />
-          عرض كتجربة العميل
-        </Link>
-        <Link
-          to="/admin/clients/$clientId"
-          params={{ clientId: overview.id }}
-          search={{ tab: "membership" }}
-          hash="cc-membership-control"
-          className="cc-btn cc-btn--membership"
-        >
-          <Crown size={15} aria-hidden />
-          تغيير العضوية
-        </Link>
-        {onAddNote ? (
-          <button type="button" className="cc-btn cc-btn--primary" onClick={onAddNote}>
-            <StickyNote size={15} aria-hidden />
-            إضافة ملاحظة
-          </button>
-        ) : (
+
+        {account !== "active" ? (
+          <p className="cc-focus-profile__account">{clientAccountStatusLabel(account)}</p>
+        ) : null}
+
+        <div className="cc-focus-profile__status">
+          <StatusTile
+            to="training"
+            clientId={overview.id}
+            icon={<Dumbbell aria-hidden />}
+            label="التدريب"
+            value={
+              overview.assignment ? overview.assignment.name_ar || "برنامج نشط" : "بدون برنامج"
+            }
+            ok={Boolean(overview.assignment)}
+          />
+          <StatusTile
+            to="nutrition"
+            clientId={overview.id}
+            icon={<UtensilsCrossed aria-hidden />}
+            label="التغذية"
+            value={overview.nutrition_assignment ? "خطة جاهزة" : "بدون خطة"}
+            ok={Boolean(overview.nutrition_assignment)}
+          />
+          <StatusTile
+            to="membership"
+            clientId={overview.id}
+            icon={<Crown aria-hidden />}
+            label="الاشتراك"
+            value={plan === "free" ? "مجاني" : ends ? `حتى ${formatAdminDate(ends)}` : "مفعّل"}
+            ok={plan !== "free"}
+          />
+        </div>
+
+        <div className="cc-focus-profile__actions">
+          {whatsapp ? (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="is-wa">
+              <MessageCircle aria-hidden />
+              <span>واتساب</span>
+            </a>
+          ) : null}
+          {conversationId ? (
+            <Link to="/admin/messages/$conversationId" params={{ conversationId }}>
+              <MessageSquare aria-hidden />
+              <span>إرسال رسالة</span>
+            </Link>
+          ) : null}
           <Link
             to="/admin/clients/$clientId"
             params={{ clientId: overview.id }}
-            search={{ tab: "notes" }}
-            className="cc-btn cc-btn--primary"
+            search={{ tab: "membership" }}
+            hash="cc-membership-control"
           >
-            إضافة ملاحظة
+            <Crown aria-hidden />
+            <span>تغيير العضوية</span>
           </Link>
-        )}
-        {conversationId ? (
-          <Link to="/admin/messages/$conversationId" params={{ conversationId }} className="cc-btn">
-            إرسال رسالة
+          {onAddNote ? (
+            <button type="button" onClick={onAddNote}>
+              <StickyNote aria-hidden />
+              <span>إضافة ملاحظة</span>
+            </button>
+          ) : (
+            <Link
+              to="/admin/clients/$clientId"
+              params={{ clientId: overview.id }}
+              search={{ tab: "notes" }}
+            >
+              <StickyNote aria-hidden />
+              <span>إضافة ملاحظة</span>
+            </Link>
+          )}
+          <Link
+            to="/admin/client-preview/$clientId"
+            params={{ clientId: overview.id }}
+            search={{ screen: "home" }}
+          >
+            <Eye aria-hidden />
+            <span>كتجربة العميل</span>
           </Link>
-        ) : null}
-        <details className="cc-row-menu">
-          <summary className="cc-row-menu__trigger" aria-label="المزيد">
-            <MoreHorizontal size={16} aria-hidden />
-          </summary>
-          <div className="cc-row-menu__panel">
-            <Link
-              to="/admin/clients/$clientId"
-              params={{ clientId: overview.id }}
-              search={{ tab: "training" }}
-            >
-              التدريب
-            </Link>
-            <Link
-              to="/admin/clients/$clientId"
-              params={{ clientId: overview.id }}
-              search={{ tab: "nutrition" }}
-            >
-              التغذية
-            </Link>
-            <Link
-              to="/admin/clients/$clientId"
-              params={{ clientId: overview.id }}
-              search={{ tab: "membership" }}
-              hash="cc-membership-control"
-            >
-              العضوية والفوترة
-            </Link>
-            <Link
-              to="/admin/clients/$clientId"
-              params={{ clientId: overview.id }}
-              search={{ tab: "activity" }}
-            >
-              النشاط
-            </Link>
-            {conversationId ? (
-              <Link to="/admin/messages/$conversationId" params={{ conversationId }}>
-                إرسال رسالة
-              </Link>
-            ) : (
-              <span className="cc-muted">لا محادثة تدريب مسجّلة</span>
-            )}
-          </div>
-        </details>
-      </div>
-    </header>
+        </div>
+      </header>
+    </div>
+  );
+}
+
+function StatusTile({
+  to,
+  clientId,
+  icon,
+  label,
+  value,
+  ok,
+}: {
+  to: "training" | "nutrition" | "membership";
+  clientId: string;
+  icon: ReactNode;
+  label: string;
+  value: string;
+  ok: boolean;
+}) {
+  return (
+    <Link
+      to="/admin/clients/$clientId"
+      params={{ clientId }}
+      search={{ tab: to }}
+      className={ok ? "cc-focus-profile__tile is-ok" : "cc-focus-profile__tile is-missing"}
+    >
+      <span className="cc-focus-profile__tile-icon">{icon}</span>
+      <span className="cc-focus-profile__tile-label">
+        <i aria-hidden />
+        {label}
+      </span>
+      <strong>{value}</strong>
+    </Link>
   );
 }

@@ -90,7 +90,7 @@ import {
 } from "./admin-nav";
 
 assert(
-  ADMIN_MOBILE_BOTTOM_NAV.map((i) => i.label).join(",") === "الرئيسية,العملاء,التدريب,التغذية",
+  ADMIN_MOBILE_BOTTOM_NAV.map((i) => i.label).join(",") === "اليوم,العملاء,الرسائل",
   "mobile tabs",
 );
 assert(ADMIN_MOBILE_MORE_LINKS.length >= 5, "more sheet has secondary modules");

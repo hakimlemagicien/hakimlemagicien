@@ -59,14 +59,15 @@ assert(attentionSource.includes("cc-attention-row--mobile"), "mobile attention c
 assert(attentionSource.includes('href={item.href}'), "attention CTA href");
 
 // T9 Partial error inline
-assert(dashboardSource.includes("cc-inline-alert"), "inline partial error");
+const inboxSource = readFileSync(resolve(process.cwd(), "src/components/admin/ActionInbox.tsx"), "utf8");
+assert(inboxSource.includes("role=\"alert\""), "inline partial error");
 
 // T10 Empty state
 assert(attentionSource.includes("كل شيء تحت السيطرة"), "attention empty state");
 
 // T11 Secondary grid
 assert(styles.includes(".cc-dash-grid"), "secondary dashboard grid");
-assert(dashboardSource.includes("cc-dash-grid"), "dashboard uses secondary grid");
+assert(dashboardSource.includes("ActionInbox"), "admin home is the action inbox");
 
 // T12 Mobile attention
 assert(styles.includes(".cc-attention-row--mobile"), "mobile attention styles");

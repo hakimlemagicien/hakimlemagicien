@@ -1,15 +1,9 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw, Search } from "lucide-react";
-import {
-  AdminConceptKpiRow,
-  AdminEmptyState,
-  AdminErrorState,
-  AdminPageHeader,
-  AdminStatusBadge,
-} from "@/components/admin/AdminPage";
-import { AdminConfirmDialog, AdminSkeletonRows, type AdminConfirmRequest } from "@/components/admin/AdminConfirmDialog";
-import { conversationStatusKind, formatRelativeAge, planLabel, planStatusKind } from "@/lib/admin/admin-status";
+import { motion } from "framer-motion";
+import { Crown, MessageSquare, RefreshCw, Search } from "lucide-react";
+import { AdminErrorState } from "@/components/admin/AdminPage";
+import { formatRelativeAge, planLabel } from "@/lib/admin/admin-status";
 import { sortCoachingInbox } from "@/lib/admin/admin-attention";
 import {
   conversationStatusLabel,
@@ -28,7 +22,9 @@ const FILTERS: Array<{ id: InboxFilter; label: string }> = [
 
 export function AdminInboxLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const activeId = pathname.startsWith("/admin/messages/") ? pathname.slice("/admin/messages/".length) : "";
+  const activeId = pathname.startsWith("/admin/messages/")
+    ? pathname.slice("/admin/messages/".length)
+    : "";
   const threadOpen = Boolean(activeId);
 
   const [rows, setRows] = useState<CoachingInboxRow[]>([]);
@@ -36,7 +32,7 @@ export function AdminInboxLayout() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<InboxFilter>("all");
-  const [compose, setCompose] = useState<AdminConfirmRequest | null>(null);
+  const [vipOnly, setVipOnly] = useState(false);
 
   const load = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -82,139 +78,176 @@ export function AdminInboxLayout() {
   }, [filter, rows]);
   const activeRow = rows.find((row) => row.id === activeId) ?? null;
 
-  return (
-    <div className="cc-inbox-page">
-      <AdminPageHeader
-        kicker="العملاء والمتابعة"
-        title="الرسائل"
-        subtitle="صندوق التدريب — الرد على محادثات العملاء دون أرقام رد وهمية."
-        actions={
-          <>
-            <button type="button" className="cc-btn cc-btn--ghost" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className={loading ? "h-4 w-4 cc-spin-icon" : "h-4 w-4"} />
-              تحديث
-            </button>
-            <button
-              type="button"
-              className="cc-btn cc-btn--primary"
-              onClick={() =>
-                setCompose({
-                  title: "رسالة جديدة",
-                  body: "المحادثات تبدأ من تطبيق العميل. لا يوجد إنشاء محادثة من الإدارة.",
-                  confirmLabel: "حسناً",
-                  onConfirm: () => undefined,
-                })
-              }
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-              رسالة جديدة
-            </button>
-          </>
-        }
-      />
+  const vipCount = rows.filter((row) => row.membershipTier?.toLowerCase() === "vip").length;
+  const chips: Array<{ id: InboxFilter | "vip"; label: string; count: number }> = [
+    { id: "all", label: "الكل", count: rows.length },
+    { id: "waiting_for_reply", label: "تحتاج رد", count: waitingCount },
+    { id: "unread", label: "غير مقروءة", count: unreadCount },
+    { id: "vip", label: "VIP", count: vipCount },
+  ];
+  const listRows = vipOnly
+    ? visibleRows.filter((row) => row.membershipTier?.toLowerCase() === "vip")
+    : visibleRows;
 
-      <AdminConceptKpiRow
-        loading={loading}
-        metrics={[
-          {
-            id: "unread",
-            label: "غير مقروءة",
-            value: unreadCount.toLocaleString("ar-AE"),
-            hint: "محادثات فيها رسائل لم تُقرأ",
-            tone: unreadCount > 0 ? "attention" : "neutral",
-          },
-          {
-            id: "waiting",
-            label: "تحتاج رد",
-            value: waitingCount.toLocaleString("ar-AE"),
-            hint: "بانتظار رد الكوتش",
-            tone: waitingCount > 0 ? "attention" : "neutral",
-          },
-          {
-            id: "reply_time",
-            label: "متوسط وقت الرد",
-            value: "—",
-            hint: "لا متوسط رد معتمد من البيانات الحالية",
-            tone: "unavailable",
-          },
-        ]}
-      />
+  return (
+    <div
+      className={
+        threadOpen ? "cc-inbox-page cc-focus-inbox is-thread" : "cc-inbox-page cc-focus-inbox"
+      }
+    >
+      <header className="cc-focus-inbox__head">
+        <div className="min-w-0 flex-1">
+          <h1>الرسائل</h1>
+          <p>
+            {loading
+              ? "نحمّل المحادثات…"
+              : waitingCount
+                ? `${waitingCount.toLocaleString("ar-AE")} ${waitingCount === 1 ? "محادثة تنتظر" : "محادثات تنتظر"} ردك`
+                : "لا أحد ينتظر ردك الآن ✓"}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="cc-focus-inbox__icon"
+          onClick={() => void load()}
+          disabled={loading}
+          aria-label="تحديث"
+        >
+          <RefreshCw className={loading ? "cc-spin-icon" : undefined} aria-hidden />
+        </button>
+      </header>
 
       <div className={threadOpen ? "cc-inbox is-thread" : "cc-inbox"}>
         <section className="cc-inbox__listpane" aria-label="قائمة المحادثات">
-          <header className="cc-inbox__toolbar">
-            <h2 className="cc-inbox__title">المحادثات</h2>
-          </header>
-          <label className="cc-search cc-search--compact">
+          <label className="cc-focus-inbox__search">
             <span className="cc-vh">بحث المحادثات</span>
-            <Search className="h-4 w-4" aria-hidden />
+            <Search aria-hidden />
             <input
+              type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="ابحث بالاسم أو البريد الإلكتروني"
+              placeholder="ابحث بالاسم أو البريد"
             />
           </label>
-          <div className="cc-inbox__filters" role="tablist" aria-label="تصفية المحادثات">
-            {FILTERS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={filter === item.id ? "is-active" : undefined}
-                onClick={() => setFilter(item.id)}
-              >
-                {item.id === "waiting_for_reply" && waitingCount > 0
-                  ? `${item.label} ${waitingCount}`
-                  : item.label}
-              </button>
-            ))}
+          <div className="cc-focus-inbox__chips" role="tablist" aria-label="تصفية المحادثات">
+            {chips.map((chip) => {
+              const active = chip.id === "vip" ? vipOnly : !vipOnly && filter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={active ? "is-active" : undefined}
+                  data-chip={chip.id}
+                  onClick={() => {
+                    if (chip.id === "vip") {
+                      setVipOnly(true);
+                      setFilter("all");
+                    } else {
+                      setVipOnly(false);
+                      setFilter(chip.id);
+                    }
+                  }}
+                >
+                  {chip.id === "vip" ? <Crown aria-hidden /> : null}
+                  {chip.label}
+                  <b>{chip.count.toLocaleString("ar-AE")}</b>
+                </button>
+              );
+            })}
           </div>
           {error ? <AdminErrorState message={error} onRetry={() => void load()} /> : null}
-          {loading ? <AdminSkeletonRows rows={8} /> : null}
-          {!loading && visibleRows.length === 0 ? (
-            <AdminEmptyState title="لا توجد محادثات مطابقة" body="غيّر البحث أو التصفية، أو انتظر رسالة جديدة من عميل." />
+          {loading ? (
+            <div className="cc-focus-inbox__list" aria-busy="true">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index} className="cc-focus-clients__skeleton">
+                  <span />
+                  <div>
+                    <span />
+                    <span />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : null}
-          {!loading && visibleRows.length > 0 ? (
-            <ul className="cc-inbox__list">
-              {visibleRows.map((row) => {
-                const vip = row.membershipTier?.toLowerCase() === "vip";
+          {!loading && listRows.length === 0 ? (
+            <div className="cc-focus-clients__empty">
+              <MessageSquare aria-hidden />
+              <strong>{rows.length ? "لا محادثات في هذا الفلتر" : "لا توجد محادثات بعد"}</strong>
+              <p>
+                {rows.length
+                  ? "اختر فلتراً آخر أو امسح البحث."
+                  : "تبدأ المحادثة عندما يراسلك العميل من التطبيق، وتظهر هنا فوراً."}
+              </p>
+            </div>
+          ) : null}
+          {!loading && listRows.length > 0 ? (
+            <ul className="cc-focus-inbox__list">
+              {listRows.map((row, index) => {
+                const tier = (row.membershipTier ?? "free").toLowerCase();
                 const waiting = row.unreadCount > 0 || row.status === "waiting_for_reply";
+                const fromCoach = row.lastActor === "coach";
                 return (
-                  <li key={row.id}>
+                  <motion.li
+                    key={row.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, delay: Math.min(index, 10) * 0.025 }}
+                  >
                     <Link
                       to="/admin/messages/$conversationId"
                       params={{ conversationId: row.id }}
                       className={[
-                        "cc-inbox__row",
+                        "cc-focus-inbox__row",
                         activeId === row.id ? "is-active" : "",
                         waiting ? "is-waiting" : "",
                       ]
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      <span className="cc-inbox__avatar">
-                        {row.memberAvatarUrl ? <img src={row.memberAvatarUrl} alt="" /> : row.memberName.slice(0, 1)}
-                      </span>
-                      <span className="cc-inbox__body">
-                        <span className="cc-inbox__name">
-                          {row.memberName}
-                          {vip ? <AdminStatusBadge tone="vip">VIP</AdminStatusBadge> : null}
-                          {row.unreadCount > 0 ? <b>{row.unreadCount}</b> : null}
+                      <span
+                        className="cc-client-card__ring"
+                        style={{ background: TIER_RING[tier] ?? TIER_RING.free }}
+                      >
+                        <span className="cc-focus-inbox__avatar">
+                          {row.memberAvatarUrl ? (
+                            <img src={row.memberAvatarUrl} alt="" />
+                          ) : (
+                            row.memberName.slice(0, 1)
+                          )}
                         </span>
-                        <span className="cc-inbox__preview">{row.lastMessagePreview || "بدون رسائل بعد"}</span>
-                        <span className="cc-inbox__meta">
-                          <AdminStatusBadge tone={conversationStatusKind(row.status)}>
-                            {conversationStatusLabel(row.status)}
-                          </AdminStatusBadge>
-                          {row.membershipTier ? (
-                            <AdminStatusBadge tone={planStatusKind(row.membershipTier)}>
+                      </span>
+                      <span className="cc-focus-inbox__body">
+                        <span className="cc-focus-inbox__line">
+                          <strong>
+                            <bdi>{row.memberName}</bdi>
+                          </strong>
+                          {tier !== "free" ? (
+                            <span className="cc-client-card__plan" data-plan={tier}>
+                              {tier === "vip" ? <Crown aria-hidden /> : null}
                               {planLabel(row.membershipTier)}
-                            </AdminStatusBadge>
+                            </span>
                           ) : null}
-                          <em>{formatRelativeAge(row.lastMessageAt)}</em>
+                          <em>{row.lastMessageAt ? formatRelativeAge(row.lastMessageAt) : ""}</em>
+                        </span>
+                        <span className="cc-focus-inbox__line">
+                          <span className="cc-focus-inbox__preview">
+                            {fromCoach ? <small>أنت: </small> : null}
+                            {row.lastMessagePreview || "بدون رسائل بعد"}
+                          </span>
+                          {row.unreadCount > 0 ? (
+                            <b className="cc-client-card__unread">{row.unreadCount}</b>
+                          ) : waiting ? (
+                            <i
+                              className="cc-focus-inbox__dot"
+                              aria-label={conversationStatusLabel(row.status)}
+                            />
+                          ) : null}
                         </span>
                       </span>
                     </Link>
-                  </li>
+                  </motion.li>
                 );
               })}
             </ul>
@@ -223,32 +256,14 @@ export function AdminInboxLayout() {
         <section className="cc-inbox__threadpane" aria-label="المحادثة">
           <Outlet />
         </section>
-        {threadOpen && activeRow ? (
-          <aside className="cc-inbox__context" aria-label="سياق العميل">
-            <h2>تقدم العميل</h2>
-            <p>
-              <strong>{activeRow.memberName}</strong>
-            </p>
-            {activeRow.membershipTier ? (
-              <AdminStatusBadge tone={planStatusKind(activeRow.membershipTier)}>
-                {planLabel(activeRow.membershipTier)}
-              </AdminStatusBadge>
-            ) : (
-              <AdminStatusBadge>بدون عضوية ظاهرة</AdminStatusBadge>
-            )}
-            <p className="cc-muted">لا وزن ولا نسبة التزام معتمدة داخل صندوق الرسائل. افتح ملف العميل للبيانات التشغيلية.</p>
-            <Link
-              to="/admin/clients/$clientId"
-              params={{ clientId: activeRow.memberId }}
-              className="cc-btn"
-              preload={false}
-            >
-              عرض الملف
-            </Link>
-          </aside>
-        ) : null}
       </div>
-      <AdminConfirmDialog request={compose} onClose={() => setCompose(null)} />
     </div>
   );
 }
+
+const TIER_RING: Record<string, string> = {
+  vip: "#F5B800",
+  premium: "#F26B1D",
+  essential: "#10B981",
+  free: "#E5DACB",
+};

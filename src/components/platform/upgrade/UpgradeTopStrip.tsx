@@ -3,6 +3,7 @@ import { useMembership } from "@/hooks/useMembership";
 import { useWelcomeOffer } from "@/hooks/useWelcomeOffer";
 import { TRIAL_MONTH, formatOfficialTotal } from "@/lib/pricing-presentation";
 import { SITE_WHATSAPP_URL } from "@/lib/site-legal";
+import { logUpgradeRequest } from "@/lib/platform/upgrade-request-api";
 
 /**
  * Top of the plans sheet/page (no long scroll needed):
@@ -57,7 +58,15 @@ export function UpgradeTopStrip({ onAction }: { onAction?: () => void }) {
           href={`${SITE_WHATSAPP_URL}?text=${encodeURIComponent(trialMsg)}`}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={onAction}
+          onClick={() => {
+            logUpgradeRequest({
+              tier: "essential",
+              months: 1,
+              priceUsd: TRIAL_MONTH.priceUsd,
+              source: "trial_strip",
+            });
+            onAction?.();
+          }}
           className="shrink-0 rounded-xl border border-[#0F172A]/80 px-3 py-2 font-[Tajawal] text-[12px] font-extrabold text-[#0F172A]"
         >
           فعّل الشهر

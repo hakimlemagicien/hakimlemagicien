@@ -21,6 +21,7 @@ import {
   TrendingUp,
   Users,
   UtensilsCrossed,
+  Salad,
 } from "lucide-react";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
@@ -31,6 +32,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   programs: ClipboardList,
   exercises: Dumbbell,
   nutrition: UtensilsCrossed,
+  "nutrition-templates": Salad,
   memberships: Crown,
   payments: CreditCard,
   content: LayoutGrid,
