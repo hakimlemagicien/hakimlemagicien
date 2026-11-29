@@ -100,6 +100,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: "التغذية",
     items: [
       {
+        id: "nutrition-goals",
+        to: "/admin/nutrition/goals",
+        label: "البرامج الغذائية",
+        status: "live",
+        requiredPermission: "nutrition.manage",
+      },
+      {
         id: "nutrition-templates",
         to: "/admin/nutrition/templates",
         label: "قوالب التغذية",
@@ -350,6 +357,14 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     status: "live",
     requiredPermission: "exercise.read",
     group: "templates",
+  },
+  {
+    id: "nutrition-goals",
+    to: "/admin/nutrition/goals",
+    label: "البرامج الغذائية",
+    status: "live",
+    requiredPermission: "nutrition.manage",
+    group: "nutrition",
   },
   {
     id: "nutrition-templates",

@@ -149,6 +149,8 @@ export function resolveNutritionDay(input: {
   strategy_version?: string;
   date?: string;
   membership_tier?: MembershipTier;
+  /** Coach meal list for this goal; see buildMealCandidatePool. */
+  allowed_meal_ids?: ReadonlySet<string> | null;
 }): ResolvedNutritionDay | NutritionFailClosedOutcome {
   if (input.allergies.status === "UNKNOWN") {
     return {
@@ -193,6 +195,7 @@ export function resolveNutritionDay(input: {
     allergy: input.allergies,
     restrictions: input.restrictions ?? [],
     history: input.meal_history ?? { recent_by_meal_type: {} },
+    allowed_meal_ids: input.allowed_meal_ids,
   });
 
   if (!candidate) {

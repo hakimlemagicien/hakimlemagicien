@@ -55,6 +55,7 @@ assert(
       "/admin/automation",
       "/admin/exercises",
       "/admin/nutrition",
+      "/admin/nutrition/goals",
       "/admin/nutrition/templates",
       "/admin/nutrition/operations",
       "/admin/payments",

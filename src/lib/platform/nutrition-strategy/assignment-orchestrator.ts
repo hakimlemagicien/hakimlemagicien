@@ -185,6 +185,25 @@ export function buildStrategyAssignmentPayload(input: {
   allergies: AllergyState;
   name_ar?: string;
   restrictions?: string[];
+  /** Coach meal list for the client's goal (empty / null = whole library). */
+  allowed_meal_ids?: ReadonlySet<string> | null;
+}): StrategyAssignmentPersistPayload | NutritionFailClosedOutcome {
+  const restricted = buildStrategyAssignmentPayloadInner(input);
+  // A coach list that cannot produce a valid week for this client never blocks them.
+  if (isFailClosed(restricted) && input.allowed_meal_ids && input.allowed_meal_ids.size > 0) {
+    return buildStrategyAssignmentPayloadInner({ ...input, allowed_meal_ids: null });
+  }
+  return restricted;
+}
+
+function buildStrategyAssignmentPayloadInner(input: {
+  client_goal: ClientGoalId;
+  profile: ClientNutritionProfile;
+  day_context: NutritionDayContext;
+  allergies: AllergyState;
+  name_ar?: string;
+  restrictions?: string[];
+  allowed_meal_ids?: ReadonlySet<string> | null;
 }): StrategyAssignmentPersistPayload | NutritionFailClosedOutcome {
   const resolved = resolveNutritionDay({
     client_goal: input.client_goal,
@@ -193,6 +212,7 @@ export function buildStrategyAssignmentPayload(input: {
     allergies: input.allergies,
     restrictions: input.restrictions,
     membership_tier: "essential",
+    allowed_meal_ids: input.allowed_meal_ids,
   });
 
   if (isFailClosed(resolved)) return resolved;
@@ -216,6 +236,7 @@ export function buildStrategyAssignmentPayload(input: {
       restrictions: input.restrictions,
       meal_history: history,
       membership_tier: "essential",
+      allowed_meal_ids: input.allowed_meal_ids,
       date: new Date(Date.UTC(2026, 0, dayIndex + 1)).toISOString().slice(0, 10),
     });
     if (isFailClosed(day)) return day;
