@@ -1,12 +1,25 @@
-import { useCallback, useEffect, useId, useState } from "react";
-import { AdminConfirmDialog, type AdminConfirmRequest } from "@/components/admin/AdminConfirmDialog";
-import { AdminEmptyState, AdminErrorState, AdminPageHeader, AdminStatusBadge, AdminTable } from "@/components/admin/AdminPage";
+import { AnimatePresence, motion } from "framer-motion";
+import { CheckCircle2, ChevronLeft, Mail, Plus, ShieldCheck, UserX, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import {
+  AdminConfirmDialog,
+  type AdminConfirmRequest,
+} from "@/components/admin/AdminConfirmDialog";
+import { AdminEmptyState, AdminErrorState } from "@/components/admin/AdminPage";
 import { AdminSkeletonRows } from "@/components/admin/AdminConfirmDialog";
 import { AdminStaffRolesMatrix } from "@/components/admin/AdminStaffRolesMatrix";
 import { AdminTeamHubTabs } from "@/components/admin/AdminTeamHubTabs";
-import { STAFF_ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/lib/admin/admin-permissions";
 import {
+  STAFF_ROLE_LABELS,
+  STAFF_ROLES,
+  permissionsForRole,
+  type StaffRole,
+} from "@/lib/admin/admin-permissions";
+import { ADMIN_NAV_GROUPS, ADMIN_NAV_PRIMARY } from "@/lib/admin/admin-nav";
+import {
+  inviteStaffMember,
   listStaffMembers,
+  setStaffStatus,
   setStaffPassword,
   updateStaffRole,
   validateStaffPassword,
@@ -61,7 +74,8 @@ function StaffPasswordDialog({
   const passwordError = validateStaffPassword(password);
   const mismatch = confirmPassword.length > 0 && password !== confirmPassword;
   const reasonOk = reason.trim().length >= 5;
-  const canSubmit = !submitting && !passwordError && !mismatch && password === confirmPassword && reasonOk;
+  const canSubmit =
+    !submitting && !passwordError && !mismatch && password === confirmPassword && reasonOk;
   const subject = state.row.displayName || state.row.email || state.row.userId;
 
   return (
@@ -78,7 +92,8 @@ function StaffPasswordDialog({
         </h2>
         <p className="cc-dialog__subject">{subject}</p>
         <p className="cc-dialog__body">
-          سيتم تحديث كلمة مرور حساب الطاقم فورًا. الجلسات الأخرى تُنهى ويحتاج المستخدم لتسجيل الدخول من جديد.
+          سيتم تحديث كلمة مرور حساب الطاقم فورًا. الجلسات الأخرى تُنهى ويحتاج المستخدم لتسجيل الدخول
+          من جديد.
         </p>
         <p className="cc-dialog__impact">الإجراء مطلوب ويُسجَّل في سجل التدقيق.</p>
 
@@ -140,7 +155,12 @@ function StaffPasswordDialog({
         ) : null}
 
         <div className="cc-dialog__actions">
-          <button type="button" className="cc-btn cc-btn--ghost" disabled={submitting} onClick={onClose}>
+          <button
+            type="button"
+            className="cc-btn cc-btn--ghost"
+            disabled={submitting}
+            onClick={onClose}
+          >
             إلغاء
           </button>
           <button
@@ -170,13 +190,204 @@ function StaffPasswordDialog({
   );
 }
 
+/** What each ready role is for (plain Arabic), shown when choosing a role. */
+const ROLE_PURPOSE: Record<StaffRole, string> = {
+  super_admin: "كل شيء: العملاء، القوالب، المدفوعات، الفريق والإعدادات.",
+  coach: "العملاء والرسائل وبرامج التدريب ومكتبة التمارين والتقدم.",
+  nutrition: "العملاء وقوالب التغذية ومكتبة الوجبات والتقدم.",
+  support: "الرسائل والدعم وعرض العضويات، بدون تعديل البرامج.",
+  finance: "المدفوعات والعضويات والتقارير المالية.",
+  read_only: "مشاهدة فقط، بدون أي تعديل.",
+};
+
+const ROLE_TONE: Record<StaffRole, { bg: string; fg: string }> = {
+  super_admin: { bg: "#2A1E14", fg: "#FFFFFF" },
+  coach: { bg: "#FDEBDD", fg: "#C2410C" },
+  nutrition: { bg: "#DCFCE7", fg: "#15803D" },
+  support: { bg: "#E0F2FE", fg: "#0369A1" },
+  finance: { bg: "#FEF3C7", fg: "#B45309" },
+  read_only: { bg: "#F4ECE2", fg: "#6B6155" },
+};
+
+/** Admin sections a role can open — derived from the same permission matrix the server enforces. */
+function roleSections(role: StaffRole): string[] {
+  const perms = new Set(permissionsForRole(role));
+  const items = [ADMIN_NAV_PRIMARY, ...ADMIN_NAV_GROUPS.flatMap((g) => g.items)];
+  return items
+    .filter((item) => !item.requiredPermission || perms.has(item.requiredPermission))
+    .map((item) => (item.id === "home" ? "الرئيسية" : item.label));
+}
+
+function initials(name: string) {
+  const parts = name
+    .replace(/@.*/, "")
+    .trim()
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "؟";
+}
+
+function RolePicker({
+  value,
+  onChange,
+}: {
+  value: StaffRole;
+  onChange: (role: StaffRole) => void;
+}) {
+  return (
+    <div className="cc-team-roles" role="radiogroup" aria-label="الدور">
+      {STAFF_ROLES.map((role) => (
+        <button
+          key={role}
+          type="button"
+          role="radio"
+          aria-checked={value === role}
+          className={value === role ? "is-active" : undefined}
+          onClick={() => onChange(role)}
+        >
+          <span
+            className="cc-team-roles__chip"
+            style={{ background: ROLE_TONE[role].bg, color: ROLE_TONE[role].fg }}
+          >
+            {STAFF_ROLE_LABELS[role]}
+          </span>
+          <small>{ROLE_PURPOSE[role]}</small>
+          {value === role ? <CheckCircle2 className="cc-team-roles__check" aria-hidden /> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Sheet({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <motion.div
+        className="fixed inset-0 bg-black/40"
+        style={{ zIndex: 80 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      />
+      <motion.div
+        dir="rtl"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="cc-team-sheet"
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", stiffness: 300, damping: 32 }}
+      >
+        <div className="cc-focus-clients__sheet-head">
+          <strong>{label}</strong>
+          <button type="button" aria-label="إغلاق" onClick={onClose}>
+            <X aria-hidden />
+          </button>
+        </div>
+        {children}
+      </motion.div>
+    </>
+  );
+}
+
+function AddMemberSheet({
+  onClose,
+  onAdded,
+}: {
+  onClose: () => void;
+  onAdded: (message: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<StaffRole>("coach");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+  return (
+    <Sheet label="إضافة عضو للفريق" onClose={onClose}>
+      <div className="cc-team-form">
+        <label>
+          الاسم
+          <input
+            id="team-add-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="مثال: سارة المدربة"
+          />
+        </label>
+        <label>
+          البريد الإلكتروني
+          <input
+            id="team-add-email"
+            type="email"
+            dir="ltr"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+          />
+        </label>
+        <span className="cc-team-form__label">المسؤولية (الدور)</span>
+        <RolePicker value={role} onChange={setRole} />
+        <p className="cc-team-form__sees">
+          <ShieldCheck aria-hidden /> سيرى: {roleSections(role).join("، ")}
+        </p>
+        {error ? (
+          <p className="cc-field__error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className="cc-team-form__submit"
+          disabled={!valid || busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              const result = await inviteStaffMember({ email, displayName: name, staffRole: role });
+              onAdded(
+                result.mode === "existing"
+                  ? `تمت إضافة ${name.trim()} بدور ${STAFF_ROLE_LABELS[role]}. يدخل بحسابه الحالي ثم يفتح maakfit.com/admin.`
+                  : result.emailSent
+                    ? `تمت إضافة ${name.trim()} بدور ${STAFF_ROLE_LABELS[role]} وأُرسل له رابط الدخول على ${email.trim()}.`
+                    : `تمت إضافة ${name.trim()} بدور ${STAFF_ROLE_LABELS[role]}، لكن البريد لم يُرسل. اطلب منه الدخول من maakfit.com/auth ← «نسيت كلمة المرور» بنفس البريد.`,
+              );
+              onClose();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "تعذر إضافة العضو.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Mail aria-hidden /> {busy ? "جارٍ الإضافة…" : "إضافة وإرسال رابط الدخول"}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function AdminStaffManagementPanel({ section = "team" }: { section?: "team" | "roles" }) {
   const [rows, setRows] = useState<StaffMemberRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<AdminConfirmRequest | null>(null);
   const [passwordDialog, setPasswordDialog] = useState<PasswordDialogState | null>(null);
-  const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (section !== "team") {
@@ -200,12 +411,16 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
     void load();
   }, [load]);
 
+  const open = useMemo(() => rows.find((r) => r.userId === openId) ?? null, [rows, openId]);
+  const activeCount = rows.filter((r) => r.status === "active").length;
+
   const openRoleChange = (row: StaffMemberRow, nextRole: StaffRole) => {
+    if (nextRole === row.staffRole) return;
     setConfirm({
       title: "تغيير دور موظف",
       subjectLabel: row.displayName || row.email || row.userId,
       body: `سيتم تغيير دور هذا العضو في مركز التشغيل.`,
-      impact: "يؤثر على الصلاحيات والإجراءات المتاحة فورًا بعد الحفظ.",
+      impact: `سيرى بعد الحفظ: ${roleSections(nextRole).join("، ")}.`,
       diff: [
         {
           label: "الدور",
@@ -219,17 +434,56 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
       reasonLabel: "سبب تغيير الدور (5 أحرف على الأقل)",
       onConfirm: async (reason) => {
         await updateStaffRole(row.userId, nextRole, reason ?? "");
+        setNotice(
+          `تم تغيير دور ${row.displayName || row.email} إلى ${STAFF_ROLE_LABELS[nextRole]}.`,
+        );
+        await load();
+      },
+    });
+  };
+
+  const openStatusChange = (row: StaffMemberRow) => {
+    const next = row.status === "active" ? "inactive" : "active";
+    setConfirm({
+      title: next === "inactive" ? "إيقاف عضو" : "إعادة تفعيل عضو",
+      subjectLabel: row.displayName || row.email || row.userId,
+      body:
+        next === "inactive"
+          ? "لن يستطيع الدخول إلى لوحة الإدارة بعد الإيقاف. حسابه وبياناته تبقى كما هي."
+          : "سيستعيد الدخول إلى لوحة الإدارة بنفس دوره.",
+      impact: "يُسجَّل في سجل التدقيق.",
+      confirmLabel: next === "inactive" ? "إيقاف العضو" : "إعادة التفعيل",
+      tone: next === "inactive" ? "danger" : "primary",
+      reasonRequired: true,
+      reasonLabel: "السبب (5 أحرف على الأقل)",
+      onConfirm: async (reason) => {
+        await setStaffStatus(row.userId, next, reason ?? "");
+        setNotice(next === "inactive" ? "تم إيقاف العضو." : "تمت إعادة تفعيل العضو.");
         await load();
       },
     });
   };
 
   return (
-    <>
-      <AdminPageHeader
-        title="إدارة الفريق والصلاحيات"
-        subtitle="الدعم وسجل العمليات من داخل هذا المركز. تغيير الأدوار أو كلمات المرور يتطلب سببًا ويُسجَّل."
-      />
+    <div dir="rtl" className="cc-focus-clients" style={{ gridColumn: "1 / -1" }}>
+      <header className="cc-focus-clients__head">
+        <div className="min-w-0 flex-1">
+          <h1>الفريق</h1>
+          <p>{loading ? "نحمّل الفريق…" : `${activeCount} عضو نشط · لكل عضو مسؤولية محددة`}</p>
+        </div>
+        {section === "team" ? (
+          <button
+            type="button"
+            className="cc-focus-clients__add"
+            onClick={() => setAdding(true)}
+            aria-label="إضافة عضو"
+          >
+            <Plus aria-hidden />
+            <span>إضافة عضو</span>
+          </button>
+        ) : null}
+      </header>
+
       <AdminTeamHubTabs active={section === "roles" ? "roles" : "team"} />
 
       {section === "roles" ? <AdminStaffRolesMatrix /> : null}
@@ -237,89 +491,119 @@ export function AdminStaffManagementPanel({ section = "team" }: { section?: "tea
       {section === "team" ? (
         <>
           {error ? <AdminErrorState message={error} onRetry={() => void load()} /> : null}
-          {passwordNotice ? (
-            <p className="cc-muted" role="status">
-              {passwordNotice}
+          {notice ? (
+            <p className="cc-team-notice" role="status">
+              <CheckCircle2 aria-hidden /> {notice}
             </p>
           ) : null}
-          {loading ? <AdminSkeletonRows rows={5} /> : null}
-
+          {loading ? <AdminSkeletonRows rows={4} /> : null}
           {!loading && rows.length === 0 ? (
-            <AdminEmptyState title="لا يوجد طاقم مسجّل" body="سيظهر هنا كل من لديه دور في staff_members." />
+            <AdminEmptyState
+              title="لا يوجد أعضاء بعد"
+              body="اضغط «إضافة عضو» لإضافة مدرب أو موظف دعم أو مالية."
+            />
           ) : null}
-
           {!loading && rows.length > 0 ? (
-            <AdminTable>
-              <thead>
-                <tr>
-                  <th>الاسم</th>
-                  <th>البريد</th>
-                  <th>الدور</th>
-                  <th>الحالة</th>
-                  <th>آخر دخول</th>
-                  <th>تغيير الدور</th>
-                  <th>كلمة المرور</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.userId}>
-                    <td>{row.displayName || "—"}</td>
-                    <td>{row.email || row.userId}</td>
-                    <td>
-                      <AdminStatusBadge tone="neutral">{STAFF_ROLE_LABELS[row.staffRole]}</AdminStatusBadge>
-                    </td>
-                    <td>{row.status}</td>
-                    <td>{row.lastSignInAt ? formatAdminDate(row.lastSignInAt) : "—"}</td>
-                    <td>
-                      <select
-                        className="cc-input"
-                        value={row.staffRole}
-                        onChange={(event) => openRoleChange(row, event.target.value as StaffRole)}
-                        aria-label={`تغيير دور ${row.displayName || row.email}`}
+            <ul className="cc-focus-inbox__list">
+              {rows.map((row) => {
+                const tone = ROLE_TONE[row.staffRole];
+                const name = row.displayName || row.email || "عضو";
+                return (
+                  <li key={row.userId}>
+                    <button
+                      type="button"
+                      className="cc-team-row"
+                      data-inactive={row.status !== "active"}
+                      onClick={() => setOpenId(row.userId)}
+                    >
+                      <span className="cc-team-row__avatar">{initials(name)}</span>
+                      <span className="cc-team-row__body">
+                        <b>
+                          <bdi>{name}</bdi>
+                        </b>
+                        <small>
+                          <bdi>{row.email}</bdi>
+                          {row.lastSignInAt
+                            ? ` · آخر دخول ${formatAdminDate(row.lastSignInAt)}`
+                            : " · لم يدخل بعد"}
+                        </small>
+                      </span>
+                      <span
+                        className="cc-team-row__role"
+                        style={{ background: tone.bg, color: tone.fg }}
                       >
-                        {STAFF_ROLES.map((role) => (
-                          <option key={role} value={role}>
-                            {STAFF_ROLE_LABELS[role]}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="cc-btn cc-btn--ghost"
-                        disabled={row.status !== "active"}
-                        onClick={() => {
-                          setPasswordNotice(null);
-                          setPasswordDialog({ row });
-                        }}
-                      >
-                        تغيير كلمة المرور
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </AdminTable>
+                        {row.status === "active" ? STAFF_ROLE_LABELS[row.staffRole] : "موقوف"}
+                      </span>
+                      <ChevronLeft className="cc-client-card__chev" aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : null}
 
           <section className="cc-danger-zone" aria-label="منطقة حساسة">
-            <h2 className="cc-danger-zone__title">منطقة حساسة</h2>
+            <h2 className="cc-danger-zone__title">حماية الفريق</h2>
             <p className="cc-muted">
-              تغيير كلمة المرور ينهي جلسات الحساب الأخرى عند إعادة تعيين موظف آخر. إزالة آخر مدير نظام محمية على مستوى قاعدة
-              البيانات.
+              كل تغيير في الأدوار أو الحالة أو كلمات المرور يحتاج سبباً ويُسجَّل. لا يمكن إيقاف آخر
+              مدير كامل، ولا يستطيع أحد تغيير دوره بنفسه.
             </p>
           </section>
         </>
       ) : null}
 
+      <AnimatePresence>
+        {adding ? (
+          <AddMemberSheet
+            onClose={() => setAdding(false)}
+            onAdded={(m) => {
+              setNotice(m);
+              void load();
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {open ? (
+          <Sheet label={open.displayName || open.email || "عضو"} onClose={() => setOpenId(null)}>
+            <p className="cc-team-sheet__email">
+              <bdi>{open.email}</bdi> · {open.status === "active" ? "نشط" : "موقوف"}
+            </p>
+            <span className="cc-team-form__label">المسؤولية (الدور)</span>
+            <RolePicker value={open.staffRole} onChange={(role) => openRoleChange(open, role)} />
+            <p className="cc-team-form__sees">
+              <ShieldCheck aria-hidden /> يرى الآن: {roleSections(open.staffRole).join("، ")}
+            </p>
+            <div className="cc-team-sheet__actions">
+              <button
+                type="button"
+                disabled={open.status !== "active"}
+                onClick={() => {
+                  setNotice(null);
+                  setPasswordDialog({ row: open });
+                }}
+              >
+                تغيير كلمة المرور
+              </button>
+              <button
+                type="button"
+                className={open.status === "active" ? "is-danger" : undefined}
+                onClick={() => openStatusChange(open)}
+              >
+                <UserX aria-hidden /> {open.status === "active" ? "إيقاف العضو" : "إعادة التفعيل"}
+              </button>
+            </div>
+          </Sheet>
+        ) : null}
+      </AnimatePresence>
+
       <AdminConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
       <StaffPasswordDialog
         state={passwordDialog}
         onClose={() => setPasswordDialog(null)}
-        onSaved={(label) => setPasswordNotice(`تم تحديث كلمة مرور ${label}.`)}
+        onSaved={(label) => setNotice(`تم تحديث كلمة مرور ${label}.`)}
       />
-    </>
+    </div>
   );
 }
