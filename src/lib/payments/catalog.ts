@@ -27,7 +27,15 @@ export function getPublicPaidTiers() {
   );
 }
 
-export function resolveTrustedCatalogPrice(plan: PublicPaidTierId, termMonths: SubscriptionTermMonths) {
+/** Tiers shown to clients (VIP included). VIP is activated manually via WhatsApp, never online checkout. */
+export function getDisplayPaidTiers() {
+  return PAID_TIERS;
+}
+
+export function resolveTrustedCatalogPrice(
+  plan: PublicPaidTierId,
+  termMonths: SubscriptionTermMonths,
+) {
   const offer = getTermOffer(plan, termMonths);
   return {
     plan,

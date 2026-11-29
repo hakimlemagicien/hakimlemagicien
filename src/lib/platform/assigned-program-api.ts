@@ -49,6 +49,8 @@ export type ClientTrainingRuntime = {
 export type ClientTrainingPreview = {
   reason: "ok" | "no_program" | "scheduled" | "ended" | "legacy_incomplete";
   currentWeekNumber: number | null;
+  /** Exercises swapped for a safe alternative (injury / training place). */
+  safetyAdjusted: number;
   assignment: {
     id: string;
     name_ar: string | null;
@@ -71,6 +73,7 @@ export async function fetchMyTrainingPreview(): Promise<ClientTrainingPreview> {
   return {
     reason: (row.reason as ClientTrainingPreview["reason"]) || "no_program",
     currentWeekNumber: row.current_week_number == null ? null : Number(row.current_week_number),
+    safetyAdjusted: Number(row.safety_adjusted ?? 0) || 0,
     assignment: (row.assignment as ClientTrainingPreview["assignment"]) ?? null,
     days: ((row.days as ClientTrainingPreview["days"]) ?? []).map((day) => ({
       ...day,

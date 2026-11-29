@@ -6,7 +6,13 @@ import {
   AdminSkeletonRows,
   type AdminConfirmRequest,
 } from "@/components/admin/AdminConfirmDialog";
-import { AdminCard, AdminEmptyState, AdminSection, AdminStatusBadge, AdminTable } from "@/components/admin/AdminPage";
+import {
+  AdminCard,
+  AdminEmptyState,
+  AdminSection,
+  AdminStatusBadge,
+  AdminTable,
+} from "@/components/admin/AdminPage";
 import { RequirePermission } from "@/components/admin/StaffPermissionsContext";
 import { TrainingToolCard, type TrainingToolCardTone } from "@/components/admin/TrainingToolCard";
 import type { AdminClientOverview } from "@/lib/admin/admin-clients-api";
@@ -88,9 +94,11 @@ function MembershipOverridePanel({
   currentPeriodMonths: number | null | undefined;
   onApplied: () => Promise<void> | void;
 }) {
-  const [tier, setTier] = useState<MembershipOverrideTier>(() => normalizeOverrideTier(currentTier));
+  const [tier, setTier] = useState<MembershipOverrideTier>(() =>
+    normalizeOverrideTier(currentTier),
+  );
   const [period, setPeriod] = useState<MembershipOverridePeriod>(() =>
-    currentPeriodMonths === 6 ? 6 : 3,
+    currentPeriodMonths === 6 ? 6 : currentPeriodMonths === 1 ? 1 : 3,
   );
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState<AdminConfirmRequest | null>(null);
@@ -99,14 +107,23 @@ function MembershipOverridePanel({
 
   useEffect(() => {
     setTier(normalizeOverrideTier(currentTier));
-    setPeriod(currentPeriodMonths === 6 ? 6 : 3);
+    setPeriod(currentPeriodMonths === 6 ? 6 : currentPeriodMonths === 1 ? 1 : 3);
   }, [currentTier, currentPeriodMonths, clientId]);
 
-  const endsAt = useMemo(() => estimateMembershipEndDate(tier, tier === "free" ? null : period), [tier, period]);
+  // The trial month exists for PLUS only.
+  useEffect(() => {
+    if (tier !== "essential" && period === 1) setPeriod(3);
+  }, [tier, period]);
+
+  const endsAt = useMemo(
+    () => estimateMembershipEndDate(tier, tier === "free" ? null : period),
+    [tier, period],
+  );
   const reasonOk = reason.trim().length >= 5;
   const unchanged =
     tier === normalizeOverrideTier(currentTier) &&
-    (tier === "free" || period === (currentPeriodMonths === 6 ? 6 : currentPeriodMonths === 3 ? 3 : period));
+    (tier === "free" ||
+      period === (currentPeriodMonths === 6 ? 6 : currentPeriodMonths === 3 ? 3 : period));
 
   const openConfirm = () => {
     setError(null);
@@ -182,7 +199,11 @@ function MembershipOverridePanel({
 
         <div className="cc-membership-control__block">
           <p className="cc-membership-control__label">المستوى</p>
-          <div className="cc-membership-control__chips" role="radiogroup" aria-label="مستوى العضوية">
+          <div
+            className="cc-membership-control__chips"
+            role="radiogroup"
+            aria-label="مستوى العضوية"
+          >
             {TIER_OPTIONS.map((option) => {
               const active = tier === option.id;
               return (
@@ -205,8 +226,14 @@ function MembershipOverridePanel({
         {tier !== "free" ? (
           <div className="cc-membership-control__block">
             <p className="cc-membership-control__label">المدة</p>
-            <div className="cc-membership-control__chips cc-membership-control__chips--period" role="radiogroup" aria-label="مدة العضوية">
-              {MEMBERSHIP_OVERRIDE_PERIODS.map((months) => {
+            <div
+              className="cc-membership-control__chips cc-membership-control__chips--period"
+              role="radiogroup"
+              aria-label="مدة العضوية"
+            >
+              {MEMBERSHIP_OVERRIDE_PERIODS.filter(
+                (months) => months !== 1 || tier === "essential",
+              ).map((months) => {
                 const active = period === months;
                 return (
                   <button
@@ -217,8 +244,8 @@ function MembershipOverridePanel({
                     className={active ? "cc-membership-chip is-active" : "cc-membership-chip"}
                     onClick={() => setPeriod(months)}
                   >
-                    <strong>{months} أشهر</strong>
-                    <span>من تاريخ التطبيق</span>
+                    <strong>{months === 1 ? "شهر تجربة" : `${months} أشهر`}</strong>
+                    <span>{months === 1 ? "PLUS فقط · $39" : "من تاريخ التطبيق"}</span>
                   </button>
                 );
               })}
@@ -255,7 +282,9 @@ function MembershipOverridePanel({
           >
             تطبيق العضوية
           </button>
-          {unchanged ? <span className="cc-muted">نفس المستوى الحالي — يمكنك التجديد بنفس المدة.</span> : null}
+          {unchanged ? (
+            <span className="cc-muted">نفس المستوى الحالي — يمكنك التجديد بنفس المدة.</span>
+          ) : null}
         </div>
 
         {notice ? (
@@ -351,7 +380,9 @@ export function ClientMembershipWorkspace({ clientId, overview, sidebar, onUpdat
     subscription?.paidPeriodEnd ?? membership?.paid_period_end ?? membership?.ends_at ?? null,
   );
   const providerState = providerBindingStateLabel();
-  const lastPaid = payments.find((row) => row.status === "paid" || row.status === "completed" || row.paidAt);
+  const lastPaid = payments.find(
+    (row) => row.status === "paid" || row.status === "completed" || row.paidAt,
+  );
   const periodLabel = subscription?.billingPeriodMonths ?? membership?.billing_period_months;
   const clientName = overview.full_name || overview.email || "العميل";
 
@@ -360,14 +391,26 @@ export function ClientMembershipWorkspace({ clientId, overview, sidebar, onUpdat
       ? { id: "start", label: "بداية العضوية", date: membership.starts_at, done: true }
       : null,
     lastPaid
-      ? { id: "paid", label: "آخر دفعة ناجحة", date: lastPaid.paidAt ?? lastPaid.createdAt, done: true }
+      ? {
+          id: "paid",
+          label: "آخر دفعة ناجحة",
+          date: lastPaid.paidAt ?? lastPaid.createdAt,
+          done: true,
+        }
       : null,
     membership?.next_renewal_at
       ? { id: "renew", label: "التجديد القادم", date: membership.next_renewal_at, done: false }
       : membership?.paid_period_end
-        ? { id: "end", label: "نهاية الفترة المدفوعة", date: membership.paid_period_end, done: false }
+        ? {
+            id: "end",
+            label: "نهاية الفترة المدفوعة",
+            date: membership.paid_period_end,
+            done: false,
+          }
         : null,
-  ].filter((item): item is { id: string; label: string; date: string; done: boolean } => Boolean(item));
+  ].filter((item): item is { id: string; label: string; date: string; done: boolean } =>
+    Boolean(item),
+  );
 
   const membershipTone: TrainingToolCardTone = membership?.is_active
     ? lifecycle === "PAST_DUE" || lifecycle === "CANCEL_AT_PERIOD_END"
@@ -397,7 +440,9 @@ export function ClientMembershipWorkspace({ clientId, overview, sidebar, onUpdat
           fallback={
             <AdminCard className="cc-membership-control cc-membership-control--locked">
               <h2 className="cc-membership-control__title">تفعيل / تغيير العضوية</h2>
-              <p className="cc-muted">متاح لمدير النظام فقط. يمكنك مراجعة الحالة أدناه دون تعديل.</p>
+              <p className="cc-muted">
+                متاح لمدير النظام فقط. يمكنك مراجعة الحالة أدناه دون تعديل.
+              </p>
             </AdminCard>
           }
         >
@@ -446,19 +491,25 @@ export function ClientMembershipWorkspace({ clientId, overview, sidebar, onUpdat
                       </AdminStatusBadge>
                     </strong>
                     <p dir="ltr">
-                      {subscription ? formatMembershipPlanPrice(subscription) : membershipPlanLabel(membership.tier)}
+                      {subscription
+                        ? formatMembershipPlanPrice(subscription)
+                        : membershipPlanLabel(membership.tier)}
                       {periodLabel ? ` · ${periodLabel} أشهر` : ""}
                     </p>
                     {membership.next_renewal_at ? (
-                      <p className="cc-meta">التجديد القادم {formatAdminDate(membership.next_renewal_at)}</p>
+                      <p className="cc-meta">
+                        التجديد القادم {formatAdminDate(membership.next_renewal_at)}
+                      </p>
                     ) : membership.paid_period_end ? (
-                      <p className="cc-meta">الفترة المدفوعة حتى {formatAdminDate(membership.paid_period_end)}</p>
+                      <p className="cc-meta">
+                        الفترة المدفوعة حتى {formatAdminDate(membership.paid_period_end)}
+                      </p>
                     ) : null}
                   </div>
                 </div>
                 <p className="cc-muted">
-                  مصدر الحقيقة: {membershipSourceLabel(membership.source)}. التفعيل اليدوي من البطاقة أعلاه فقط —
-                  بدون تزييف دفعات المزود.
+                  مصدر الحقيقة: {membershipSourceLabel(membership.source)}. التفعيل اليدوي من
+                  البطاقة أعلاه فقط — بدون تزييف دفعات المزود.
                 </p>
                 <dl className="cc-dl cc-dl--inline">
                   <div>
@@ -511,7 +562,11 @@ export function ClientMembershipWorkspace({ clientId, overview, sidebar, onUpdat
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-                <Link to="/admin/payments" search={{ section: "exceptions" }} className="cc-card-footer-link">
+                <Link
+                  to="/admin/payments"
+                  search={{ section: "exceptions" }}
+                  className="cc-card-footer-link"
+                >
                   فتح الاستثناءات
                 </Link>
               </AdminCard>
@@ -557,7 +612,13 @@ export function ClientMembershipWorkspace({ clientId, overview, sidebar, onUpdat
                           {row.amount} {row.currency}
                         </td>
                         <td>
-                          <AdminStatusBadge tone={row.status === "paid" || row.status === "completed" ? "success" : "neutral"}>
+                          <AdminStatusBadge
+                            tone={
+                              row.status === "paid" || row.status === "completed"
+                                ? "success"
+                                : "neutral"
+                            }
+                          >
                             {paymentHistoryStatusLabel(row.status)}
                           </AdminStatusBadge>
                         </td>

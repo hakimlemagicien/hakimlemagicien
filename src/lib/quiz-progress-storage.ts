@@ -19,6 +19,8 @@ export type QuizProgressSnapshot = {
   investment?: string;
   bodyType?: string;
   trainingEnvironment?: "home" | "gym" | "anywhere";
+  trainingDaysPerWeek?: number;
+  trainingLevel?: string;
   userLocation: "dubai" | "remote" | null;
   selectedTierId: "transform" | "pro" | "vip";
   savedAt: number;

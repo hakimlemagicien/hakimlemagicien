@@ -13,6 +13,10 @@ export type QuizAnswersInput = {
   bodyType?: string;
   /** Quiz training environment — persisted for Strategy Matrix location resolution. */
   trainingEnvironment?: "home" | "gym" | "anywhere" | null;
+  /** Weekly training days chosen in the assessment (2–6). */
+  trainingDaysPerWeek?: number | null;
+  /** Self-reported experience: beginner | intermediate | advanced. */
+  trainingLevel?: string | null;
   /** LEGACY_UNUSED_DATA_FIELD — not an active offering; do not surface as a service picker. */
   trainingType?: "online" | "inperson" | null;
   /** LEGACY_UNUSED_DATA_FIELD — city inference only; not Dubai vs Remote service choice. */
@@ -44,6 +48,8 @@ export function buildQuizAnswersPayload(input: QuizAnswersInput): Json {
     investment: input.investment ?? null,
     bodyType: input.bodyType ?? null,
     trainingEnvironment: input.trainingEnvironment ?? null,
+    trainingDaysPerWeek: input.trainingDaysPerWeek ?? null,
+    trainingLevel: input.trainingLevel ?? null,
     trainingType: input.trainingType ?? null,
     userLocation: input.userLocation ?? null,
     selectedTierId: input.selectedTierId ?? null,

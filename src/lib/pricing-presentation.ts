@@ -113,9 +113,7 @@ function term(
   const baselineTwice = months === 6 ? undefined : undefined;
   void baselineTwice;
   const savingsNote =
-    months === 6 && opts?.savingsUsd
-      ? "مقارنة بالاشتراك لمدة 3 أشهر مرتين"
-      : undefined;
+    months === 6 && opts?.savingsUsd ? "مقارنة بالاشتراك لمدة 3 أشهر مرتين" : undefined;
 
   return {
     months,
@@ -166,10 +164,13 @@ export const PRO_PLAN_FEATURES = [
 
 export const VIP_PLAN_FEATURES = [
   "كل مزايا PRO",
-  "دعم يومي بأولوية أعلى (ليس 24/7 وليس رداً فورياً مضموناً)",
-  "متابعة أقرب مع Coach Hakim",
-  "تعديلات أسرع عند الملاءمة",
+  "تواصل مباشر مع الكوتش حكيم",
+  "ردّ خلال 48 ساعة في أيام العمل",
+  "متابعة وتعديلات أقرب لبرنامجك",
 ] as const;
+
+/** VIP is sold manually (coach time is limited) — seats per month. */
+export const VIP_MONTHLY_SEATS = 15;
 
 /**
  * Official paid catalog.
@@ -213,7 +214,7 @@ export const PAID_TIERS: PaidTierCatalog[] = [
   {
     id: "vip",
     name: "VIP",
-    tagline: "أعلى مستوى متابعة شخصية — ليست 24/7",
+    tagline: "مدربك معك مباشرة",
     role: "أعلى مستوى خدمة ومتابعة",
     features: [...VIP_PLAN_FEATURES],
     terms: [
@@ -232,7 +233,10 @@ export function getPaidTier(id: PaidTierId): PaidTierCatalog {
   return tier;
 }
 
-export function getTermOffer(tierId: PaidTierId, months: SubscriptionTermMonths): SubscriptionTermOffer {
+export function getTermOffer(
+  tierId: PaidTierId,
+  months: SubscriptionTermMonths,
+): SubscriptionTermOffer {
   const tier = getPaidTier(tierId);
   const offer = tier.terms.find((t) => t.months === months);
   if (!offer) throw new Error(`Missing term ${months} for ${tierId}`);
@@ -273,3 +277,59 @@ export const MEMBERSHIP_PRESENTATION_PLANS: PresentationPlan[] = PAID_TIERS.flat
     },
   ];
 });
+
+/* ───────── Monthly-first display + welcome offer + trial month (owner-approved 2026-11-28) ───────── */
+
+/** One-month trial: PLUS (essential) only, no discount. Activated manually via WhatsApp. */
+export const TRIAL_MONTH = { tierId: "essential" as const, months: 1, priceUsd: 39 };
+
+/** Welcome offer: 48h after signup, once per client, 3/6-month PLUS & PRO only (VIP never). */
+export const WELCOME_OFFER_HOURS = 48;
+export const WELCOME_OFFER_PRICES: Partial<
+  Record<PaidTierId, Partial<Record<SubscriptionTermMonths, number>>>
+> = {
+  essential: { 3: 69, 6: 119 },
+  premium: { 3: 117, 6: 199 },
+};
+
+export type EffectivePrice = {
+  total: number;
+  regularTotal: number;
+  discounted: boolean;
+  monthly: number;
+  regularMonthly: number;
+  /** % saved vs paying the PLUS trial month every month (PLUS only). */
+  savePctVsMonthly: number | null;
+};
+
+export function effectivePrice(
+  tierId: PaidTierId,
+  months: SubscriptionTermMonths,
+  welcomeOfferActive: boolean,
+): EffectivePrice {
+  const regularTotal = getTermOffer(tierId, months).totalPrice;
+  const offerTotal = welcomeOfferActive ? WELCOME_OFFER_PRICES[tierId]?.[months] : undefined;
+  const total = offerTotal ?? regularTotal;
+  const monthly = total / months;
+  return {
+    total,
+    regularTotal,
+    discounted: offerTotal != null,
+    monthly,
+    regularMonthly: regularTotal / months,
+    savePctVsMonthly:
+      tierId === TRIAL_MONTH.tierId ? Math.round((1 - monthly / TRIAL_MONTH.priceUsd) * 100) : null,
+  };
+}
+
+/** "$29" / "$24.8" — one decimal at most for monthly equivalents. */
+export function formatMonthly(amountUsd: number): string {
+  const r = Math.round(amountUsd * 10) / 10;
+  return `$${Number.isInteger(r) ? r : r.toFixed(1)}`;
+}
+
+export function welcomeOfferEndsAt(signupIso: string | null | undefined): number | null {
+  if (!signupIso) return null;
+  const t = Date.parse(signupIso);
+  return Number.isFinite(t) ? t + WELCOME_OFFER_HOURS * 3600e3 : null;
+}

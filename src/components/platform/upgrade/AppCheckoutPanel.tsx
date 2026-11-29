@@ -8,10 +8,16 @@ import {
   startProviderCheckout,
   type PublicPaidTierId,
 } from "@/lib/payments";
-import { getTermOffer, formatOfficialTotal, type SubscriptionTermMonths } from "@/lib/pricing-presentation";
+import {
+  getTermOffer,
+  formatOfficialTotal,
+  type SubscriptionTermMonths,
+} from "@/lib/pricing-presentation";
 import { supabase } from "@/integrations/supabase/client";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { SITE_WHATSAPP_URL } from "@/lib/site-legal";
+import { useWelcomeOffer } from "@/hooks/useWelcomeOffer";
+import { effectivePrice } from "@/lib/pricing-presentation";
 import type { CheckoutReturnSurface } from "@/lib/payments/types";
 
 type AppCheckoutPanelProps = {
@@ -61,13 +67,15 @@ export function AppCheckoutPanel({
     (providerPreview.code === "PAYMENT_PROVIDER_UNAVAILABLE" ||
       providerPreview.code === "PROVIDER_BINDING_PENDING");
   const planLabel = plan === "essential" ? "PLUS" : "PRO";
+  const welcome = useWelcomeOffer();
+  const payTotal = effectivePrice(plan, termMonths, welcome.active).total;
   const whatsappHref = useMemo(() => {
     const lines = [
-      `مرحباً، أريد تفعيل باقة ${planLabel} لمدة ${termMonths} أشهر (${formatOfficialTotal(offer.totalPrice)}) في MAAKFIT.`,
+      `مرحباً، أريد تفعيل باقة ${planLabel} لمدة ${termMonths} أشهر (${formatOfficialTotal(payTotal)})${welcome.active ? " بعرض الترحيب" : ""} في MAAKFIT.`,
       userEmail ? `بريد حسابي: ${userEmail}` : null,
     ].filter(Boolean);
     return `${SITE_WHATSAPP_URL}?text=${encodeURIComponent(lines.join("\n"))}`;
-  }, [planLabel, termMonths, offer.totalPrice, userEmail]);
+  }, [planLabel, termMonths, payTotal, welcome.active, userEmail]);
 
   const handleContinue = async () => {
     if (!legalAccepted) {
@@ -106,8 +114,8 @@ export function AppCheckoutPanel({
     <section className="rounded-2xl border border-[#E8E4DE] bg-white p-4 text-right" dir="rtl">
       <h3 className="font-[Tajawal] text-[15px] font-black text-[#0F172A]">متابعة الدفع</h3>
       <p className="mt-1 font-[Tajawal] text-[12px] text-[#64748B]">
-        {plan === "essential" ? "PLUS" : "PRO"} · {formatOfficialTotal(offer.totalPrice)} ·{" "}
-        {termMonths} أشهر
+        {plan === "essential" ? "PLUS" : "PRO"} · {formatOfficialTotal(payTotal)} · {termMonths}{" "}
+        أشهر
       </p>
 
       <div className="mt-3 flex gap-2">
