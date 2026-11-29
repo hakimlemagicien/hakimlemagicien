@@ -1,12 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Check,
+  CheckCircle2,
   ChevronLeft,
+  Copy,
   Dumbbell,
   Home,
   ImageIcon,
+  Lock,
   RefreshCw,
-  Search,
+  Repeat,
   Sparkles,
   Users,
   Video,
@@ -16,28 +20,37 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminErrorState } from "@/components/admin/AdminPage";
 import { ExerciseVideoUploader } from "@/components/admin/ExerciseVideoUploader";
 import {
-  buildAudienceMap,
+  ENV_LABEL_AR,
+  GOAL_ENVS,
+  GOAL_LEVELS,
+  LEVEL_LABEL_AR,
+  QUIZ_GOALS,
+  copyTemplateForGoal,
   exerciseMediaState,
+  fetchGoalMapping,
   fetchTemplatesReview,
-  summarizeAudience,
+  setGoalReview,
+  setGoalTemplate,
   templateVideoCoverage,
+  type GoalCell,
+  type GoalReview,
   type ReviewExercise,
   type ReviewTemplate,
+  type summarizeAudience,
 } from "@/lib/admin/admin-templates-review";
-import { templateCoverSrc } from "@/lib/admin/template-cover";
+import { goalCoverSrc, templateCoverSrc } from "@/lib/admin/template-cover";
 
 /**
- * «مراجعة القوالب» — Focus page to review every training template: who receives it (same matching
- * rules as the app), what each session contains, which exercises still need a real video, and a
- * one-tap video upload per exercise. Editing structure stays in «قوالب التدريب».
+ * «مراجعة القوالب» — coach mode (owner decision 2026-11-29).
+ * Goal-first: pick a quiz goal (same list and pictures as the quiz), see exactly which template a client
+ * gets for each place × level, change it, make a private copy, review sessions/videos, then close the goal.
+ * Clients receive ONLY the template the coach set here. Progression (reps, loads, difficulty) stays automatic.
  */
 export const Route = createFileRoute("/admin/templates")({
   ssr: false,
   head: () => ({ meta: [{ title: "مراجعة القوالب | مركز التشغيل" }] }),
   component: TemplatesReviewPage,
 });
-
-type Filter = "all" | "auto" | "manual" | "video";
 
 const ROLE_AR: Record<string, string> = {
   GENERAL_WARM_UP: "إحماء",
@@ -47,19 +60,63 @@ const ROLE_AR: Record<string, string> = {
   POST_WORKOUT_CARDIO: "كارديو",
 };
 
+type Goal = (typeof QUIZ_GOALS)[number];
+type CellKey = {
+  gender: Goal["gender"];
+  goal_id: string;
+  environment: GoalCell["environment"];
+  level: GoalCell["level"];
+};
+
+function audienceLinesFor(
+  templateId: string,
+  cells: GoalCell[],
+): ReturnType<typeof summarizeAudience> {
+  const groups = new Map<string, GoalCell[]>();
+  for (const c of cells.filter((c) => c.template_id === templateId)) {
+    const k = `${c.gender}:${c.goal_id}`;
+    groups.set(k, [...(groups.get(k) ?? []), c]);
+  }
+  return [...groups.values()].map((list) => {
+    const goal = QUIZ_GOALS.find(
+      (g) => g.gender === list[0]!.gender && g.goalId === list[0]!.goal_id,
+    );
+    const parts = GOAL_ENVS.filter((e) => list.some((c) => c.environment === e)).map(
+      (e) =>
+        `${ENV_LABEL_AR[e]}: ${GOAL_LEVELS.filter((l) =>
+          list.some((c) => c.environment === e && c.level === l),
+        )
+          .map((l) => LEVEL_LABEL_AR[l])
+          .join("/")}`,
+    );
+    return {
+      gender: list[0]!.gender === "female" ? "نساء" : "رجال",
+      goal: goal?.label ?? list[0]!.goal_id,
+      detail: parts.join(" · "),
+      fallback: false,
+    };
+  });
+}
+
 function TemplatesReviewPage() {
   const [templates, setTemplates] = useState<ReviewTemplate[]>([]);
+  const [cells, setCells] = useState<GoalCell[]>([]);
+  const [reviews, setReviews] = useState<GoalReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [gender, setGender] = useState<Goal["gender"]>("female");
+  const [openGoal, setOpenGoal] = useState<Goal | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [openTemplateId, setOpenTemplateId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setTemplates(await fetchTemplatesReview());
+      const [t, m] = await Promise.all([fetchTemplatesReview(), fetchGoalMapping()]);
+      setTemplates(t);
+      setCells(m.cells);
+      setReviews(m.reviews);
     } catch (err) {
       console.error(err);
       setError("تعذر تحميل القوالب. أعد المحاولة.");
@@ -71,40 +128,32 @@ function TemplatesReviewPage() {
     void load();
   }, [load]);
 
-  const audience = useMemo(() => buildAudienceMap(templates), [templates]);
-  const rows = useMemo(() => {
-    const q = query.trim();
-    return templates
-      .map((t) => ({ t, reach: audience.get(t.id) ?? [], cov: templateVideoCoverage(t) }))
-      .filter(({ t, reach, cov }) => {
-        if (q && !t.name_ar.includes(q)) return false;
-        if (filter === "auto") return reach.length > 0;
-        if (filter === "manual") return reach.length === 0;
-        if (filter === "video") return cov.pct < 50;
-        return true;
-      })
-      .sort((a, b) => b.reach.length - a.reach.length || a.t.name_ar.localeCompare(b.t.name_ar));
-  }, [templates, audience, filter, query]);
+  const byId = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
+  const isClosed = (g: Goal) =>
+    reviews.some((r) => r.gender === g.gender && r.goal_id === g.goalId && r.closed);
+  const closedCount = QUIZ_GOALS.filter(isClosed).length;
+  const usedIds = new Set(cells.map((c) => c.template_id));
+  const manualTemplates = templates.filter((t) => !usedIds.has(t.id));
+  const openTemplate = openTemplateId ? (byId.get(openTemplateId) ?? null) : null;
 
-  const counts = useMemo(
-    () => ({
-      all: templates.length,
-      auto: templates.filter((t) => (audience.get(t.id) ?? []).length > 0).length,
-      manual: templates.filter((t) => (audience.get(t.id) ?? []).length === 0).length,
-      video: templates.filter((t) => templateVideoCoverage(t).pct < 50).length,
-    }),
-    [templates, audience],
-  );
-  const open = templates.find((t) => t.id === openId) ?? null;
+  const goalStats = (g: Goal) => {
+    const own = cells.filter((c) => c.gender === g.gender && c.goal_id === g.goalId);
+    const ids = [...new Set(own.map((c) => c.template_id))];
+    const ts = ids.map((id) => byId.get(id)).filter(Boolean) as ReviewTemplate[];
+    const video = ts.length
+      ? Math.round(ts.reduce((s, t) => s + templateVideoCoverage(t).pct, 0) / ts.length)
+      : 0;
+    const suggested = own.filter((c) => c.source === "seeded").length;
+    const offGoal = ts.filter((t) => t.strategy !== g.strategy).length;
+    return { templates: ids.length, video, suggested, missing: 6 - own.length, offGoal };
+  };
 
   return (
     <div dir="rtl" className="cc-focus-clients" style={{ gridColumn: "1 / -1" }}>
       <header className="cc-focus-clients__head">
         <div className="min-w-0 flex-1">
           <h1>مراجعة القوالب</h1>
-          <p>
-            {loading ? "نحمّل القوالب…" : `${templates.length} قالباً · لمن يظهر كل قالب وما ينقصه`}
-          </p>
+          <p>اختر هدفاً كما يختاره العميل في الاختبار، وحدّد قالبه بنفسك</p>
         </div>
         <button
           type="button"
@@ -116,131 +165,547 @@ function TemplatesReviewPage() {
         </button>
       </header>
 
-      <label className="cc-focus-inbox__search">
-        <span className="cc-vh">بحث القوالب</span>
-        <Search aria-hidden />
-        <input
-          id="templates-review-search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="ابحث: تكبير المؤخرة، منزل، مبتدئ…"
-        />
-      </label>
+      <section className="cc-video-progress" aria-label="تقدم المراجعة">
+        <div className="cc-video-progress__row">
+          <strong>
+            {closedCount}/{QUIZ_GOALS.length}
+          </strong>
+          <span>هدفاً مغلقاً بعد المراجعة</span>
+        </div>
+        <div className="cc-video-progress__bar">
+          <motion.span
+            initial={false}
+            animate={{ width: `${Math.round((closedCount / QUIZ_GOALS.length) * 100)}%` }}
+            transition={{ type: "spring", stiffness: 120, damping: 20 }}
+          />
+        </div>
+        <p>
+          العميل يحصل فقط على القالب الذي تحدده هنا. التقدّم والأوزان والتكرارات تتغير تلقائياً.
+        </p>
+      </section>
 
-      <div className="cc-focus-clients__tabs" role="tablist" aria-label="تصفية القوالب">
+      <div className="cc-goal-tabs" role="tablist" aria-label="الجنس">
         {(
           [
-            ["all", "الكل", counts.all, "#2A1E14"],
-            ["auto", "تلقائي", counts.auto, "#16A34A"],
-            ["manual", "يدوي فقط", counts.manual, "#A8A29E"],
-            ["video", "فيديو ناقص", counts.video, "#E11D48"],
+            ["female", "نساء"],
+            ["male", "رجال"],
           ] as const
-        ).map(([id, label, n, dot]) => (
+        ).map(([id, label]) => (
           <button
             key={id}
             type="button"
             role="tab"
-            aria-selected={filter === id}
-            className={filter === id ? "is-active" : undefined}
-            onClick={() => setFilter(id)}
+            aria-selected={gender === id}
+            className={gender === id ? "is-active" : undefined}
+            onClick={() => setGender(id)}
           >
-            <b>{loading ? "–" : n}</b>
-            <span>
-              <i style={{ background: dot }} aria-hidden />
-              {label}
-            </span>
+            {label}
+            <small>{QUIZ_GOALS.filter((g) => g.gender === id && isClosed(g)).length}/6</small>
           </button>
         ))}
       </div>
 
       {error ? <AdminErrorState message={error} onRetry={() => void load()} /> : null}
 
-      {loading ? (
-        <div className="cc-focus-clients__list" aria-busy="true">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="cc-focus-clients__skeleton">
-              <span />
-              <div>
-                <span />
-                <span />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <ul className="cc-tpl-review__list">
-          {rows.map(({ t, reach, cov }, index) => {
-            const lines = summarizeAudience(reach);
-            const cover = templateCoverSrc(t.strategy);
-            return (
-              <motion.li
-                key={t.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, delay: Math.min(index, 10) * 0.025 }}
-              >
-                <button
-                  type="button"
-                  className="cc-tpl-review__card"
-                  onClick={() => setOpenId(t.id)}
-                >
-                  <span className="cc-tpl-review__cover">
-                    {cover ? (
-                      <img src={cover} alt="" loading="lazy" decoding="async" />
-                    ) : (
-                      <Dumbbell aria-hidden />
-                    )}
-                    <span className="cc-tpl-review__env">
-                      {t.environment === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />}
-                    </span>
-                  </span>
-                  <span className="cc-tpl-review__body">
-                    <strong>{t.name_ar}</strong>
-                    {lines.length ? (
-                      <span className="cc-tpl-review__who">
-                        <Users aria-hidden />
-                        {lines
-                          .slice(0, 2)
-                          .map((l) => `${l.gender} · ${l.goal}`)
-                          .join("، ")}
-                        {lines.length > 2 ? ` +${lines.length - 2}` : ""}
-                      </span>
-                    ) : (
-                      <span className="cc-tpl-review__who is-manual">
-                        يدوي فقط — لا يصله الاختبار تلقائياً
-                      </span>
-                    )}
-                    <span className="cc-tpl-review__meter">
-                      <span className="cc-tpl-review__bar">
-                        <i style={{ width: `${cov.pct}%` }} />
-                      </span>
-                      <small>
-                        <Video aria-hidden /> {cov.pct}% فيديو
-                        {t.active_clients ? ` · ${t.active_clients} عميل نشط` : ""}
-                      </small>
-                    </span>
-                  </span>
-                  <ChevronLeft className="cc-client-card__chev" aria-hidden />
-                </button>
-              </motion.li>
-            );
-          })}
-        </ul>
-      )}
+      <div className="cc-goal-grid">
+        {QUIZ_GOALS.filter((g) => g.gender === gender).map((g, index) => {
+          const st = goalStats(g);
+          const closed = isClosed(g);
+          const cover = goalCoverSrc(g.gender, g.goalId);
+          return (
+            <motion.button
+              key={g.goalId}
+              type="button"
+              className="cc-goal-tile"
+              data-closed={closed}
+              onClick={() => setOpenGoal(g)}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: index * 0.04 }}
+            >
+              {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : null}
+              <span className="cc-goal-tile__shade" />
+              <span className="cc-goal-tile__status">
+                {closed ? (
+                  <>
+                    <CheckCircle2 aria-hidden /> مغلق
+                  </>
+                ) : (
+                  "لم يُراجع"
+                )}
+              </span>
+              <span className="cc-goal-tile__text">
+                <b>{g.label}</b>
+                <small>
+                  {loading ? "…" : `${st.templates} قالب · فيديو ${st.video}%`}
+                  {!loading && st.suggested ? ` · ${st.suggested} بانتظار تأكيدك` : ""}
+                </small>
+              </span>
+            </motion.button>
+          );
+        })}
+        <button
+          type="button"
+          className="cc-goal-tile cc-goal-tile--manual"
+          onClick={() => setManualOpen(true)}
+        >
+          <span className="cc-goal-tile__text">
+            <b>
+              <Lock aria-hidden /> قوالب يدوية
+            </b>
+            <small>{manualTemplates.length} قالب لا يصله أي هدف · تعيّنها من ملف العميل</small>
+          </span>
+        </button>
+      </div>
 
       <AnimatePresence>
-        {open ? (
+        {openGoal ? (
+          <GoalSheet
+            key={`${openGoal.gender}-${openGoal.goalId}`}
+            goal={openGoal}
+            templates={templates}
+            cells={cells}
+            closed={isClosed(openGoal)}
+            onClose={() => setOpenGoal(null)}
+            onOpenTemplate={setOpenTemplateId}
+            onChanged={() => void load()}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {manualOpen ? (
+          <ManualSheet
+            templates={manualTemplates}
+            onClose={() => setManualOpen(false)}
+            onOpenTemplate={setOpenTemplateId}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {openTemplate ? (
           <TemplateSheet
-            key={open.id}
-            template={open}
-            lines={summarizeAudience(audience.get(open.id) ?? [])}
-            onClose={() => setOpenId(null)}
+            key={openTemplate.id}
+            template={openTemplate}
+            lines={audienceLinesFor(openTemplate.id, cells)}
+            onClose={() => setOpenTemplateId(null)}
             onUploaded={() => void load()}
           />
         ) : null}
       </AnimatePresence>
     </div>
+  );
+}
+
+function SheetShell({
+  label,
+  cover,
+  title,
+  subtitle,
+  onClose,
+  children,
+  z = 81,
+}: {
+  label: string;
+  cover: string | null;
+  title: string;
+  subtitle: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  z?: number;
+}) {
+  return (
+    <>
+      <motion.div
+        className="fixed inset-0 bg-black/40"
+        style={{ zIndex: z - 1 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      />
+      <motion.div
+        dir="rtl"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="cc-tpl-sheet"
+        style={{ zIndex: z }}
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", stiffness: 300, damping: 32 }}
+      >
+        <div className="cc-tpl-sheet__hero">
+          {cover ? <img src={cover} alt="" /> : null}
+          <div className="cc-tpl-sheet__shade" />
+          <button
+            type="button"
+            className="cc-tpl-sheet__close"
+            aria-label="إغلاق"
+            onClick={onClose}
+          >
+            <X aria-hidden />
+          </button>
+          <div className="cc-tpl-sheet__title">
+            <h2>{title}</h2>
+            <p>{subtitle}</p>
+          </div>
+        </div>
+        <div className="cc-tpl-sheet__scroll">{children}</div>
+      </motion.div>
+    </>
+  );
+}
+
+function GoalSheet({
+  goal,
+  templates,
+  cells,
+  closed,
+  onClose,
+  onOpenTemplate,
+  onChanged,
+}: {
+  goal: Goal;
+  templates: ReviewTemplate[];
+  cells: GoalCell[];
+  closed: boolean;
+  onClose: () => void;
+  onOpenTemplate: (id: string) => void;
+  onChanged: () => void;
+}) {
+  const [picking, setPicking] = useState<CellKey | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const byId = new Map(templates.map((t) => [t.id, t]));
+  const cellFor = (env: GoalCell["environment"], level: GoalCell["level"]) =>
+    cells.find(
+      (c) =>
+        c.gender === goal.gender &&
+        c.goal_id === goal.goalId &&
+        c.environment === env &&
+        c.level === level,
+    );
+  const sharedWith = (templateId: string) => {
+    const others = new Set(
+      cells
+        .filter(
+          (c) =>
+            c.template_id === templateId &&
+            !(c.gender === goal.gender && c.goal_id === goal.goalId),
+        )
+        .map((c) => `${c.gender}:${c.goal_id}`),
+    );
+    return [...others].map((k) => {
+      const [g, id] = k.split(":");
+      const q = QUIZ_GOALS.find((x) => x.gender === g && x.goalId === id);
+      return `${g === "female" ? "نساء" : "رجال"} · ${q?.label ?? id}`;
+    });
+  };
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    setError(null);
+    try {
+      await fn();
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر الحفظ");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <SheetShell
+      label={goal.label}
+      cover={goalCoverSrc(goal.gender, goal.goalId)}
+      title={`${goal.gender === "female" ? "نساء" : "رجال"} · ${goal.label}`}
+      subtitle="القالب الذي يحصل عليه العميل حسب المكان والمستوى"
+      onClose={onClose}
+    >
+      {error ? <p className="cc-goal-error">{error}</p> : null}
+      {GOAL_ENVS.map((env) => (
+        <section key={env} className="cc-tpl-sheet__section">
+          <h3>
+            {env === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />} {ENV_LABEL_AR[env]}
+          </h3>
+          <div className="cc-goal-cells">
+            {GOAL_LEVELS.map((level) => {
+              const cell = cellFor(env, level);
+              const t = cell ? byId.get(cell.template_id) : undefined;
+              const cov = t ? templateVideoCoverage(t) : null;
+              const shared = t ? sharedWith(t.id) : [];
+              const key = `${env}-${level}`;
+              return (
+                <div
+                  key={level}
+                  className="cc-goal-cell"
+                  data-suggested={cell?.source === "seeded"}
+                >
+                  <span className="cc-goal-cell__level">{LEVEL_LABEL_AR[level]}</span>
+                  {t ? (
+                    <button
+                      type="button"
+                      className="cc-goal-cell__tpl"
+                      onClick={() => onOpenTemplate(t.id)}
+                    >
+                      <span className="cc-goal-cell__cover">
+                        {templateCoverSrc(t.strategy) ? (
+                          <img src={templateCoverSrc(t.strategy)!} alt="" />
+                        ) : null}
+                      </span>
+                      <span className="cc-goal-cell__body">
+                        <b>{t.name_ar}</b>
+                        <small>
+                          {t.days} أيام · فيديو {cov?.pct ?? 0}%
+                          {t.strategy !== goal.strategy ? " · هدف مختلف" : ""}
+                        </small>
+                        {shared.length ? (
+                          <em title={shared.join("، ")}>
+                            <Users aria-hidden /> مشترك مع {shared.length}{" "}
+                            {shared.length === 1 ? "هدف آخر" : "أهداف أخرى"}
+                          </em>
+                        ) : (
+                          <em className="is-own">خاص بهذا الهدف</em>
+                        )}
+                      </span>
+                      <ChevronLeft className="cc-client-card__chev" aria-hidden />
+                    </button>
+                  ) : (
+                    <p className="cc-goal-cell__empty">
+                      لم تحدد قالباً — العميل سينتظرك في «ما يحتاجك الآن»
+                    </p>
+                  )}
+                  <div className="cc-goal-cell__actions">
+                    {cell?.source === "seeded" && t ? (
+                      <button
+                        type="button"
+                        disabled={busy === key}
+                        onClick={() =>
+                          void run(key, () =>
+                            setGoalTemplate({
+                              gender: goal.gender,
+                              goal_id: goal.goalId,
+                              environment: env,
+                              level,
+                              template_id: t.id,
+                            }),
+                          )
+                        }
+                        className="is-primary"
+                      >
+                        <Check aria-hidden /> تأكيد
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPicking({
+                          gender: goal.gender,
+                          goal_id: goal.goalId,
+                          environment: env,
+                          level,
+                        })
+                      }
+                    >
+                      <Repeat aria-hidden /> تغيير
+                    </button>
+                    {t && shared.length ? (
+                      <button
+                        type="button"
+                        disabled={busy === `${key}-copy`}
+                        onClick={() =>
+                          void run(`${key}-copy`, async () => {
+                            const id = await copyTemplateForGoal(
+                              t.id,
+                              `${goal.label} · ${LEVEL_LABEL_AR[level]} · ${ENV_LABEL_AR[env]} · ${t.days} أيام`,
+                            );
+                            await setGoalTemplate({
+                              gender: goal.gender,
+                              goal_id: goal.goalId,
+                              environment: env,
+                              level,
+                              template_id: id,
+                            });
+                          })
+                        }
+                      >
+                        <Copy aria-hidden /> نسخة خاصة
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <button
+        type="button"
+        className={closed ? "cc-goal-close is-closed" : "cc-goal-close"}
+        disabled={busy === "close"}
+        onClick={() => void run("close", () => setGoalReview(goal.gender, goal.goalId, !closed))}
+      >
+        {closed ? (
+          <>
+            <CheckCircle2 aria-hidden /> مغلق — إعادة الفتح
+          </>
+        ) : (
+          <>
+            <Lock aria-hidden /> إغلاق هذا الهدف بعد المراجعة
+          </>
+        )}
+      </button>
+
+      <AnimatePresence>
+        {picking ? (
+          <TemplatePicker
+            cell={picking}
+            goal={goal}
+            templates={templates}
+            currentId={cellFor(picking.environment, picking.level)?.template_id ?? null}
+            onClose={() => setPicking(null)}
+            onPick={(templateId) =>
+              void run(`${picking.environment}-${picking.level}`, async () => {
+                await setGoalTemplate({ ...picking, template_id: templateId });
+                setPicking(null);
+              })
+            }
+          />
+        ) : null}
+      </AnimatePresence>
+    </SheetShell>
+  );
+}
+
+function TemplatePicker({
+  cell,
+  goal,
+  templates,
+  currentId,
+  onClose,
+  onPick,
+}: {
+  cell: CellKey;
+  goal: Goal;
+  templates: ReviewTemplate[];
+  currentId: string | null;
+  onClose: () => void;
+  onPick: (templateId: string) => void;
+}) {
+  const options = templates
+    .filter((t) => (cell.environment === "HOME" ? t.environment === "HOME" : true))
+    .sort(
+      (a, b) =>
+        (a.strategy === goal.strategy ? 0 : 1) - (b.strategy === goal.strategy ? 0 : 1) ||
+        (a.environment === cell.environment ? 0 : 1) -
+          (b.environment === cell.environment ? 0 : 1) ||
+        (a.level === cell.level ? 0 : 1) - (b.level === cell.level ? 0 : 1) ||
+        a.name_ar.localeCompare(b.name_ar),
+    );
+  return (
+    <motion.div
+      className="cc-tpl-sheet__upload-panel cc-goal-picker"
+      initial={{ y: "100%" }}
+      animate={{ y: 0 }}
+      exit={{ y: "100%" }}
+      transition={{ type: "spring", stiffness: 320, damping: 32 }}
+    >
+      <div className="cc-focus-clients__sheet-head">
+        <strong>
+          {ENV_LABEL_AR[cell.environment]} · {LEVEL_LABEL_AR[cell.level]}
+        </strong>
+        <button type="button" aria-label="إغلاق" onClick={onClose}>
+          <X aria-hidden />
+        </button>
+      </div>
+      {cell.environment === "HOME" ? (
+        <p className="cc-goal-picker__hint">
+          قوالب المنزل فقط — لا يمكن إعطاء صالة لمن يتدرب في البيت.
+        </p>
+      ) : null}
+      <ul>
+        {options.map((t) => (
+          <li key={t.id}>
+            <button
+              type="button"
+              className={t.id === currentId ? "is-current" : undefined}
+              onClick={() => onPick(t.id)}
+            >
+              <span className="cc-goal-cell__cover">
+                {templateCoverSrc(t.strategy) ? (
+                  <img src={templateCoverSrc(t.strategy)!} alt="" />
+                ) : null}
+              </span>
+              <span className="cc-goal-cell__body">
+                <b>{t.name_ar}</b>
+                <small>
+                  فيديو {templateVideoCoverage(t).pct}%
+                  {t.strategy === goal.strategy ? " · نفس الهدف" : ""}
+                </small>
+              </span>
+              {t.id === currentId ? <CheckCircle2 aria-hidden /> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </motion.div>
+  );
+}
+
+function ManualSheet({
+  templates,
+  onClose,
+  onOpenTemplate,
+}: {
+  templates: ReviewTemplate[];
+  onClose: () => void;
+  onOpenTemplate: (id: string) => void;
+}) {
+  return (
+    <SheetShell
+      label="قوالب يدوية"
+      cover={null}
+      title="قوالب يدوية"
+      subtitle="لا يصلها أي هدف من الاختبار — تعيّنها يدوياً من ملف العميل ← التدريب"
+      onClose={onClose}
+    >
+      <ul className="cc-tpl-review__list">
+        {templates.map((t) => (
+          <li key={t.id}>
+            <button
+              type="button"
+              className="cc-tpl-review__card"
+              onClick={() => onOpenTemplate(t.id)}
+            >
+              <span className="cc-tpl-review__cover">
+                {templateCoverSrc(t.strategy) ? (
+                  <img src={templateCoverSrc(t.strategy)!} alt="" />
+                ) : (
+                  <Dumbbell aria-hidden />
+                )}
+              </span>
+              <span className="cc-tpl-review__body">
+                <strong>{t.name_ar}</strong>
+                <span className="cc-tpl-review__meter">
+                  <span className="cc-tpl-review__bar">
+                    <i style={{ width: `${templateVideoCoverage(t).pct}%` }} />
+                  </span>
+                  <small>
+                    <Video aria-hidden /> {templateVideoCoverage(t).pct}% فيديو
+                  </small>
+                </span>
+              </span>
+              <ChevronLeft className="cc-client-card__chev" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </SheetShell>
   );
 }
 
@@ -266,7 +731,7 @@ function TemplateSheet({
     <>
       <motion.div
         className="fixed inset-0 bg-black/40"
-        style={{ zIndex: 80 }}
+        style={{ zIndex: 84 }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -278,6 +743,7 @@ function TemplateSheet({
         aria-modal="true"
         aria-label={template.name_ar}
         className="cc-tpl-sheet"
+        style={{ zIndex: 85 }}
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}

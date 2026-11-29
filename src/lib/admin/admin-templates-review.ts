@@ -275,3 +275,57 @@ export async function uploadExerciseVideo(input: {
     );
   }
 }
+
+/* ───────── coach goal mapping (coach mode) ───────── */
+
+export type GoalCell = {
+  gender: "male" | "female";
+  goal_id: string;
+  environment: "HOME" | "GYM";
+  level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  template_id: string;
+  /** seeded = suggested from the old automatic choice, not yet confirmed by the coach. */
+  source: "coach" | "seeded";
+};
+
+export type GoalReview = { gender: "male" | "female"; goal_id: string; closed: boolean };
+
+export async function fetchGoalMapping(): Promise<{ cells: GoalCell[]; reviews: GoalReview[] }> {
+  const { data, error } = await db.rpc("admin_get_goal_mapping");
+  if (error) throw new Error(error.message || "goal_mapping_failed");
+  const d = (data ?? {}) as { cells?: GoalCell[]; reviews?: GoalReview[] };
+  return { cells: d.cells ?? [], reviews: d.reviews ?? [] };
+}
+
+export async function setGoalTemplate(cell: Omit<GoalCell, "source">) {
+  const { error } = await db.rpc("admin_set_goal_template", {
+    p_gender: cell.gender,
+    p_goal_id: cell.goal_id,
+    p_environment: cell.environment,
+    p_level: cell.level,
+    p_template_id: cell.template_id,
+  });
+  if (error) {
+    throw new Error(
+      String(error.message).includes("gym_template_for_home")
+        ? "لا يمكن تعيين قالب صالة لعميل يتدرب في المنزل."
+        : "تعذر حفظ القالب لهذه الخانة.",
+    );
+  }
+}
+
+export async function setGoalReview(gender: string, goalId: string, closed: boolean) {
+  const { error } = await db.rpc("admin_set_goal_review", { p_gender: gender, p_goal_id: goalId, p_closed: closed });
+  if (error) throw new Error(error.message || "goal_review_failed");
+}
+
+export async function copyTemplateForGoal(templateId: string, nameAr: string): Promise<string> {
+  const { data, error } = await db.rpc("admin_copy_template_for_goal", { p_template_id: templateId, p_name_ar: nameAr });
+  if (error) throw new Error("تعذر إنشاء نسخة خاصة.");
+  return String((data as { id: string }).id);
+}
+
+export const GOAL_LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
+export const GOAL_ENVS = ["HOME", "GYM"] as const;
+export const LEVEL_LABEL_AR: Record<string, string> = { BEGINNER: "مبتدئ", INTERMEDIATE: "متوسط", ADVANCED: "متقدم" };
+export const ENV_LABEL_AR: Record<string, string> = { HOME: "منزل", GYM: "صالة" };

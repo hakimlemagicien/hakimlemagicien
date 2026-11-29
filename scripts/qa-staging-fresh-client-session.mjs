@@ -67,9 +67,11 @@ const created = await admin.auth.admin.createUser({
 if (created.error) throw created.error;
 const id = created.data.user.id;
 
+const goalArg = process.argv.indexOf("--goal");
+const goalId = goalArg !== -1 ? process.argv[goalArg + 1] : "glutes";
 const answers = {
   gender: "female",
-  goalId: "glutes",
+  goalId,
   trainingEnvironment: "home",
   trainingDaysPerWeek: 4,
   trainingLevel: "beginner",
@@ -84,11 +86,11 @@ const answers = {
   lastStep: "contact",
 };
 runSql(`
-  UPDATE public.profiles SET full_name = 'هبة', goal = 'glutes', training_type = 'home', location_preference = 'home',
+  UPDATE public.profiles SET full_name = ${q(goalId === "glutes" ? "هبة" : "سلمى")}, goal = ${q(goalId)}, training_type = 'home', location_preference = 'home',
     onboarding_completed_at = now(), first_login_seen_at = now(), updated_at = now()
   WHERE id = '${id}';
   INSERT INTO public.training_profiles (user_id, goal, training_type, location_preference, answers, updated_at)
-  VALUES ('${id}', 'glutes', 'home', 'home', ${q(JSON.stringify(answers))}::jsonb, now())
+  VALUES ('${id}', ${q(goalId)}, 'home', 'home', ${q(JSON.stringify(answers))}::jsonb, now())
   ON CONFLICT (user_id) DO UPDATE SET answers = EXCLUDED.answers, updated_at = now();
 `);
 await sessionFor(email);

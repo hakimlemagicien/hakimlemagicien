@@ -1,3 +1,4 @@
+import maleFat from "@/assets/content/home-goal-hero/ذكور/خسارة-الدهون/hero.webp";
 import maleMuscle from "@/assets/content/home-goal-hero/ذكور/بناء-العضلات/hero.webp";
 import maleFitness from "@/assets/content/home-goal-hero/ذكور/تحسين-اللياقة-والطاقة/hero.webp";
 import maleAthletic from "@/assets/content/home-goal-hero/ذكور/جسم-رياضي-ومتناسق/hero.webp";
@@ -8,6 +9,7 @@ import femaleGlutes from "@/assets/content/home-goal-hero/بنات/تكبير-ا
 import femaleWaist from "@/assets/content/home-goal-hero/بنات/خصر-أنحف-ومشدود/lkhaser.png";
 import femaleBody from "@/assets/content/home-goal-hero/بنات/جسم-متناسق-وأنثوي/jismmotanasq.png";
 import femaleFit from "@/assets/content/home-goal-hero/بنات/جسم-صحي-ورياضي/jismriyadi.png";
+import femaleTone from "@/assets/content/home-goal-hero/بنات/تحسين-شكل-الصدر/saderwadaher.png";
 
 /**
  * Cover image for a training template (admin library + assignment picker), so the coach recognises a
@@ -48,4 +50,24 @@ export function templateRowStrategy(row: {
     (row.metadata?.primary_strategy as string | undefined) ??
     null
   );
+}
+
+/** Quiz goal picture (same images the client saw in the quiz). */
+const GOAL_COVER: Record<string, string> = {
+  "male:fat": maleFat,
+  "male:muscle": maleMuscle,
+  "male:fitness": maleFitness,
+  "male:athletic": maleAthletic,
+  "male:shape": maleShape,
+  "male:gain": maleGain,
+  "female:fat": femaleFat,
+  "female:glutes": femaleGlutes,
+  "female:waist": femaleWaist,
+  "female:body": femaleBody,
+  "female:fit": femaleFit,
+  "female:tone": femaleTone,
+};
+
+export function goalCoverSrc(gender: string, goalId: string): string | null {
+  return GOAL_COVER[`${gender}:${goalId}`] ?? null;
 }
