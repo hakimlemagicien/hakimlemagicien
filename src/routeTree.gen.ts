@@ -26,6 +26,7 @@ import { Route as DevTemplatePhase6LocalDbRouteImport } from './routes/dev/templ
 import { Route as DevTemplatePhase5PilotsRouteImport } from './routes/dev/template-phase5-pilots'
 import { Route as DevTemplatePhase4UiRouteImport } from './routes/dev/template-phase4-ui'
 import { Route as DevAdminDesignLabRouteImport } from './routes/dev/admin-design-lab'
+import { Route as AdminVideosRouteImport } from './routes/admin/videos'
 import { Route as AdminSupportRouteImport } from './routes/admin/support'
 import { Route as AdminStudioRouteImport } from './routes/admin/studio'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
@@ -168,6 +169,11 @@ const DevAdminDesignLabRoute = DevAdminDesignLabRouteImport.update({
   id: '/dev/admin-design-lab',
   path: '/dev/admin-design-lab',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminVideosRoute = AdminVideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminSupportRoute = AdminSupportRouteImport.update({
   id: '/support',
@@ -508,6 +514,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/studio': typeof AdminStudioRoute
   '/admin/support': typeof AdminSupportRoute
+  '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
   '/dev/template-phase4-ui': typeof DevTemplatePhase4UiRoute
   '/dev/template-phase5-pilots': typeof DevTemplatePhase5PilotsRoute
@@ -580,6 +587,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/studio': typeof AdminStudioRoute
   '/admin/support': typeof AdminSupportRoute
+  '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
   '/dev/template-phase4-ui': typeof DevTemplatePhase4UiRoute
   '/dev/template-phase5-pilots': typeof DevTemplatePhase5PilotsRoute
@@ -657,6 +665,7 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/studio': typeof AdminStudioRoute
   '/admin/support': typeof AdminSupportRoute
+  '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
   '/dev/template-phase4-ui': typeof DevTemplatePhase4UiRoute
   '/dev/template-phase5-pilots': typeof DevTemplatePhase5PilotsRoute
@@ -734,6 +743,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/studio'
     | '/admin/support'
+    | '/admin/videos'
     | '/dev/admin-design-lab'
     | '/dev/template-phase4-ui'
     | '/dev/template-phase5-pilots'
@@ -806,6 +816,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/studio'
     | '/admin/support'
+    | '/admin/videos'
     | '/dev/admin-design-lab'
     | '/dev/template-phase4-ui'
     | '/dev/template-phase5-pilots'
@@ -882,6 +893,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/studio'
     | '/admin/support'
+    | '/admin/videos'
     | '/dev/admin-design-lab'
     | '/dev/template-phase4-ui'
     | '/dev/template-phase5-pilots'
@@ -1066,6 +1078,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dev/admin-design-lab'
       preLoaderRoute: typeof DevAdminDesignLabRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/videos': {
+      id: '/admin/videos'
+      path: '/videos'
+      fullPath: '/admin/videos'
+      preLoaderRoute: typeof AdminVideosRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/support': {
       id: '/admin/support'
@@ -1610,6 +1629,7 @@ interface AdminRouteRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminStudioRoute: typeof AdminStudioRoute
   AdminSupportRoute: typeof AdminSupportRoute
+  AdminVideosRoute: typeof AdminVideosRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminClientPreviewClientIdRoute: typeof AdminClientPreviewClientIdRoute
   AdminClientsClientIdRoute: typeof AdminClientsClientIdRoute
@@ -1639,6 +1659,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminStudioRoute: AdminStudioRoute,
   AdminSupportRoute: AdminSupportRoute,
+  AdminVideosRoute: AdminVideosRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminClientPreviewClientIdRoute: AdminClientPreviewClientIdRoute,
   AdminClientsClientIdRoute: AdminClientsClientIdRoute,

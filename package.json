@@ -20,7 +20,8 @@
     "optimize-exercise-stage-images": "node scripts/optimize-exercise-stage-images.mjs",
     "content:bootstrap-core-100": "node scripts/bootstrap-core-100-content.mjs",
     "content:core-100-inventory": "node scripts/core-100-content-inventory.mjs",
-    "sync:core-100-media": "node scripts/sync-core-100-exercise-media.mjs"
+    "sync:core-100-media": "node scripts/sync-core-100-exercise-media.mjs",
+    "media:manifest": "node scripts/gen-exercise-media-manifest.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

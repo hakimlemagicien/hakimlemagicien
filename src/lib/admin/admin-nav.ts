@@ -79,6 +79,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         status: "live",
         requiredPermission: "exercise.read",
       },
+      {
+        id: "videos",
+        to: "/admin/videos",
+        label: "الفيديوهات المطلوبة",
+        status: "live",
+        requiredPermission: "exercise.read",
+      },
     ],
   },
   {
@@ -318,6 +325,14 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     label: "قوالب التدريب",
     status: "live",
     requiredPermission: "training.manage",
+    group: "templates",
+  },
+  {
+    id: "videos",
+    to: "/admin/videos",
+    label: "الفيديوهات المطلوبة",
+    status: "live",
+    requiredPermission: "exercise.read",
     group: "templates",
   },
   {
