@@ -27335,3 +27335,130 @@ button.cc-directory-summary__card {
 }
 .cc-shell .cc-video-upload__confirm button.is-primary { background: #f26b1d; }
 .cc-video-upload__confirm svg { width: 16px; height: 16px; }
+
+/* ═════ Team & roles — Focus (2026-11-29) ═════ */
+.cc-shell .cc-team-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 0 !important;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: #1f1a14;
+  text-align: start;
+  transition: background-color 0.15s ease;
+}
+.cc-team-row:active { background: #fbf6ef; }
+.cc-team-row[data-inactive="true"] { opacity: 0.55; }
+.cc-team-row__avatar { display: grid; flex-shrink: 0; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: #f4ece2; color: #c2410c; font-size: 14px; font-weight: 900; }
+.cc-team-row__body { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.cc-team-row__body b { overflow: hidden; font-size: 14.5px; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+.cc-team-row__body small { overflow: hidden; color: #8c8173; font-size: 11.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.cc-team-row__role { flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 900; }
+.cc-team-notice { display: flex; align-items: center; gap: 8px; margin: 0; padding: 11px 14px; border-radius: 16px; background: #ecfdf3; color: #15803d; font-size: 12.5px; font-weight: 800; }
+.cc-team-notice svg { width: 18px; height: 18px; flex-shrink: 0; }
+.cc-team-sheet {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 81;
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+  max-height: 92dvh;
+  margin-inline: auto;
+  padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  border-radius: 28px 28px 0 0;
+  background: #fff;
+  color: #1f1a14;
+}
+.cc-team-sheet__email { margin: -6px 0 0; color: #8c8173; font-size: 12.5px; font-weight: 700; }
+.cc-team-form { display: grid; gap: 12px; }
+.cc-team-form label { display: grid; gap: 5px; color: #6b6155; font-size: 12px; font-weight: 900; }
+.cc-shell .cc-team-form input { height: 46px; padding: 0 12px; border: 1px solid #ede3d6; border-radius: 14px; background: #fbf6ef; color: #1f1a14; font-weight: 700; }
+.cc-team-form__label { color: #6b6155; font-size: 12px; font-weight: 900; }
+.cc-team-roles { display: grid; gap: 6px; }
+.cc-shell .cc-team-roles button {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-height: 0 !important;
+  padding: 10px 12px;
+  border: 1.5px solid #ede3d6;
+  border-radius: 16px;
+  background: #fff;
+  color: #4a4037;
+  text-align: start;
+  transition: border-color 0.2s ease, transform 0.16s ease;
+}
+.cc-team-roles button:active { transform: scale(0.98); }
+.cc-shell .cc-team-roles button.is-active { border-color: #f26b1d; background: #fff8f2; }
+.cc-team-roles__chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; }
+.cc-team-roles small { padding-inline-end: 26px; font-size: 12px; font-weight: 700; line-height: 1.5; }
+.cc-team-roles__check { position: absolute; top: 10px; inset-inline-end: 10px; width: 20px; height: 20px; color: #f26b1d; }
+.cc-team-form__sees { display: flex; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 14px; background: #f4ece2; color: #4a4037; font-size: 12px; font-weight: 700; line-height: 1.6; }
+.cc-team-form__sees svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; color: #f26b1d; }
+.cc-shell .cc-team-form__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 50px !important;
+  border: 0;
+  border-radius: 16px;
+  background: #f26b1d;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+}
+.cc-team-form__submit:disabled { opacity: 0.5; }
+.cc-team-form__submit svg { width: 18px; height: 18px; }
+.cc-team-sheet__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cc-shell .cc-team-sheet__actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px !important;
+  border: 0;
+  border-radius: 14px;
+  background: #f4ece2;
+  color: #1f1a14;
+  font-size: 13px;
+  font-weight: 900;
+}
+.cc-shell .cc-team-sheet__actions button.is-danger { background: #ffe9e9; color: #c0262d; }
+.cc-team-sheet__actions svg { width: 16px; height: 16px; }
+/* team hub tabs: one scrollable pill row */
+.cc-shell .cc-focus-clients .cc-concept-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  overflow-x: auto;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(42, 30, 20, 0.06);
+  scrollbar-width: none;
+}
+.cc-shell .cc-focus-clients .cc-concept-tabs::-webkit-scrollbar { display: none; }
+.cc-shell .cc-focus-clients .cc-concept-tabs > * {
+  flex-shrink: 0;
+  min-height: 38px !important;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #8c8173;
+  font-size: 12.5px;
+  font-weight: 900;
+  box-shadow: none;
+}
+.cc-shell .cc-focus-clients .cc-concept-tabs > .is-active { background: #2a1e14; color: #fff; }
