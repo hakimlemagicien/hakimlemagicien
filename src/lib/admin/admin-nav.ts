@@ -59,6 +59,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: "التدريب",
     items: [
       {
+        id: "templates-review",
+        to: "/admin/templates",
+        label: "مراجعة القوالب",
+        status: "live",
+        requiredPermission: "training.manage",
+      },
+      {
         id: "programs",
         to: "/admin/programs",
         label: "البرامج التدريبية",
@@ -76,6 +83,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         id: "exercises",
         to: "/admin/exercises",
         label: "مكتبة التمارين",
+        status: "live",
+        requiredPermission: "exercise.read",
+      },
+      {
+        id: "videos",
+        to: "/admin/videos",
+        label: "الفيديوهات المطلوبة",
         status: "live",
         requiredPermission: "exercise.read",
       },
@@ -302,16 +316,25 @@ export const ADMIN_MOBILE_BOTTOM_NAV: AdminNavItem[] = [
   },
 ];
 
-export type AdminMobileMoreGroup = "templates" | "billing" | "system";
+export type AdminMobileMoreGroup = "templates" | "nutrition" | "billing" | "system";
 
 export const ADMIN_MOBILE_MORE_GROUPS: Array<{ id: AdminMobileMoreGroup; label: string }> = [
-  { id: "templates", label: "القوالب والمكتبات" },
+  { id: "templates", label: "التدريب والفيديو" },
+  { id: "nutrition", label: "التغذية والمحتوى" },
   { id: "billing", label: "الاشتراكات والتحليلات" },
   { id: "system", label: "النظام والتقارير" },
 ];
 
 /** Items under mobile «المزيد» sheet, grouped. */
 export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileMoreGroup }> = [
+  {
+    id: "templates-review",
+    to: "/admin/templates",
+    label: "مراجعة القوالب",
+    status: "live",
+    requiredPermission: "training.manage",
+    group: "templates",
+  },
   {
     id: "programs",
     to: "/admin/programs",
@@ -321,12 +344,20 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     group: "templates",
   },
   {
+    id: "videos",
+    to: "/admin/videos",
+    label: "الفيديوهات المطلوبة",
+    status: "live",
+    requiredPermission: "exercise.read",
+    group: "templates",
+  },
+  {
     id: "nutrition-templates",
     to: "/admin/nutrition/templates",
     label: "قوالب التغذية",
     status: "live",
     requiredPermission: "nutrition.manage",
-    group: "templates",
+    group: "nutrition",
   },
   {
     id: "nutrition",
@@ -334,7 +365,7 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     label: "مكتبة الوجبات",
     status: "live",
     requiredPermission: "meal_library.manage",
-    group: "templates",
+    group: "nutrition",
   },
   {
     id: "exercises",
@@ -398,7 +429,7 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     label: "المحتوى",
     status: "live",
     requiredPermission: "content.manage",
-    group: "system",
+    group: "nutrition",
   },
   {
     id: "notifications",
@@ -406,7 +437,7 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     label: "الإشعارات",
     status: "live",
     requiredPermission: "support.manage",
-    group: "system",
+    group: "nutrition",
   },
   {
     id: "alerts",

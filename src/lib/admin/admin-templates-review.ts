@@ -1,0 +1,331 @@
+/**
+ * Admin template review: who receives each training template (same matching rules as the server
+ * `_finalize_customer_journey` fallback path), which exercises it contains and their media status,
+ * plus safe video upload (standard or female) that never touches exercise names / ids.
+ */
+import { supabase } from "@/integrations/supabase/client";
+import { validateExerciseMediaFile } from "@/lib/admin/admin-exercise-media-contract";
+import { bundledExerciseMedia } from "@/lib/platform/exercise-media-manifest.generated";
+import { EXERCISE_MEDIA_BUCKET } from "@/lib/platform/exercise-media";
+
+export type ReviewExercise = {
+  id: string;
+  external_id: string;
+  name_ar: string;
+  role: string | null;
+  sets: number | null;
+  reps: string | null;
+  video_status: string | null;
+  female_video: string | null;
+};
+
+export type ReviewSession = {
+  day: number;
+  title: string | null;
+  type: string;
+  exercises: ReviewExercise[] | null;
+};
+
+export type ReviewTemplate = {
+  id: string;
+  slug: string;
+  name_ar: string;
+  description_ar: string | null;
+  strategy: string | null;
+  environment: string;
+  level: string;
+  days: number;
+  gender: string;
+  weeks: number;
+  female_media: boolean;
+  active_clients: number;
+  sessions: ReviewSession[] | null;
+};
+
+type Rpc = {
+  rpc: (
+    name: string,
+    args?: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { message?: string } | null }>;
+};
+const db = supabase as unknown as Rpc;
+
+export async function fetchTemplatesReview(): Promise<ReviewTemplate[]> {
+  const { data, error } = await db.rpc("admin_get_templates_review");
+  if (error) throw new Error(error.message || "templates_review_failed");
+  return (data ?? []) as ReviewTemplate[];
+}
+
+/* ───────── who gets this template (mirror of server matching) ───────── */
+
+type QuizGoal = { gender: "male" | "female"; goalId: string; label: string; strategy: string };
+
+export const QUIZ_GOALS: QuizGoal[] = [
+  { gender: "male", goalId: "fat", label: "خسارة الدهون", strategy: "FAT_LOSS" },
+  { gender: "male", goalId: "muscle", label: "بناء العضلات", strategy: "MUSCLE_GAIN" },
+  { gender: "male", goalId: "fitness", label: "تحسين اللياقة", strategy: "GENERAL_FITNESS" },
+  {
+    gender: "male",
+    goalId: "athletic",
+    label: "جسم رياضي ومتناسق",
+    strategy: "ATHLETIC_PERFORMANCE",
+  },
+  { gender: "male", goalId: "shape", label: "تغيير شكل الجسم", strategy: "BODY_RECOMPOSITION" },
+  { gender: "male", goalId: "gain", label: "زيادة وزن صحي", strategy: "MUSCLE_GAIN" },
+  { gender: "female", goalId: "fat", label: "خسارة الدهون", strategy: "FAT_LOSS" },
+  { gender: "female", goalId: "glutes", label: "تكبير المؤخرة", strategy: "GLUTE_FOCUS" },
+  { gender: "female", goalId: "waist", label: "خصر أنحف", strategy: "BODY_RECOMPOSITION" },
+  { gender: "female", goalId: "body", label: "شد الجزء السفلي", strategy: "BODY_RECOMPOSITION" },
+  { gender: "female", goalId: "fit", label: "تحسين القوام", strategy: "GENERAL_FITNESS" },
+  { gender: "female", goalId: "tone", label: "شد الصدر والظهر", strategy: "BODY_RECOMPOSITION" },
+];
+
+const RELATED: Record<string, string[]> = {
+  GLUTE_FOCUS: ["BODY_RECOMPOSITION", "GENERAL_FITNESS"],
+  BODY_RECOMPOSITION: ["FAT_LOSS", "GENERAL_FITNESS"],
+  FAT_LOSS: ["BODY_RECOMPOSITION", "GENERAL_FITNESS"],
+  MUSCLE_GAIN: ["BODY_RECOMPOSITION", "STRENGTH"],
+  ATHLETIC_PERFORMANCE: ["GENERAL_FITNESS"],
+  GENERAL_FITNESS: ["BODY_RECOMPOSITION"],
+};
+
+const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
+const LEVEL_RANK: Record<string, number> = { BEGINNER: 1, INTERMEDIATE: 2, ADVANCED: 3 };
+const ENVS = ["HOME", "GYM"] as const;
+const DAYS = [2, 3, 4, 5, 6];
+
+export type AudienceProfile = {
+  goal: QuizGoal;
+  env: (typeof ENVS)[number];
+  level: (typeof LEVELS)[number];
+  days: number;
+  exactGoal: boolean;
+};
+
+function pickTemplate(
+  templates: ReviewTemplate[],
+  p: Omit<AudienceProfile, "exactGoal">,
+): ReviewTemplate | null {
+  const related = RELATED[p.goal.strategy] ?? [];
+  const candidates = templates.filter((t) => {
+    if (!t.sessions?.length || !t.strategy) return false;
+    if (!(t.gender === "all" || t.gender === p.goal.gender)) return false;
+    if (!(t.strategy === p.goal.strategy || related.includes(t.strategy))) return false;
+    if (p.env === "HOME" && t.environment !== "HOME") return false;
+    return (LEVEL_RANK[t.level] ?? 1) <= LEVEL_RANK[p.level];
+  });
+  const key = (t: ReviewTemplate) => [
+    t.strategy === p.goal.strategy ? 0 : 1 + related.indexOf(t.strategy ?? ""),
+    Math.abs(t.days - p.days),
+    t.days > p.days ? 1 : 0,
+    t.level === p.level ? 0 : 1,
+    t.environment === p.env ? 0 : 1,
+    t.gender === p.goal.gender ? 0 : 1,
+  ];
+  candidates.sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    for (let i = 0; i < ka.length; i += 1) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return a.slug.localeCompare(b.slug);
+  });
+  return candidates[0] ?? null;
+}
+
+/** Every quiz profile → template, grouped per template id. */
+export function buildAudienceMap(templates: ReviewTemplate[]): Map<string, AudienceProfile[]> {
+  const map = new Map<string, AudienceProfile[]>();
+  for (const goal of QUIZ_GOALS)
+    for (const env of ENVS)
+      for (const level of LEVELS)
+        for (const days of DAYS) {
+          const t = pickTemplate(templates, { goal, env, level, days });
+          if (!t) continue;
+          const list = map.get(t.id) ?? [];
+          list.push({ goal, env, level, days, exactGoal: t.strategy === goal.strategy });
+          map.set(t.id, list);
+        }
+  return map;
+}
+
+const LEVEL_AR: Record<string, string> = {
+  BEGINNER: "مبتدئ",
+  INTERMEDIATE: "متوسط",
+  ADVANCED: "متقدم",
+};
+const ENV_AR: Record<string, string> = { HOME: "منزل", GYM: "صالة" };
+
+export type AudienceLine = {
+  gender: "رجال" | "نساء";
+  goal: string;
+  detail: string;
+  fallback: boolean;
+};
+
+/** Readable summary: one line per (gender, goal), e.g. «نساء · تكبير المؤخرة — منزل · مبتدئ/متوسط · 2–4 أيام». */
+export function summarizeAudience(profiles: AudienceProfile[]): AudienceLine[] {
+  const groups = new Map<string, AudienceProfile[]>();
+  for (const p of profiles) {
+    const k = `${p.goal.gender}:${p.goal.goalId}`;
+    groups.set(k, [...(groups.get(k) ?? []), p]);
+  }
+  return [...groups.values()].map((list) => {
+    const g = list[0]!.goal;
+    const envs = [...new Set(list.map((p) => ENV_AR[p.env]))].join(" و");
+    const range = (days: number[]) => {
+      const d = [...new Set(days)].sort((x, y) => x - y);
+      return d.length > 1 ? `${d[0]}–${d[d.length - 1]}` : `${d[0]}`;
+    };
+    const perLevel = LEVELS.filter((l) => list.some((p) => p.level === l))
+      .map(
+        (l) => `${LEVEL_AR[l]} ${range(list.filter((p) => p.level === l).map((p) => p.days))} أيام`,
+      )
+      .join(" · ");
+    return {
+      gender: g.gender === "female" ? "نساء" : "رجال",
+      goal: g.label,
+      detail: `${envs} — ${perLevel}`,
+      fallback: !list[0]!.exactGoal,
+    };
+  });
+}
+
+/* ───────── media status ───────── */
+
+export type ExerciseMediaState = {
+  standard: boolean;
+  female: boolean;
+  stills: boolean;
+};
+
+export function exerciseMediaState(
+  ex: Pick<ReviewExercise, "external_id" | "video_status" | "female_video">,
+): ExerciseMediaState {
+  const b = bundledExerciseMedia(ex.external_id);
+  return {
+    standard: b.video || String(ex.video_status ?? "").toLowerCase() === "ready",
+    female: b.femaleVideo || String(ex.female_video ?? "").toUpperCase() === "READY",
+    stills: b.stills || b.femaleStills,
+  };
+}
+
+export function templateVideoCoverage(t: ReviewTemplate): {
+  total: number;
+  withVideo: number;
+  pct: number;
+} {
+  const all = (t.sessions ?? []).flatMap((s) => s.exercises ?? []);
+  const withVideo = all.filter((ex) => {
+    const m = exerciseMediaState(ex);
+    return m.standard || m.female;
+  }).length;
+  return {
+    total: all.length,
+    withVideo,
+    pct: all.length ? Math.round((withVideo / all.length) * 100) : 0,
+  };
+}
+
+/* ───────── safe upload ───────── */
+
+export type VideoVariantUpload = "standard" | "female";
+
+/**
+ * Uploads an mp4 to the exercise's fixed Storage path and marks it ready.
+ * Only media fields change — the server guards external_id / names and audits the replacement.
+ */
+export async function uploadExerciseVideo(input: {
+  exerciseId: string;
+  externalId: string;
+  variant: VideoVariantUpload;
+  file: File;
+}): Promise<void> {
+  const invalid = validateExerciseMediaFile(input.file, "exercise_video");
+  if (invalid) throw new Error(invalid.message);
+  const id = input.externalId.trim().toUpperCase();
+  const path =
+    input.variant === "female"
+      ? `exercises/${id}/female/exercise.mp4`
+      : `exercises/${id}/exercise.mp4`;
+  const { error: uploadError } = await supabase.storage
+    .from(EXERCISE_MEDIA_BUCKET)
+    .upload(path, input.file, {
+      upsert: true,
+      contentType: "video/mp4",
+      cacheControl: "3600",
+    });
+  if (uploadError) throw new Error("فشل رفع الملف. تأكد من الاتصال وأعد المحاولة.");
+  const { error } =
+    input.variant === "female"
+      ? await db.rpc("admin_set_exercise_variant_video", {
+          p_id: input.exerciseId,
+          p_variant: "FEMALE",
+          p_path: path,
+        })
+      : await db.rpc("admin_replace_exercise_media", {
+          p_id: input.exerciseId,
+          p_asset: "exercise_video",
+          p_path: path,
+          p_expected_updated_at: null,
+        });
+  if (error) {
+    throw new Error(
+      String(error.message).includes("forbidden")
+        ? "هذه العملية متاحة للمشرف فقط."
+        : "رُفع الملف لكن تعذر تفعيله. أعد المحاولة.",
+    );
+  }
+}
+
+/* ───────── coach goal mapping (coach mode) ───────── */
+
+export type GoalCell = {
+  gender: "male" | "female";
+  goal_id: string;
+  environment: "HOME" | "GYM";
+  level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  template_id: string;
+  /** seeded = suggested from the old automatic choice, not yet confirmed by the coach. */
+  source: "coach" | "seeded";
+};
+
+export type GoalReview = { gender: "male" | "female"; goal_id: string; closed: boolean };
+
+export async function fetchGoalMapping(): Promise<{ cells: GoalCell[]; reviews: GoalReview[] }> {
+  const { data, error } = await db.rpc("admin_get_goal_mapping");
+  if (error) throw new Error(error.message || "goal_mapping_failed");
+  const d = (data ?? {}) as { cells?: GoalCell[]; reviews?: GoalReview[] };
+  return { cells: d.cells ?? [], reviews: d.reviews ?? [] };
+}
+
+export async function setGoalTemplate(cell: Omit<GoalCell, "source">) {
+  const { error } = await db.rpc("admin_set_goal_template", {
+    p_gender: cell.gender,
+    p_goal_id: cell.goal_id,
+    p_environment: cell.environment,
+    p_level: cell.level,
+    p_template_id: cell.template_id,
+  });
+  if (error) {
+    throw new Error(
+      String(error.message).includes("gym_template_for_home")
+        ? "لا يمكن تعيين قالب صالة لعميل يتدرب في المنزل."
+        : "تعذر حفظ القالب لهذه الخانة.",
+    );
+  }
+}
+
+export async function setGoalReview(gender: string, goalId: string, closed: boolean) {
+  const { error } = await db.rpc("admin_set_goal_review", { p_gender: gender, p_goal_id: goalId, p_closed: closed });
+  if (error) throw new Error(error.message || "goal_review_failed");
+}
+
+export async function copyTemplateForGoal(templateId: string, nameAr: string): Promise<string> {
+  const { data, error } = await db.rpc("admin_copy_template_for_goal", { p_template_id: templateId, p_name_ar: nameAr });
+  if (error) throw new Error("تعذر إنشاء نسخة خاصة.");
+  return String((data as { id: string }).id);
+}
+
+export const GOAL_LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
+export const GOAL_ENVS = ["HOME", "GYM"] as const;
+export const LEVEL_LABEL_AR: Record<string, string> = { BEGINNER: "مبتدئ", INTERMEDIATE: "متوسط", ADVANCED: "متقدم" };
+export const ENV_LABEL_AR: Record<string, string> = { HOME: "منزل", GYM: "صالة" };

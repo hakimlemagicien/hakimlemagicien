@@ -17,6 +17,8 @@ import {
   Sparkles,
   UserPlus,
   UserRound,
+  ShieldCheck,
+  Lock,
   Users,
   X,
 } from "lucide-react";
@@ -92,6 +94,17 @@ const KIND_META: Record<
     guide: "الاشتراك ينتهي خلال أيام — ذكّره بلطف بالمرحلة التالية.",
     cta: "ذكّره عبر واتساب",
   },
+  safety: {
+    label: "تعديل أمان",
+    icon: (c) => <ShieldCheck className={c} />,
+    guide:
+      "النظام استبدل تمارين غير آمنة لإصابة العميل أو مكان تدريبه. راجعها في تبويب التدريب، ثم اضغط «تم».",
+  },
+  awaiting_template: {
+    label: "ينتظر قالباً",
+    icon: (c) => <Lock className={c} />,
+    guide: "العميل لن يحصل على برنامج حتى تحدد قالباً لهدفه في «مراجعة القوالب».",
+  },
   reviews: {
     label: "مراجعة برامج",
     icon: (c) => <ClipboardCheck className={c} />,
@@ -127,7 +140,7 @@ function initials(name: string) {
 }
 
 function clientTab(kind: ActionKind): "training" | "membership" | "overview" {
-  if (kind === "no_program") return "training";
+  if (kind === "no_program" || kind === "safety") return "training";
   if (kind === "activation" || kind === "renewal") return "membership";
   return "overview";
 }
@@ -528,7 +541,8 @@ function FocusCard({
   const band = BAND_META[item.band];
   const tier = item.tier ? TIER_STYLE[item.tier] : null;
   const [drag, setDrag] = useState(0);
-  const canDone = item.kind !== "activation";
+  // Activation and «waiting for a template» close only by doing the action itself.
+  const canDone = item.kind !== "activation" && item.kind !== "awaiting_template";
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.x > 110 && canDone) onDone();
@@ -566,7 +580,10 @@ function FocusCard({
     );
   } else if (
     item.clientId &&
-    (item.kind === "no_program" || item.kind === "renewal" || item.kind === "new_member")
+    (item.kind === "no_program" ||
+      item.kind === "renewal" ||
+      item.kind === "new_member" ||
+      item.kind === "safety")
   ) {
     primary = (
       <Link

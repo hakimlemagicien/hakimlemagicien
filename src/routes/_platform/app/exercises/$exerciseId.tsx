@@ -190,6 +190,7 @@ function ExerciseDetailsPage() {
         <ExerciseMedia
           status={exercise.video_status}
           path={exercise.video_path}
+          externalId={exercise.external_id}
           kind="exercise"
           title={exercise.name_ar}
           label="فيديو الأداء"

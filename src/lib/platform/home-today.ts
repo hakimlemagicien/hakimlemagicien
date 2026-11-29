@@ -107,7 +107,7 @@ export function buildTodayPlan(input: {
   const { activity, session } = input;
   const date = input.date ?? new Date();
   const today = dayKey(date);
-  const restDay = session.kind === "rest";
+  const restDay = session.kind === "rest" || session.restDay === true;
 
   const workout: TodayTask = restDay
     ? {

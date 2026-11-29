@@ -52,6 +52,25 @@ export type ActionInboxPayload = {
     phone: string | null;
     email: string | null;
   }>;
+  safety_changes?: Array<{
+    assignment_id: string;
+    user_id: string;
+    full_name: string | null;
+    program_name: string | null;
+    changes: number;
+    removed: number;
+    injuries: string[] | null;
+    created_at: string;
+  }>;
+  awaiting_template?: Array<{
+    user_id: string;
+    full_name: string | null;
+    updated_at: string;
+    gender: string | null;
+    goal_id: string | null;
+    environment: string | null;
+    level: string | null;
+  }>;
   program_reviews: Array<{
     id: string;
     user_id: string;
@@ -111,7 +130,9 @@ export type ActionKind =
   | "support"
   | "payment"
   | "renewal"
-  | "reviews";
+  | "reviews"
+  | "safety"
+  | "awaiting_template";
 
 export type ActionItem = {
   id: string;
@@ -198,6 +219,53 @@ export function buildActionItems(input: {
       primaryLabel: "ردّ",
       whatsapp: null,
       dismissKey: null,
+    });
+  }
+
+  const INJURY_AR: Record<string, string> = {
+    knee: "الركبة",
+    shoulder: "الكتف",
+    lower_back: "أسفل الظهر",
+    ankle: "الكاحل",
+    elbow: "المرفق",
+  };
+  for (const w of input.inbox.awaiting_template ?? []) {
+    items.push({
+      id: `await:${w.user_id}`,
+      kind: "awaiting_template",
+      band: "urgent",
+      weight: 0,
+      title: w.full_name || "عميل",
+      reason: "ينتظر قالباً — لم تحدد قالباً لهدفه بعد",
+      tier: null,
+      at: w.updated_at,
+      clientId: w.user_id,
+      href: "/admin/templates",
+      primaryLabel: "حدّد القالب",
+      whatsapp: null,
+      dismissKey: null,
+    });
+  }
+
+  for (const c of input.inbox.safety_changes ?? []) {
+    const injuries = (c.injuries ?? []).map((i) => INJURY_AR[i] ?? i).join("، ");
+    items.push({
+      id: `safety:${c.assignment_id}`,
+      kind: "safety",
+      band: c.removed > 0 ? "urgent" : "today",
+      weight: 1,
+      title: c.full_name || "عميل",
+      reason:
+        `${c.changes} ${c.changes === 1 ? "تمرين استُبدل" : "تمارين استُبدلت"}` +
+        (c.removed ? ` · ${c.removed} حُذف بلا بديل` : "") +
+        (injuries ? ` بسبب ${injuries}` : " حسب مكان التدريب"),
+      tier: null,
+      at: c.created_at,
+      clientId: c.user_id,
+      href: `/admin/clients/${c.user_id}`,
+      primaryLabel: "راجع البرنامج",
+      whatsapp: null,
+      dismissKey: `safety:${c.assignment_id}`,
     });
   }
 

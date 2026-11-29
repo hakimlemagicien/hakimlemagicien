@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TemplateCover } from "@/components/admin/programs/ProgramTemplateCard";
+import { templateRowStrategy } from "@/lib/admin/template-cover";
 import { Link } from "@tanstack/react-router";
 import { ClipboardList, Search } from "lucide-react";
 import { ClientTrainingGoalCard } from "@/components/admin/ClientTrainingGoalCard";
@@ -1753,6 +1755,7 @@ export function ClientTrainingWorkspace({
                                 });
                             }}
                           >
+                            <TemplateCover strategy={templateRowStrategy(row)} />
                             <strong>{row.name_ar}</strong>
                             <AdminStatusBadge tone={row.is_published ? "published" : "draft"}>
                               {row.is_published ? "منشور" : "مسودة"}

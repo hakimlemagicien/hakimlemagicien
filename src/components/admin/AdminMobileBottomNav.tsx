@@ -39,9 +39,9 @@ const CREATE_ACTIONS = [
     icon: <Salad aria-hidden />,
   },
   {
-    to: "/admin/exercises",
-    label: "تمرين / فيديو",
-    hint: "أضف تمريناً أو عدّل فيديو",
+    to: "/admin/videos",
+    label: "فيديو تمرين",
+    hint: "الفيديوهات المطلوبة حسب الأولوية",
     icon: <Dumbbell aria-hidden />,
   },
   {
