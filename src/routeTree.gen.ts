@@ -57,6 +57,7 @@ import { Route as PlatformAppIndexRouteImport } from './routes/_platform/app/ind
 import { Route as AdminTrainingReviewsRouteImport } from './routes/admin/training/reviews'
 import { Route as AdminNutritionTemplatesRouteImport } from './routes/admin/nutrition/templates'
 import { Route as AdminNutritionOperationsRouteImport } from './routes/admin/nutrition/operations'
+import { Route as AdminNutritionGoalsRouteImport } from './routes/admin/nutrition/goals'
 import { Route as AdminMessagesConversationIdRouteImport } from './routes/admin/messages/$conversationId'
 import { Route as AdminClientsClientIdRouteImport } from './routes/admin/clients/$clientId'
 import { Route as AdminClientPreviewClientIdRouteImport } from './routes/admin/client-preview/$clientId'
@@ -327,6 +328,11 @@ const AdminNutritionOperationsRoute =
     path: '/operations',
     getParentRoute: () => AdminNutritionRoute,
   } as any)
+const AdminNutritionGoalsRoute = AdminNutritionGoalsRouteImport.update({
+  id: '/goals',
+  path: '/goals',
+  getParentRoute: () => AdminNutritionRoute,
+} as any)
 const AdminMessagesConversationIdRoute =
   AdminMessagesConversationIdRouteImport.update({
     id: '/$conversationId',
@@ -537,6 +543,7 @@ export interface FileRoutesByFullPath {
   '/admin/client-preview/$clientId': typeof AdminClientPreviewClientIdRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
   '/admin/messages/$conversationId': typeof AdminMessagesConversationIdRoute
+  '/admin/nutrition/goals': typeof AdminNutritionGoalsRoute
   '/admin/nutrition/operations': typeof AdminNutritionOperationsRoute
   '/admin/nutrition/templates': typeof AdminNutritionTemplatesRoute
   '/admin/training/reviews': typeof AdminTrainingReviewsRoute
@@ -610,6 +617,7 @@ export interface FileRoutesByTo {
   '/admin/client-preview/$clientId': typeof AdminClientPreviewClientIdRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
   '/admin/messages/$conversationId': typeof AdminMessagesConversationIdRoute
+  '/admin/nutrition/goals': typeof AdminNutritionGoalsRoute
   '/admin/nutrition/operations': typeof AdminNutritionOperationsRoute
   '/admin/nutrition/templates': typeof AdminNutritionTemplatesRoute
   '/admin/training/reviews': typeof AdminTrainingReviewsRoute
@@ -690,6 +698,7 @@ export interface FileRoutesById {
   '/admin/client-preview/$clientId': typeof AdminClientPreviewClientIdRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
   '/admin/messages/$conversationId': typeof AdminMessagesConversationIdRoute
+  '/admin/nutrition/goals': typeof AdminNutritionGoalsRoute
   '/admin/nutrition/operations': typeof AdminNutritionOperationsRoute
   '/admin/nutrition/templates': typeof AdminNutritionTemplatesRoute
   '/admin/training/reviews': typeof AdminTrainingReviewsRoute
@@ -769,6 +778,7 @@ export interface FileRouteTypes {
     | '/admin/client-preview/$clientId'
     | '/admin/clients/$clientId'
     | '/admin/messages/$conversationId'
+    | '/admin/nutrition/goals'
     | '/admin/nutrition/operations'
     | '/admin/nutrition/templates'
     | '/admin/training/reviews'
@@ -842,6 +852,7 @@ export interface FileRouteTypes {
     | '/admin/client-preview/$clientId'
     | '/admin/clients/$clientId'
     | '/admin/messages/$conversationId'
+    | '/admin/nutrition/goals'
     | '/admin/nutrition/operations'
     | '/admin/nutrition/templates'
     | '/admin/training/reviews'
@@ -921,6 +932,7 @@ export interface FileRouteTypes {
     | '/admin/client-preview/$clientId'
     | '/admin/clients/$clientId'
     | '/admin/messages/$conversationId'
+    | '/admin/nutrition/goals'
     | '/admin/nutrition/operations'
     | '/admin/nutrition/templates'
     | '/admin/training/reviews'
@@ -1308,6 +1320,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNutritionOperationsRouteImport
       parentRoute: typeof AdminNutritionRoute
     }
+    '/admin/nutrition/goals': {
+      id: '/admin/nutrition/goals'
+      path: '/goals'
+      fullPath: '/admin/nutrition/goals'
+      preLoaderRoute: typeof AdminNutritionGoalsRouteImport
+      parentRoute: typeof AdminNutritionRoute
+    }
     '/admin/messages/$conversationId': {
       id: '/admin/messages/$conversationId'
       path: '/$conversationId'
@@ -1613,12 +1632,14 @@ const AdminMessagesRouteRouteWithChildren =
   AdminMessagesRouteRoute._addFileChildren(AdminMessagesRouteRouteChildren)
 
 interface AdminNutritionRouteChildren {
+  AdminNutritionGoalsRoute: typeof AdminNutritionGoalsRoute
   AdminNutritionOperationsRoute: typeof AdminNutritionOperationsRoute
   AdminNutritionTemplatesRoute: typeof AdminNutritionTemplatesRoute
   AdminNutritionIndexRoute: typeof AdminNutritionIndexRoute
 }
 
 const AdminNutritionRouteChildren: AdminNutritionRouteChildren = {
+  AdminNutritionGoalsRoute: AdminNutritionGoalsRoute,
   AdminNutritionOperationsRoute: AdminNutritionOperationsRoute,
   AdminNutritionTemplatesRoute: AdminNutritionTemplatesRoute,
   AdminNutritionIndexRoute: AdminNutritionIndexRoute,

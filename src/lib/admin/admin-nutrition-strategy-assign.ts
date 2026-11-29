@@ -21,6 +21,7 @@ import {
 } from "@/lib/admin/admin-nutrition-templates-api";
 import { getMealByExternalId } from "@/lib/platform/meal-library";
 import { hydrateMealLibraryFromSupabase } from "@/lib/platform/meal-library-api";
+import { fetchGoalMenuMealIds } from "@/lib/platform/nutrition-goal-menu";
 
 /** Build + persist a ready-made Strategy V1 nutrition plan for a client. */
 export async function assignReadyMadeStrategyNutrition(input: {
@@ -57,7 +58,12 @@ export async function assignReadyMadeStrategyNutrition(input: {
     throw new Error("TRAINING_TIME_REQUIRED");
   }
 
+  const allowedMealIds = await fetchGoalMenuMealIds(
+    quiz.gender ?? nutritionProfile.gender,
+    quiz.goalId ?? profileRow?.goal ?? input.overviewGoal,
+  );
   const payload = buildStrategyAssignmentPayload({
+    allowed_meal_ids: allowedMealIds,
     client_goal: clientGoal,
     profile: nutritionProfile,
     day_context: dayContextForTrainingMealWindow(trainingMealWindow),

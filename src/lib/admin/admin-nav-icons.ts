@@ -36,6 +36,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   videos: Clapperboard,
   "templates-review": LayoutList,
   nutrition: UtensilsCrossed,
+  "nutrition-goals": UtensilsCrossed,
   "nutrition-templates": Salad,
   memberships: Crown,
   payments: CreditCard,

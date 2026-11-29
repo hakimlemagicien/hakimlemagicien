@@ -38,7 +38,8 @@ const nutrition = ADMIN_NAV_GROUPS.find((g) => g.id === "nutrition")
   ?.items.map((i) => i.to)
   .join(",");
 assert(
-  nutrition === "/admin/nutrition/templates,/admin/nutrition/operations,/admin/nutrition",
+  nutrition ===
+    "/admin/nutrition/goals,/admin/nutrition/templates,/admin/nutrition/operations,/admin/nutrition",
   "nutrition group",
 );
 

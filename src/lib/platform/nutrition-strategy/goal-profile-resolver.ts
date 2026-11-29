@@ -69,6 +69,7 @@ export function mapQuizGoalToClientGoalId(goalId: string | null | undefined): Cl
     body: "FEMININE_BALANCED_BODY",
     tone: "UPPER_BODY_DEFINITION",
     fitness: "FITNESS_ENDURANCE",
+    fit: "GENERAL_HEALTH_FITNESS",
     athletic: "GENERAL_HEALTH_FITNESS",
     shape: "BODY_RECOMPOSITION",
     gain: "MUSCLE_GAIN",

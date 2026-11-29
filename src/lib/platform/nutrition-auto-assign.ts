@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { hydrateMealLibraryFromSupabase } from "@/lib/platform/meal-library-api";
 import { getMyNutritionPreferences } from "@/lib/platform/nutrition-preferences-api";
+import { fetchGoalMenuMealIds } from "@/lib/platform/nutrition-goal-menu";
 import {
   buildStrategyAssignmentPayload,
   dayContextForTrainingMealWindow,
@@ -66,7 +67,12 @@ export async function runNutritionAutoAssignment(input: {
     return { status: "blocked", reasonCode: "LIVE_MEAL_CATALOG_REQUIRED" };
   }
 
+  const allowedMealIds = await fetchGoalMenuMealIds(
+    quiz.gender ?? nutritionProfile.gender,
+    quiz.goalId ?? profileRow.goal,
+  );
   const payload = buildStrategyAssignmentPayload({
+    allowed_meal_ids: allowedMealIds,
     client_goal: clientGoal,
     profile: nutritionProfile,
     day_context: dayContextForTrainingMealWindow(input.trainingMealWindow),

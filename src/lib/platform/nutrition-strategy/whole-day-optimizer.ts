@@ -73,6 +73,25 @@ export function buildMealCandidatePool(input: {
   allergy: AllergyState;
   restrictions: string[];
   catalog?: MealLibraryRecord[];
+  /**
+   * Coach meal list for the client's goal (admin «البرامج الغذائية»). When set, the slot only uses
+   * these meals; if none of them is safe for this client (allergies / restrictions), the slot falls
+   * back to the full safe pool so the client is never blocked.
+   */
+  allowed_meal_ids?: ReadonlySet<string> | null;
+}): MealLibraryRecord[] {
+  const pool = buildFullMealCandidatePool(input);
+  if (!input.allowed_meal_ids || input.allowed_meal_ids.size === 0) return pool;
+  const restricted = pool.filter((meal) => input.allowed_meal_ids!.has(meal.external_id));
+  return restricted.length > 0 ? restricted : pool;
+}
+
+function buildFullMealCandidatePool(input: {
+  slot_key: NutritionSlotKey;
+  goal_profile: NutritionGoalProfile;
+  allergy: AllergyState;
+  restrictions: string[];
+  catalog?: MealLibraryRecord[];
 }): MealLibraryRecord[] {
   const catalog = input.catalog ?? getMealLibraryCatalog();
   const mealType = SLOT_MEAL_TYPE[input.slot_key];
@@ -153,6 +172,7 @@ export function optimizeWholeDay(input: {
   restrictions: string[];
   history: MealHistoryWindow;
   catalog?: MealLibraryRecord[];
+  allowed_meal_ids?: ReadonlySet<string> | null;
 }): NutritionPlanCandidate | null {
   const activeSlots = input.slots.filter(
     (s) => s.slot_state === "ACTIVE" || s.slot_state === "OPTIONAL",
@@ -167,6 +187,7 @@ export function optimizeWholeDay(input: {
       allergy: input.allergy,
       restrictions: input.restrictions,
       catalog,
+      allowed_meal_ids: input.allowed_meal_ids,
     });
     candidateCounts[slot.slot_key] = pool.length;
     return {
