@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { validateExerciseMediaFile } from "@/lib/admin/admin-exercise-media-contract";
 import { bundledExerciseMedia } from "@/lib/platform/exercise-media-manifest.generated";
 import { EXERCISE_MEDIA_BUCKET } from "@/lib/platform/exercise-media";
+import { ensureCompressedVideo } from "@/lib/admin/video-compress";
 
 export type ReviewExercise = {
   id: string;
@@ -266,7 +267,9 @@ export async function uploadExerciseVideo(input: {
   variant: VideoVariantUpload;
   file: File;
 }): Promise<void> {
-  const invalid = validateExerciseMediaFile(input.file, "exercise_video");
+  // Compressed to 720p H.264 before upload (owner request 2026-12-01); no-op if the UI already did it.
+  const file = await ensureCompressedVideo(input.file);
+  const invalid = validateExerciseMediaFile(file, "exercise_video");
   if (invalid) throw new Error(invalid.message);
   const id = input.externalId.trim().toUpperCase();
   const path =
@@ -275,7 +278,7 @@ export async function uploadExerciseVideo(input: {
       : `exercises/${id}/exercise.mp4`;
   const { error: uploadError } = await supabase.storage
     .from(EXERCISE_MEDIA_BUCKET)
-    .upload(path, input.file, {
+    .upload(path, file, {
       upsert: true,
       contentType: "video/mp4",
       cacheControl: "3600",

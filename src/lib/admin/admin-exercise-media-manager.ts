@@ -7,6 +7,7 @@ import {
   type ExerciseMediaAssetType,
 } from "./admin-exercise-media-contract";
 import type { ExerciseMediaVariant } from "@/lib/platform/exercise-media-variants";
+import { ensureCompressedVideo } from "@/lib/admin/video-compress";
 
 export type ExerciseMediaReadiness =
   | "READY"
@@ -85,15 +86,17 @@ export async function stageExerciseMediaFile(input: {
   technical?: Record<string, unknown>;
   variant: ExerciseMediaVariant;
 }): Promise<ExerciseMediaManagerState> {
-  const validation = validateExerciseMediaFile(input.file, input.asset);
+  // Compressed to 720p H.264 before upload (owner request 2026-12-01); no-op if the UI already did it.
+  const file = input.asset.includes("video") ? await ensureCompressedVideo(input.file) : input.file;
+  const validation = validateExerciseMediaFile(file, input.asset);
   if (validation) throw new Error(validation.message);
 
   const revisionId = crypto.randomUUID();
-  const ext = input.asset.includes("video") ? "mp4" : thumbnailExtFromFile(input.file) ?? "webp";
+  const ext = input.asset.includes("video") ? "mp4" : thumbnailExtFromFile(file) ?? "webp";
   const path = mediaDraftPath(input.externalId, revisionId, input.asset, ext, input.variant);
-  const { error: uploadError } = await supabase.storage.from(EXERCISE_MEDIA_BUCKET).upload(path, input.file, {
+  const { error: uploadError } = await supabase.storage.from(EXERCISE_MEDIA_BUCKET).upload(path, file, {
     upsert: false,
-    contentType: input.file.type || undefined,
+    contentType: file.type || undefined,
     cacheControl: "3600",
   });
   if (uploadError) throw new Error("فشل رفع المسودة. بقيت النسخة المنشورة الحالية دون تغيير.");
@@ -103,7 +106,7 @@ export async function stageExerciseMediaFile(input: {
     p_variant: input.variant,
     p_asset: input.asset,
     p_path: path,
-    p_technical: { ...input.technical, bytes: input.file.size, mime: input.file.type },
+    p_technical: { ...input.technical, bytes: file.size, mime: file.type },
   });
   if (error) throw friendlyError(error.message);
   return data as ExerciseMediaManagerState;
