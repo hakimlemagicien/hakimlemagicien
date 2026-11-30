@@ -10,9 +10,11 @@ import {
   ImageIcon,
   Lock,
   Pencil,
+  Plus,
   RefreshCw,
   Repeat,
   Play,
+  Trash2,
   Users,
   Video,
   X,
@@ -27,10 +29,15 @@ import {
   GOAL_LEVELS,
   LEVEL_LABEL_AR,
   QUIZ_GOALS,
+  DAYS_IN_SENTENCE_AR,
+  DAYS_LABEL_AR,
   copyTemplateForGoal,
+  createProgramVersion,
   exerciseMediaState,
   fetchGoalMapping,
   fetchTemplatesReview,
+  pickVersionForDays,
+  removeProgramVersion,
   setGoalReview,
   setGoalTemplate,
   templateVideoCoverage,
@@ -150,7 +157,8 @@ function TemplatesReviewPage() {
       : 0;
     const suggested = own.filter((c) => c.source === "seeded").length;
     const offGoal = ts.filter((t) => t.strategy !== g.strategy).length;
-    return { templates: ids.length, video, suggested, missing: 6 - own.length, offGoal };
+    const covered = new Set(own.map((c) => `${c.environment}:${c.level}`)).size;
+    return { templates: ids.length, video, suggested, missing: 6 - covered, offGoal };
   };
   const goalStatus = (g: Goal): { tone: "ok" | "warn" | "bad"; label: string } => {
     const st = goalStats(g);
@@ -379,6 +387,11 @@ function SheetShell({
   );
 }
 
+type Place = GoalCell["environment"];
+type Level = GoalCell["level"];
+const PREVIEW_DAYS = [2, 3, 4, 5, 6] as const;
+const PLACE_TITLE: Record<Place, string> = { GYM: "نسخ الصالة", HOME: "نسخ المنزل" };
+
 function GoalSheet({
   goal,
   templates,
@@ -396,20 +409,27 @@ function GoalSheet({
   onOpenTemplate: (id: string) => void;
   onChanged: () => void;
 }) {
-  const [picking, setPicking] = useState<CellKey | null>(null);
-  // The place chosen in «شاهد كما يراه العميل» also filters the versions shown below.
-  const [place, setPlace] = useState<GoalCell["environment"]>("GYM");
+  // The answers chosen in «شاهد كما يراه العميل» drive the whole sheet (owner request 2026-12-01).
+  const [place, setPlace] = useState<Place>("GYM");
+  const [level, setLevel] = useState<Level>("BEGINNER");
+  const [days, setDays] = useState<number>(3);
+  const [picking, setPicking] = useState<(CellKey & { days: number; currentId: string }) | null>(
+    null,
+  );
+  const [adding, setAdding] = useState<{ days: number | null } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const byId = new Map(templates.map((t) => [t.id, t]));
-  const cellFor = (env: GoalCell["environment"], level: GoalCell["level"]) =>
-    cells.find(
-      (c) =>
-        c.gender === goal.gender &&
-        c.goal_id === goal.goalId &&
-        c.environment === env &&
-        c.level === level,
-    );
+  const own = cells.filter((c) => c.gender === goal.gender && c.goal_id === goal.goalId);
+  const versionsFor = (env: Place, lvl: Level) =>
+    own.filter((c) => c.environment === env && c.level === lvl).sort((a, b) => a.days - b.days);
+  const versions = versionsFor(place, level);
+  const exact = versions.find((v) => v.days === days) ?? null;
+  const nearest = exact ? null : pickVersionForDays(versions, days);
+  const nearestT = nearest ? (byId.get(nearest.template_id) ?? null) : null;
+  const exactT = exact ? (byId.get(exact.template_id) ?? null) : null;
+  const samePlaceSources = own.filter((c) => c.environment === place);
+
   const sharedWith = (templateId: string) => {
     const others = new Set(
       cells
@@ -420,11 +440,7 @@ function GoalSheet({
         )
         .map((c) => `${c.gender}:${c.goal_id}`),
     );
-    return [...others].map((k) => {
-      const [g, id] = k.split(":");
-      const q = QUIZ_GOALS.find((x) => x.gender === g && x.goalId === id);
-      return `${g === "female" ? "نساء" : "رجال"} · ${q?.label ?? id}`;
-    });
+    return [...others];
   };
 
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -440,141 +456,276 @@ function GoalSheet({
     }
   };
 
+  const Seg = <T extends string | number>({
+    label,
+    items,
+    value,
+    onChange,
+    render,
+    suffix,
+  }: {
+    label: string;
+    items: readonly T[];
+    value: T;
+    onChange: (v: T) => void;
+    render: (v: T) => string;
+    suffix?: string;
+  }) => (
+    <div
+      className={`cc-prog-preview__row${suffix ? " is-days" : ""}`}
+      role="radiogroup"
+      aria-label={label}
+    >
+      {items.map((v) => (
+        <button
+          key={String(v)}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          className={value === v ? "is-on" : undefined}
+          onClick={() => onChange(v)}
+        >
+          {render(v)}
+        </button>
+      ))}
+      {suffix ? <span>{suffix}</span> : null}
+    </div>
+  );
+
   return (
     <SheetShell
       label={goal.label}
       cover={goalCoverSrc(goal.gender, goal.goalId)}
       title={`${goal.gender === "female" ? "نساء" : "رجال"} · ${goal.label}`}
-      subtitle="نسخ البرنامج حسب المكان والمستوى"
+      subtitle="اختر كما يختار العميل في الاختبار"
       onClose={onClose}
     >
       {error ? <p className="cc-goal-error">{error}</p> : null}
-      <ClientPreview
-        env={place}
-        onEnv={setPlace}
-        resolve={(env, level) => {
-          const cell = cellFor(env, level);
-          return cell ? (byId.get(cell.template_id) ?? null) : null;
-        }}
-        onOpenTemplate={onOpenTemplate}
-      />
-      {GOAL_ENVS.filter((env) => env === place).map((env) => (
-        <section key={env} className="cc-tpl-sheet__section">
-          <h3>
-            {env === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />}{" "}
-            {env === "HOME" ? "نسخ المنزل" : "نسخ الصالة"}
-          </h3>
-          <div className="cc-goal-cells">
-            {GOAL_LEVELS.map((level) => {
-              const cell = cellFor(env, level);
-              const t = cell ? byId.get(cell.template_id) : undefined;
-              const cov = t ? templateVideoCoverage(t) : null;
-              const shared = t ? sharedWith(t.id) : [];
-              const key = `${env}-${level}`;
-              return (
-                <div
-                  key={level}
-                  className="cc-goal-cell"
-                  data-suggested={cell?.source === "seeded"}
-                >
-                  <span className="cc-goal-cell__level">{LEVEL_LABEL_AR[level]}</span>
-                  {t ? (
+
+      <section className="cc-prog-preview" aria-label="شاهد كما يراه العميل">
+        <h3>
+          <Users aria-hidden /> شاهد كما يراه العميل
+        </h3>
+        <Seg
+          label="المكان"
+          items={GOAL_ENVS}
+          value={place}
+          onChange={setPlace}
+          render={(e) => ENV_LABEL_AR[e]!}
+        />
+        <Seg
+          label="المستوى"
+          items={GOAL_LEVELS}
+          value={level}
+          onChange={setLevel}
+          render={(l) => LEVEL_LABEL_AR[l]!}
+        />
+        <Seg
+          label="أيام التمرين"
+          items={PREVIEW_DAYS}
+          value={days}
+          onChange={setDays}
+          render={(d) => String(d)}
+          suffix="أيام"
+        />
+
+        {exactT ? (
+          <button
+            type="button"
+            className="cc-prog-preview__result"
+            onClick={() => onOpenTemplate(exactT.id)}
+          >
+            <span>
+              <small>يحصل على</small>
+              <b>{exactT.name_ar}</b>
+            </span>
+            <ChevronLeft aria-hidden />
+          </button>
+        ) : nearestT ? (
+          <div className="cc-prog-preview__gap">
+            <b>لا توجد نسخة {DAYS_IN_SENTENCE_AR(days)} لهذا الاختيار.</b>
+            <p>
+              العميل الذي يختار {DAYS_IN_SENTENCE_AR(days)} سيحصل الآن على النسخة الأقرب لاختياره:{" "}
+              <button type="button" onClick={() => onOpenTemplate(nearestT.id)}>
+                {nearestT.name_ar}
+              </button>
+            </p>
+            <button
+              type="button"
+              className="cc-btn cc-btn--primary"
+              onClick={() => setAdding({ days })}
+            >
+              <Plus aria-hidden /> إضافة نسخة {DAYS_IN_SENTENCE_AR(days)}
+            </button>
+          </div>
+        ) : (
+          <div className="cc-prog-preview__gap is-missing">
+            <b>
+              لا توجد أي نسخة {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]}.
+            </b>
+            <p>العميل الذي يختار هذا سينتظرك في «ما يحتاجك الآن» حتى تضيف نسخة.</p>
+            {samePlaceSources.length ? (
+              <button
+                type="button"
+                className="cc-btn cc-btn--primary"
+                onClick={() => setAdding({ days })}
+              >
+                <Plus aria-hidden /> إضافة نسخة {DAYS_IN_SENTENCE_AR(days)}
+              </button>
+            ) : (
+              <p>
+                لا توجد نسخة {ENV_LABEL_AR[place]} في هذا البرنامج للنسخ منها بعد. ستُضاف في المرحلة
+                القادمة.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="cc-tpl-sheet__section">
+        <h3>
+          {place === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />} {PLACE_TITLE[place]}{" "}
+          · {LEVEL_LABEL_AR[level]}
+        </h3>
+        <div className="cc-goal-cells">
+          {versions.length === 0 ? (
+            <p className="cc-goal-cell__empty">لا توجد نسخ لهذا المستوى بعد.</p>
+          ) : null}
+          {versions.map((cell) => {
+            const t = byId.get(cell.template_id);
+            const cov = t ? templateVideoCoverage(t) : null;
+            const shared = t ? sharedWith(t.id) : [];
+            const key = `${place}-${level}-${cell.days}`;
+            return (
+              <div
+                key={key}
+                className="cc-goal-cell"
+                data-suggested={cell.source === "seeded"}
+                data-current={cell.days === days}
+              >
+                <span className="cc-goal-cell__level">{DAYS_LABEL_AR(cell.days)}</span>
+                {t ? (
+                  <button
+                    type="button"
+                    className="cc-goal-cell__tpl"
+                    onClick={() => onOpenTemplate(t.id)}
+                  >
+                    <span className="cc-goal-cell__cover">
+                      {templateCoverSrc(t.strategy) ? (
+                        <img src={templateCoverSrc(t.strategy)!} alt="" />
+                      ) : null}
+                    </span>
+                    <span className="cc-goal-cell__body">
+                      <b>{t.name_ar}</b>
+                      <small>فيديو {cov?.pct ?? 0}%</small>
+                      {shared.length ? (
+                        <em>
+                          <Users aria-hidden /> مشترك مع {shared.length}{" "}
+                          {shared.length === 1 ? "هدف آخر" : "أهداف أخرى"}
+                        </em>
+                      ) : (
+                        <em className="is-own">خاص بهذا الهدف</em>
+                      )}
+                    </span>
+                    <ChevronLeft className="cc-client-card__chev" aria-hidden />
+                  </button>
+                ) : null}
+                <div className="cc-goal-cell__actions">
+                  {cell.source === "seeded" && t ? (
                     <button
                       type="button"
-                      className="cc-goal-cell__tpl"
-                      onClick={() => onOpenTemplate(t.id)}
-                    >
-                      <span className="cc-goal-cell__cover">
-                        {templateCoverSrc(t.strategy) ? (
-                          <img src={templateCoverSrc(t.strategy)!} alt="" />
-                        ) : null}
-                      </span>
-                      <span className="cc-goal-cell__body">
-                        <b>{t.name_ar}</b>
-                        <small>
-                          {t.days} أيام · فيديو {cov?.pct ?? 0}%
-                          {t.strategy !== goal.strategy ? " · هدف مختلف" : ""}
-                        </small>
-                        {shared.length ? (
-                          <em title={shared.join("، ")}>
-                            <Users aria-hidden /> مشترك مع {shared.length}{" "}
-                            {shared.length === 1 ? "هدف آخر" : "أهداف أخرى"}
-                          </em>
-                        ) : (
-                          <em className="is-own">خاص بهذا الهدف</em>
-                        )}
-                      </span>
-                      <ChevronLeft className="cc-client-card__chev" aria-hidden />
-                    </button>
-                  ) : (
-                    <p className="cc-goal-cell__empty">
-                      لم تحدد قالباً — العميل سينتظرك في «ما يحتاجك الآن»
-                    </p>
-                  )}
-                  <div className="cc-goal-cell__actions">
-                    {cell?.source === "seeded" && t ? (
-                      <button
-                        type="button"
-                        disabled={busy === key}
-                        onClick={() =>
-                          void run(key, () =>
-                            setGoalTemplate({
-                              gender: goal.gender,
-                              goal_id: goal.goalId,
-                              environment: env,
-                              level,
-                              template_id: t.id,
-                            }),
-                          )
-                        }
-                        className="is-primary"
-                      >
-                        <Check aria-hidden /> تأكيد
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
+                      disabled={busy === key}
+                      className="is-primary"
                       onClick={() =>
-                        setPicking({
-                          gender: goal.gender,
-                          goal_id: goal.goalId,
-                          environment: env,
-                          level,
+                        void run(key, () =>
+                          setGoalTemplate({
+                            gender: goal.gender,
+                            goal_id: goal.goalId,
+                            environment: place,
+                            level,
+                            template_id: t.id,
+                            replaceDays: cell.days,
+                          }),
+                        )
+                      }
+                    >
+                      <Check aria-hidden /> تأكيد
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPicking({
+                        gender: goal.gender,
+                        goal_id: goal.goalId,
+                        environment: place,
+                        level,
+                        days: cell.days,
+                        currentId: cell.template_id,
+                      })
+                    }
+                  >
+                    <Repeat aria-hidden /> تغيير
+                  </button>
+                  {t && shared.length ? (
+                    <button
+                      type="button"
+                      disabled={busy === `${key}-copy`}
+                      onClick={() =>
+                        void run(`${key}-copy`, async () => {
+                          const id = await copyTemplateForGoal(
+                            t.id,
+                            `${goal.label} · ${LEVEL_LABEL_AR[level]} · ${ENV_LABEL_AR[place]} · ${DAYS_LABEL_AR(cell.days)}`,
+                          );
+                          await setGoalTemplate({
+                            gender: goal.gender,
+                            goal_id: goal.goalId,
+                            environment: place,
+                            level,
+                            template_id: id,
+                            replaceDays: cell.days,
+                          });
                         })
                       }
                     >
-                      <Repeat aria-hidden /> تغيير
+                      <Copy aria-hidden /> نسخة خاصة
                     </button>
-                    {t && shared.length ? (
-                      <button
-                        type="button"
-                        disabled={busy === `${key}-copy`}
-                        onClick={() =>
-                          void run(`${key}-copy`, async () => {
-                            const id = await copyTemplateForGoal(
-                              t.id,
-                              `${goal.label} · ${LEVEL_LABEL_AR[level]} · ${ENV_LABEL_AR[env]} · ${t.days} أيام`,
-                            );
-                            await setGoalTemplate({
-                              gender: goal.gender,
-                              goal_id: goal.goalId,
-                              environment: env,
-                              level,
-                              template_id: id,
-                            });
-                          })
-                        }
-                      >
-                        <Copy aria-hidden /> نسخة خاصة
-                      </button>
-                    ) : null}
-                  </div>
+                  ) : null}
+                  {versions.length > 1 ? (
+                    <button
+                      type="button"
+                      className="is-danger"
+                      disabled={busy === `${key}-rm`}
+                      onClick={() =>
+                        void run(`${key}-rm`, () =>
+                          removeProgramVersion({
+                            gender: goal.gender,
+                            goalId: goal.goalId,
+                            environment: place,
+                            level,
+                            days: cell.days,
+                          }),
+                        )
+                      }
+                    >
+                      <Trash2 aria-hidden /> حذف
+                    </button>
+                  ) : null}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+              </div>
+            );
+          })}
+          {samePlaceSources.length ? (
+            <button
+              type="button"
+              className="cc-sess-edit__add"
+              onClick={() => setAdding({ days: null })}
+            >
+              <Plus aria-hidden /> إضافة نسخة جديدة
+            </button>
+          ) : null}
+        </div>
+      </section>
 
       <button
         type="button"
@@ -599,14 +750,43 @@ function GoalSheet({
             cell={picking}
             goal={goal}
             templates={templates}
-            currentId={cellFor(picking.environment, picking.level)?.template_id ?? null}
+            currentId={picking.currentId}
             onClose={() => setPicking(null)}
             onPick={(templateId) =>
               void run(`${picking.environment}-${picking.level}`, async () => {
-                await setGoalTemplate({ ...picking, template_id: templateId });
+                await setGoalTemplate({
+                  gender: picking.gender,
+                  goal_id: picking.goal_id,
+                  environment: picking.environment,
+                  level: picking.level,
+                  template_id: templateId,
+                  replaceDays: picking.days,
+                });
                 setPicking(null);
               })
             }
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {adding ? (
+          <AddVersionSheet
+            goal={goal}
+            place={place}
+            level={level}
+            initialDays={adding.days}
+            existingDays={versions.map((v) => v.days)}
+            sources={samePlaceSources
+              .map((c) => ({ cell: c, t: byId.get(c.template_id) }))
+              .filter((x): x is { cell: GoalCell; t: ReviewTemplate } => Boolean(x.t))}
+            onClose={() => setAdding(null)}
+            onCreated={(id, d) => {
+              setAdding(null);
+              setDays(d);
+              onChanged();
+              onOpenTemplate(id);
+            }}
           />
         ) : null}
       </AnimatePresence>
@@ -614,94 +794,140 @@ function GoalSheet({
   );
 }
 
-const PREVIEW_DAYS = [2, 3, 4, 5, 6] as const;
-
-/** «شاهد كما يراه العميل»: answer like the quiz, see the exact version this client gets. */
-function ClientPreview({
-  env,
-  onEnv: setEnv,
-  resolve,
-  onOpenTemplate,
+function AddVersionSheet({
+  goal,
+  place,
+  level,
+  initialDays,
+  existingDays,
+  sources,
+  onClose,
+  onCreated,
 }: {
-  env: GoalCell["environment"];
-  onEnv: (env: GoalCell["environment"]) => void;
-  resolve: (env: GoalCell["environment"], level: GoalCell["level"]) => ReviewTemplate | null;
-  onOpenTemplate: (id: string) => void;
+  goal: Goal;
+  place: Place;
+  level: Level;
+  initialDays: number | null;
+  existingDays: number[];
+  sources: Array<{ cell: GoalCell; t: ReviewTemplate }>;
+  onClose: () => void;
+  onCreated: (templateId: string, days: number) => void;
 }) {
-  const [level, setLevel] = useState<GoalCell["level"]>("BEGINNER");
-  const [days, setDays] = useState<number>(3);
-  const t = resolve(env, level);
+  const free = PREVIEW_DAYS.filter((d) => !existingDays.includes(d));
+  const [days, setDays] = useState<number | null>(
+    initialDays != null && free.includes(initialDays as (typeof PREVIEW_DAYS)[number])
+      ? initialDays
+      : (free[0] ?? null),
+  );
+  // Unique source templates, closest first: same level, then nearest days.
+  const ordered = [...new Map(sources.map((x) => [x.t.id, x])).values()].sort(
+    (a, b) =>
+      Number(b.cell.level === level) - Number(a.cell.level === level) ||
+      Math.abs(a.cell.days - (days ?? 3)) - Math.abs(b.cell.days - (days ?? 3)),
+  );
+  const [sourceId, setSourceId] = useState<string | null>(ordered[0]?.t.id ?? null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const create = async () => {
+    if (!days || !sourceId) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await createProgramVersion({
+        gender: goal.gender,
+        goalId: goal.goalId,
+        goalLabel: goal.label,
+        environment: place,
+        level,
+        days,
+        sourceTemplateId: sourceId,
+      });
+      onCreated(res.id, days);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر إنشاء النسخة.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const source = ordered.find((x) => x.t.id === sourceId);
   return (
-    <section className="cc-prog-preview" aria-label="شاهد كما يراه العميل">
-      <h3>
-        <Users aria-hidden /> شاهد كما يراه العميل
-      </h3>
-      <div className="cc-prog-preview__row" role="radiogroup" aria-label="المكان">
-        {GOAL_ENVS.map((e) => (
-          <button
-            key={e}
-            type="button"
-            role="radio"
-            aria-checked={env === e}
-            className={env === e ? "is-on" : undefined}
-            onClick={() => setEnv(e)}
-          >
-            {ENV_LABEL_AR[e]}
-          </button>
-        ))}
-      </div>
-      <div className="cc-prog-preview__row" role="radiogroup" aria-label="المستوى">
-        {GOAL_LEVELS.map((l) => (
-          <button
-            key={l}
-            type="button"
-            role="radio"
-            aria-checked={level === l}
-            className={level === l ? "is-on" : undefined}
-            onClick={() => setLevel(l)}
-          >
-            {LEVEL_LABEL_AR[l]}
-          </button>
-        ))}
-      </div>
-      <div className="cc-prog-preview__row is-days" role="radiogroup" aria-label="أيام التمرين">
-        {PREVIEW_DAYS.map((d) => (
-          <button
-            key={d}
-            type="button"
-            role="radio"
-            aria-checked={days === d}
-            className={days === d ? "is-on" : undefined}
-            onClick={() => setDays(d)}
-          >
-            {d}
-          </button>
-        ))}
-        <span>أيام</span>
-      </div>
-      {t ? (
-        <button
-          type="button"
-          className="cc-prog-preview__result"
-          onClick={() => onOpenTemplate(t.id)}
-        >
-          <span>
-            <small>يحصل على</small>
-            <b>{t.name_ar}</b>
-            {t.days !== days ? (
-              <em>
-                اختار {days} أيام ويأخذ نسخة {t.days} أيام. اعتماد اختيار الأيام في مرحلة قادمة.
-              </em>
-            ) : null}
-          </span>
-          <ChevronLeft aria-hidden />
+    <motion.div
+      className="cc-tpl-sheet__upload-panel cc-add-version"
+      initial={{ y: "100%" }}
+      animate={{ y: 0 }}
+      exit={{ y: "100%" }}
+      transition={{ type: "spring", stiffness: 320, damping: 32 }}
+    >
+      <div className="cc-focus-clients__sheet-head">
+        <strong>
+          نسخة جديدة · {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]}
+        </strong>
+        <button type="button" aria-label="إغلاق" onClick={onClose}>
+          <X aria-hidden />
         </button>
-      ) : (
-        <p className="cc-prog-preview__missing">
-          لا توجد نسخة لهذا الاختيار. العميل سينتظرك في «ما يحتاجك الآن».
+      </div>
+      <div className="cc-add-version__field">
+        <span>أيام التمرين في الأسبوع</span>
+        <div className="cc-prog-preview__row">
+          {PREVIEW_DAYS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              disabled={existingDays.includes(d)}
+              className={days === d ? "is-on" : undefined}
+              onClick={() => setDays(d)}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="cc-add-version__field">
+        <span>ابدأ من</span>
+        <ul className="cc-add-version__sources">
+          {ordered.map(({ t }) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                className={sourceId === t.id ? "is-on" : undefined}
+                onClick={() => setSourceId(t.id)}
+              >
+                <b>{t.name_ar}</b>
+                {sourceId === t.id ? <CheckCircle2 aria-hidden /> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {days && source ? (
+        <p className="cc-add-version__who">
+          <b>من سيحصل عليها:</b> {goal.gender === "female" ? "نساء" : "رجال"} · {goal.label} ·{" "}
+          {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]} · اختاروا {DAYS_IN_SENTENCE_AR(days)}.
+          العملاء الحاليون لا يتأثرون.
+          {days !== source.t.days
+            ? days > source.t.days
+              ? ` الحصص الإضافية تُنسخ من حصص «${source.t.name_ar}»، ثم تعدّلها من «تعديل الحصة».`
+              : ` تُحذف آخر ${source.t.days - days === 1 ? "حصة" : `${source.t.days - days} حصص`} من النسخة المصدر.`
+            : ""}
         </p>
-      )}
-    </section>
+      ) : null}
+      {!free.length ? <p className="cc-goal-error">كل أعداد الأيام موجودة لهذا الاختيار.</p> : null}
+      {error ? <p className="cc-goal-error">{error}</p> : null}
+      <button
+        type="button"
+        className="cc-btn cc-btn--primary"
+        disabled={saving || !days || !sourceId}
+        onClick={() => void create()}
+      >
+        {saving
+          ? "جارٍ الإنشاء…"
+          : days
+            ? `إنشاء نسخة ${DAYS_IN_SENTENCE_AR(days)}`
+            : "إنشاء النسخة"}
+      </button>
+    </motion.div>
   );
 }
 

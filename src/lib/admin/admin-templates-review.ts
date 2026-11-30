@@ -290,6 +290,8 @@ export type GoalCell = {
   goal_id: string;
   environment: "HOME" | "GYM";
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  /** Training days of this version (a place × level cell can hold several versions). */
+  days: number;
   template_id: string;
   /** seeded = suggested from the old automatic choice, not yet confirmed by the coach. */
   source: "coach" | "seeded";
@@ -304,13 +306,17 @@ export async function fetchGoalMapping(): Promise<{ cells: GoalCell[]; reviews: 
   return { cells: d.cells ?? [], reviews: d.reviews ?? [] };
 }
 
-export async function setGoalTemplate(cell: Omit<GoalCell, "source">) {
+/** Sets (or, with replaceDays, replaces) one version of a place × level cell. */
+export async function setGoalTemplate(
+  cell: Omit<GoalCell, "source" | "days"> & { replaceDays?: number | null },
+) {
   const { error } = await db.rpc("admin_set_goal_template", {
     p_gender: cell.gender,
     p_goal_id: cell.goal_id,
     p_environment: cell.environment,
     p_level: cell.level,
     p_template_id: cell.template_id,
+    p_replace_days: cell.replaceDays ?? null,
   });
   if (error) {
     throw new Error(
@@ -425,5 +431,81 @@ export function programSaveErrorAr(code: string): string {
       return "ليست لديك صلاحية تعديل البرامج.";
     default:
       return "تعذر حفظ الحصة. أعد المحاولة.";
+  }
+}
+
+/* ───────── phase 3: versions by training days ───────── */
+
+/** Same rule as _finalize_customer_journey: exact days, else closest below, else smallest above. */
+export function pickVersionForDays<T extends { days: number }>(
+  versions: T[],
+  days: number | null,
+): T | null {
+  if (!versions.length) return null;
+  const req = days ?? 0;
+  const below = versions.filter((v) => v.days <= req).sort((a, b) => b.days - a.days);
+  if (below.length) return below[0]!;
+  return [...versions].sort((a, b) => a.days - b.days)[0]!;
+}
+
+export const DAYS_LABEL_AR = (d: number) => (d === 2 ? "يومان" : `${d} أيام`);
+/** Inside a sentence («نسخة يومين»، «يختار يومين»). */
+export const DAYS_IN_SENTENCE_AR = (d: number) => (d === 2 ? "يومين" : `${d} أيام`);
+
+export async function createProgramVersion(input: {
+  gender: "male" | "female";
+  goalId: string;
+  goalLabel: string;
+  environment: "HOME" | "GYM";
+  level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  days: number;
+  sourceTemplateId: string;
+}): Promise<{ id: string; name_ar: string }> {
+  const { data, error } = await db.rpc("admin_program_create_version", {
+    p_gender: input.gender,
+    p_goal_id: input.goalId,
+    p_environment: input.environment,
+    p_level: input.level,
+    p_days: input.days,
+    p_source_template_id: input.sourceTemplateId,
+    p_goal_label: input.goalLabel,
+  });
+  if (error) {
+    const m = String(error.message ?? "");
+    throw new Error(
+      m.includes("version_exists")
+        ? "توجد نسخة بنفس عدد الأيام لهذا الاختيار."
+        : m.includes("gym_only_in_home")
+          ? "النسخة المصدر فيها تمارين جيم ولا يمكن نسخها للمنزل. اختر نسخة منزلية."
+          : m.includes("not_enough_days_in_week")
+            ? "لا يوجد أيام راحة كافية في الأسبوع لهذا العدد من الحصص."
+            : m.includes("forbidden")
+              ? "ليست لديك صلاحية تعديل البرامج."
+              : "تعذر إنشاء النسخة. أعد المحاولة.",
+    );
+  }
+  return data as { id: string; name_ar: string };
+}
+
+export async function removeProgramVersion(input: {
+  gender: "male" | "female";
+  goalId: string;
+  environment: "HOME" | "GYM";
+  level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  days: number;
+}): Promise<void> {
+  const { error } = await db.rpc("admin_program_remove_version", {
+    p_gender: input.gender,
+    p_goal_id: input.goalId,
+    p_environment: input.environment,
+    p_level: input.level,
+    p_days: input.days,
+  });
+  if (error) {
+    throw new Error(
+      String(error.message).includes("last_version")
+        ? "لا يمكن حذف النسخة الوحيدة لهذا الاختيار."
+        : "تعذر حذف النسخة.",
+    );
   }
 }
