@@ -15,6 +15,12 @@ export type ReviewExercise = {
   role: string | null;
   sets: number | null;
   reps: string | null;
+  reps_min?: number | null;
+  reps_max?: number | null;
+  rest_seconds?: number | null;
+  notes_ar?: string | null;
+  movement?: string | null;
+  places?: string[] | null;
   video_status: string | null;
   female_video: string | null;
 };
@@ -37,6 +43,7 @@ export type ReviewTemplate = {
   days: number;
   gender: string;
   weeks: number;
+  updated_at?: string | null;
   female_media: boolean;
   active_clients: number;
   sessions: ReviewSession[] | null;
@@ -315,17 +322,108 @@ export async function setGoalTemplate(cell: Omit<GoalCell, "source">) {
 }
 
 export async function setGoalReview(gender: string, goalId: string, closed: boolean) {
-  const { error } = await db.rpc("admin_set_goal_review", { p_gender: gender, p_goal_id: goalId, p_closed: closed });
+  const { error } = await db.rpc("admin_set_goal_review", {
+    p_gender: gender,
+    p_goal_id: goalId,
+    p_closed: closed,
+  });
   if (error) throw new Error(error.message || "goal_review_failed");
 }
 
 export async function copyTemplateForGoal(templateId: string, nameAr: string): Promise<string> {
-  const { data, error } = await db.rpc("admin_copy_template_for_goal", { p_template_id: templateId, p_name_ar: nameAr });
+  const { data, error } = await db.rpc("admin_copy_template_for_goal", {
+    p_template_id: templateId,
+    p_name_ar: nameAr,
+  });
   if (error) throw new Error("تعذر إنشاء نسخة خاصة.");
   return String((data as { id: string }).id);
 }
 
 export const GOAL_LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
 export const GOAL_ENVS = ["HOME", "GYM"] as const;
-export const LEVEL_LABEL_AR: Record<string, string> = { BEGINNER: "مبتدئ", INTERMEDIATE: "متوسط", ADVANCED: "متقدم" };
+export const LEVEL_LABEL_AR: Record<string, string> = {
+  BEGINNER: "مبتدئ",
+  INTERMEDIATE: "متوسط",
+  ADVANCED: "متقدم",
+};
 export const ENV_LABEL_AR: Record<string, string> = { HOME: "منزل", GYM: "صالة" };
+
+/* ───────── phase 2: edit a program session ───────── */
+
+export type ExerciseChoice = {
+  id: string;
+  external_id: string;
+  name_ar: string;
+  movement: string | null;
+  group: string | null;
+  muscle: string | null;
+  equipment: string | null;
+  places: string[] | null;
+  beginner: boolean | null;
+  timed: boolean;
+  video_status: string | null;
+  female_video: string | null;
+};
+
+export async function fetchExerciseChoices(): Promise<ExerciseChoice[]> {
+  const { data, error } = await db.rpc("admin_get_exercise_choices");
+  if (error) throw new Error(error.message || "exercise_choices_failed");
+  return (data ?? []) as ExerciseChoice[];
+}
+
+export type SessionRowInput = {
+  exercise_id: string;
+  activity_role: string;
+  sets: number;
+  reps_min: number | null;
+  reps_max: number | null;
+  reps_label: string | null;
+  rest_seconds: number | null;
+  notes_ar: string | null;
+};
+
+/** Saves one session (every week of the version). Reaches new clients only; returns the new updated_at. */
+export async function saveProgramDay(input: {
+  templateId: string;
+  day: number;
+  rows: SessionRowInput[];
+  expectedUpdatedAt: string | null;
+}): Promise<string> {
+  const { data, error } = await db.rpc("admin_program_save_day", {
+    p_template_id: input.templateId,
+    p_day_number: input.day,
+    p_exercises: input.rows,
+    p_expected_updated_at: input.expectedUpdatedAt,
+  });
+  if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
+  return String((data as { updated_at?: string } | null)?.updated_at ?? "");
+}
+
+export function programSaveErrorAr(code: string): string {
+  const [key, detail] = code.split(":");
+  switch (key) {
+    case "program_changed_elsewhere":
+      return "تغيّرت هذه النسخة من مكان آخر. أغلق النافذة وافتحها من جديد ثم أعد التعديل.";
+    case "gym_only_in_home":
+      return `التمرين ${detail ?? ""} يحتاج جيم ولا يمكن وضعه في نسخة منزلية.`;
+    case "duplicate_exercise":
+      return `التمرين ${detail ?? ""} مكرر في نفس الحصة.`;
+    case "no_main_exercise":
+      return "الحصة تحتاج تمريناً رئيسياً واحداً على الأقل.";
+    case "session_empty":
+      return "لا يمكن حفظ حصة فارغة.";
+    case "session_too_long":
+      return "الحصة طويلة جداً (أكثر من 20 تمريناً).";
+    case "invalid_sets":
+      return "عدد المجموعات يجب أن يكون بين 1 و10.";
+    case "invalid_reps":
+      return "التكرارات غير صحيحة: أدخل مدى مثل 8-12 أو وقتاً مثل 40 ث.";
+    case "invalid_rest":
+      return "الراحة يجب أن تكون بين 0 و600 ثانية.";
+    case "forbidden":
+    case "staff_permission_required":
+      return "ليست لديك صلاحية تعديل البرامج.";
+    default:
+      return "تعذر حفظ الحصة. أعد المحاولة.";
+  }
+}

@@ -35,7 +35,7 @@ const sidebarRoutes = [
   "/admin/clients",
   "/admin/messages",
   "/admin/progress",
-  "/admin/programs",
+  "/admin/templates",
   "/admin/exercises",
   "/admin/nutrition",
   "/admin/memberships",
@@ -59,6 +59,7 @@ const preservedFiles = [
   "src/routes/admin/billing/index.tsx",
   "src/routes/admin/support.tsx",
   "src/routes/admin/automation.tsx",
+  "src/routes/admin/programs.tsx",
 ];
 // «أتمتة البرامج» left the sidebar (2026-11-30); the route stays reachable by URL.
 assert(!hrefs.includes("/admin/automation"), "automation hidden from sidebar");

@@ -1622,8 +1622,8 @@ export function ClientTrainingWorkspace({
                 <button type="button" className="cc-btn cc-btn--ghost cc-btn--compact" onClick={() => setAssignStep("hub")}>
                   رجوع
                 </button>
-                <Link to="/admin/programs" className="cc-btn cc-btn--ghost cc-btn--compact" preload={false}>
-                  مكتبة البرامج
+                <Link to="/admin/templates" className="cc-btn cc-btn--ghost cc-btn--compact" preload={false}>
+                  البرامج التدريبية
                 </Link>
               </div>
 

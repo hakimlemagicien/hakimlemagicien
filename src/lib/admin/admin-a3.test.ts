@@ -89,7 +89,7 @@ assert(dashboardSource.includes("resolveUpgradeRequest"), "activation request re
 // T16 recent activity
 
 // T17 quick actions
-assert(inboxSource.includes("/admin/programs") && inboxSource.includes("/admin/nutrition/templates"), "quick links to templates");
+assert(inboxSource.includes("/admin/templates") && inboxSource.includes("/admin/nutrition/templates"), "quick links to templates");
 
 // T18 no raw audit payload
 const sample: AdminAuditEvent = {

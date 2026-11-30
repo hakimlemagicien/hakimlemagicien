@@ -570,8 +570,8 @@ export function ActionInbox({
             icon={<MessageSquare className="h-5 w-5" />}
           />
           <Shortcut
-            to="/admin/programs"
-            label="قوالب التدريب"
+            to="/admin/templates"
+            label="البرامج التدريبية"
             icon={<Dumbbell className="h-5 w-5" />}
           />
           <Shortcut

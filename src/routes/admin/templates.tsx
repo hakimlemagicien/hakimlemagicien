@@ -9,10 +9,10 @@ import {
   Home,
   ImageIcon,
   Lock,
+  Pencil,
   RefreshCw,
   Repeat,
   Play,
-  Sparkles,
   Users,
   Video,
   X,
@@ -20,6 +20,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminErrorState } from "@/components/admin/AdminPage";
 import { ExerciseVideoUploader } from "@/components/admin/ExerciseVideoUploader";
+import { ProgramSessionEditor } from "@/components/admin/programs/ProgramSessionEditor";
 import {
   ENV_LABEL_AR,
   GOAL_ENVS,
@@ -269,6 +270,14 @@ function TemplatesReviewPage() {
         </button>
       ) : null}
 
+      <Link to="/admin/programs" className="cc-prog-advanced" preload={false}>
+        <span>
+          <b>أدوات متقدمة</b>
+          <small>إضافة أو حذف يوم تدريب، أو إنشاء قالب من الصفر. نادراً ما تحتاجها.</small>
+        </span>
+        <ChevronLeft aria-hidden />
+      </Link>
+
       <AnimatePresence>
         {openGoal ? (
           <GoalSheet
@@ -388,6 +397,8 @@ function GoalSheet({
   onChanged: () => void;
 }) {
   const [picking, setPicking] = useState<CellKey | null>(null);
+  // The place chosen in «شاهد كما يراه العميل» also filters the versions shown below.
+  const [place, setPlace] = useState<GoalCell["environment"]>("GYM");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const byId = new Map(templates.map((t) => [t.id, t]));
@@ -439,16 +450,19 @@ function GoalSheet({
     >
       {error ? <p className="cc-goal-error">{error}</p> : null}
       <ClientPreview
+        env={place}
+        onEnv={setPlace}
         resolve={(env, level) => {
           const cell = cellFor(env, level);
           return cell ? (byId.get(cell.template_id) ?? null) : null;
         }}
         onOpenTemplate={onOpenTemplate}
       />
-      {GOAL_ENVS.map((env) => (
+      {GOAL_ENVS.filter((env) => env === place).map((env) => (
         <section key={env} className="cc-tpl-sheet__section">
           <h3>
-            {env === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />} {ENV_LABEL_AR[env]}
+            {env === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />}{" "}
+            {env === "HOME" ? "نسخ المنزل" : "نسخ الصالة"}
           </h3>
           <div className="cc-goal-cells">
             {GOAL_LEVELS.map((level) => {
@@ -604,13 +618,16 @@ const PREVIEW_DAYS = [2, 3, 4, 5, 6] as const;
 
 /** «شاهد كما يراه العميل»: answer like the quiz, see the exact version this client gets. */
 function ClientPreview({
+  env,
+  onEnv: setEnv,
   resolve,
   onOpenTemplate,
 }: {
+  env: GoalCell["environment"];
+  onEnv: (env: GoalCell["environment"]) => void;
   resolve: (env: GoalCell["environment"], level: GoalCell["level"]) => ReviewTemplate | null;
   onOpenTemplate: (id: string) => void;
 }) {
-  const [env, setEnv] = useState<GoalCell["environment"]>("GYM");
   const [level, setLevel] = useState<GoalCell["level"]>("BEGINNER");
   const [days, setDays] = useState<number>(3);
   const t = resolve(env, level);
@@ -663,7 +680,11 @@ function ClientPreview({
         <span>أيام</span>
       </div>
       {t ? (
-        <button type="button" className="cc-prog-preview__result" onClick={() => onOpenTemplate(t.id)}>
+        <button
+          type="button"
+          className="cc-prog-preview__result"
+          onClick={() => onOpenTemplate(t.id)}
+        >
           <span>
             <small>يحصل على</small>
             <b>{t.name_ar}</b>
@@ -826,6 +847,7 @@ function TemplateSheet({
   const [day, setDay] = useState(workoutDays[0]?.day ?? 1);
   const [uploadFor, setUploadFor] = useState<ReviewExercise | null>(null);
   const [playing, setPlaying] = useState<ReviewExercise | null>(null);
+  const [editing, setEditing] = useState(false);
   const session = workoutDays.find((s) => s.day === day) ?? workoutDays[0];
   const cover = templateCoverSrc(template.strategy);
   const cov = templateVideoCoverage(template);
@@ -909,6 +931,7 @@ function TemplateSheet({
                   role="tab"
                   aria-selected={s.day === day}
                   className={s.day === day ? "is-active" : undefined}
+                  disabled={editing && s.day !== day}
                   onClick={() => setDay(s.day)}
                 >
                   الحصة {i + 1}
@@ -916,23 +939,49 @@ function TemplateSheet({
                 </button>
               ))}
             </div>
-            <ul className="cc-tpl-sheet__exercises">
-              {(session?.exercises ?? []).map((ex, index) => (
-                <ExerciseCard
-                  key={`${ex.id}-${ex.role}-${index}`}
-                  ex={ex}
-                  index={index}
-                  preferFemale={template.female_media}
-                  onPlay={() => setPlaying(ex)}
-                  onUpload={() => setUploadFor(ex)}
-                />
-              ))}
-            </ul>
+            {editing && session ? (
+              <ProgramSessionEditor
+                key={`${template.id}-${session.day}-${template.updated_at ?? ""}`}
+                templateId={template.id}
+                templateUpdatedAt={template.updated_at ?? null}
+                environment={template.environment}
+                preferFemale={template.female_media}
+                day={session.day}
+                sessionTitle={session.title}
+                exercises={session.exercises ?? []}
+                thumbFor={(ex) => exerciseThumb(ex, template.female_media)}
+                onCancel={() => setEditing(false)}
+                onSaved={() => {
+                  setEditing(false);
+                  onUploaded();
+                }}
+              />
+            ) : (
+              <>
+                <ul className="cc-tpl-sheet__exercises">
+                  {(session?.exercises ?? []).map((ex, index) => (
+                    <ExerciseCard
+                      key={`${ex.id}-${ex.role}-${index}`}
+                      ex={ex}
+                      index={index}
+                      preferFemale={template.female_media}
+                      onPlay={() => setPlaying(ex)}
+                      onUpload={() => setUploadFor(ex)}
+                    />
+                  ))}
+                </ul>
+                {session ? (
+                  <button
+                    type="button"
+                    className="cc-btn cc-btn--primary cc-tpl-sheet__edit"
+                    onClick={() => setEditing(true)}
+                  >
+                    <Pencil aria-hidden /> تعديل الحصة
+                  </button>
+                ) : null}
+              </>
+            )}
           </section>
-
-          <Link to="/admin/programs" className="cc-btn cc-btn--ghost cc-tpl-sheet__edit">
-            <Sparkles aria-hidden /> تعديل التمارين في «كل القوالب»
-          </Link>
         </div>
 
         <AnimatePresence>
@@ -983,7 +1032,7 @@ function TemplateSheet({
 
 /* ───────── exercise card + player (session content) ───────── */
 
-function exerciseThumb(ex: ReviewExercise, preferFemale: boolean): string | null {
+function exerciseThumb(ex: { external_id: string }, preferFemale: boolean): string | null {
   const b = bundledExerciseMedia(ex.external_id);
   const id = ex.external_id.toUpperCase();
   const female = b.femaleStills ? `/exercises/${id}/female/stages/stage-b-thumb.webp` : null;
@@ -1053,7 +1102,9 @@ function ExerciseCard({
             <Play aria-hidden />
           </span>
         ) : (
-          <span className="cc-ex-card__novideo">{femaleOnly ? "بلا فيديو رجالي" : "بلا فيديو"}</span>
+          <span className="cc-ex-card__novideo">
+            {femaleOnly ? "بلا فيديو رجالي" : "بلا فيديو"}
+          </span>
         )}
       </button>
       <span className="cc-ex-card__body">
