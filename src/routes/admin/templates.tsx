@@ -46,14 +46,14 @@ import { fetchExerciseMediaUrl } from "@/lib/platform/exercise-media";
 import { getExerciseStageListThumb } from "@/lib/platform/exercise-stage-media";
 
 /**
- * «مراجعة القوالب» — coach mode (owner decision 2026-11-29).
+ * «البرامج التدريبية» — one program per quiz goal (owner decisions 2026-11-29 / 2026-11-30).
  * Goal-first: pick a quiz goal (same list and pictures as the quiz), see exactly which template a client
  * gets for each place × level, change it, make a private copy, review sessions/videos, then close the goal.
  * Clients receive ONLY the template the coach set here. Progression (reps, loads, difficulty) stays automatic.
  */
 export const Route = createFileRoute("/admin/templates")({
   ssr: false,
-  head: () => ({ meta: [{ title: "مراجعة القوالب | مركز التشغيل" }] }),
+  head: () => ({ meta: [{ title: "البرامج التدريبية | مركز التشغيل" }] }),
   component: TemplatesReviewPage,
 });
 
@@ -136,7 +136,6 @@ function TemplatesReviewPage() {
   const byId = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
   const isClosed = (g: Goal) =>
     reviews.some((r) => r.gender === g.gender && r.goal_id === g.goalId && r.closed);
-  const closedCount = QUIZ_GOALS.filter(isClosed).length;
   const usedIds = new Set(cells.map((c) => c.template_id));
   const manualTemplates = templates.filter((t) => !usedIds.has(t.id));
   const openTemplate = openTemplateId ? (byId.get(openTemplateId) ?? null) : null;
@@ -152,13 +151,20 @@ function TemplatesReviewPage() {
     const offGoal = ts.filter((t) => t.strategy !== g.strategy).length;
     return { templates: ids.length, video, suggested, missing: 6 - own.length, offGoal };
   };
+  const goalStatus = (g: Goal): { tone: "ok" | "warn" | "bad"; label: string } => {
+    const st = goalStats(g);
+    if (st.missing > 0) return { tone: "bad", label: `ناقص ${st.missing}` };
+    if (!isClosed(g)) return { tone: "warn", label: "يحتاج مراجعة" };
+    return { tone: "ok", label: "جاهز" };
+  };
+  const readyCount = QUIZ_GOALS.filter((g) => goalStatus(g).tone === "ok").length;
 
   return (
     <div dir="rtl" className="cc-focus-clients" style={{ gridColumn: "1 / -1" }}>
       <header className="cc-focus-clients__head">
         <div className="min-w-0 flex-1">
-          <h1>مراجعة القوالب</h1>
-          <p>اختر هدفاً كما يختاره العميل في الاختبار، وحدّد قالبه بنفسك</p>
+          <h1>البرامج التدريبية</h1>
+          <p>هدف واحد = برنامج واحد باسمه. افتح الهدف لترى ما يحصل عليه العميل.</p>
         </div>
         <button
           type="button"
@@ -170,22 +176,23 @@ function TemplatesReviewPage() {
         </button>
       </header>
 
-      <section className="cc-video-progress" aria-label="تقدم المراجعة">
+      <section className="cc-video-progress" aria-label="جاهزية البرامج">
         <div className="cc-video-progress__row">
           <strong>
-            {closedCount}/{QUIZ_GOALS.length}
+            {readyCount}/{QUIZ_GOALS.length}
           </strong>
-          <span>هدفاً مغلقاً بعد المراجعة</span>
+          <span>برنامجاً جاهزاً</span>
         </div>
         <div className="cc-video-progress__bar">
           <motion.span
             initial={false}
-            animate={{ width: `${Math.round((closedCount / QUIZ_GOALS.length) * 100)}%` }}
+            animate={{ width: `${Math.round((readyCount / QUIZ_GOALS.length) * 100)}%` }}
             transition={{ type: "spring", stiffness: 120, damping: 20 }}
           />
         </div>
         <p>
-          العميل يحصل فقط على القالب الذي تحدده هنا. التقدّم والأوزان والتكرارات تتغير تلقائياً.
+          العميل يحصل على برنامج هدفه، والنسخة حسب المكان والمستوى. الأوزان والتكرارات تتقدّم
+          تلقائياً.
         </p>
       </section>
 
@@ -205,63 +212,62 @@ function TemplatesReviewPage() {
             onClick={() => setGender(id)}
           >
             {label}
-            <small>{QUIZ_GOALS.filter((g) => g.gender === id && isClosed(g)).length}/6</small>
+            <small>
+              {QUIZ_GOALS.filter((g) => g.gender === id && goalStatus(g).tone === "ok").length}/6
+            </small>
           </button>
         ))}
       </div>
 
       {error ? <AdminErrorState message={error} onRetry={() => void load()} /> : null}
 
-      <div className="cc-goal-grid">
+      <ul className="cc-prog-list" aria-label="البرامج">
         {QUIZ_GOALS.filter((g) => g.gender === gender).map((g, index) => {
           const st = goalStats(g);
-          const closed = isClosed(g);
+          const status = goalStatus(g);
           const cover = goalCoverSrc(g.gender, g.goalId);
           return (
-            <motion.button
+            <motion.li
               key={g.goalId}
-              type="button"
-              className="cc-goal-tile"
-              data-closed={closed}
-              onClick={() => setOpenGoal(g)}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, delay: index * 0.04 }}
+              transition={{ duration: 0.2, delay: index * 0.03 }}
             >
-              {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : null}
-              <span className="cc-goal-tile__shade" />
-              <span className="cc-goal-tile__status">
-                {closed ? (
-                  <>
-                    <CheckCircle2 aria-hidden /> مغلق
-                  </>
-                ) : (
-                  "لم يُراجع"
+              <button type="button" className="cc-prog-row" onClick={() => setOpenGoal(g)}>
+                <span className="cc-prog-row__cover">
+                  {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : null}
+                </span>
+                <span className="cc-prog-row__body">
+                  <b>{g.label}</b>
+                  <small>
+                    {loading
+                      ? "…"
+                      : `${st.templates} ${st.templates === 1 ? "نسخة" : "نسخ"} · فيديو ${st.video}%`}
+                  </small>
+                </span>
+                {loading ? null : (
+                  <span className="cc-prog-pill" data-tone={status.tone}>
+                    {status.tone === "ok" ? <CheckCircle2 aria-hidden /> : null}
+                    {status.label}
+                  </span>
                 )}
-              </span>
-              <span className="cc-goal-tile__text">
-                <b>{g.label}</b>
-                <small>
-                  {loading ? "…" : `${st.templates} قالب · فيديو ${st.video}%`}
-                  {!loading && st.suggested ? ` · ${st.suggested} بانتظار تأكيدك` : ""}
-                </small>
-              </span>
-            </motion.button>
+                <ChevronLeft className="cc-prog-row__chev" aria-hidden />
+              </button>
+            </motion.li>
           );
         })}
-        <button
-          type="button"
-          className="cc-goal-tile cc-goal-tile--manual"
-          onClick={() => setManualOpen(true)}
-        >
-          <span className="cc-goal-tile__text">
-            <b>
-              <Lock aria-hidden /> قوالب يدوية
-            </b>
+      </ul>
+
+      {manualTemplates.length ? (
+        <button type="button" className="cc-prog-manual" onClick={() => setManualOpen(true)}>
+          <Lock aria-hidden />
+          <span>
+            <b>قوالب خارج البرامج</b>
             <small>{manualTemplates.length} قالب لا يصله أي هدف · تعيّنها من ملف العميل</small>
           </span>
+          <ChevronLeft aria-hidden />
         </button>
-      </div>
+      ) : null}
 
       <AnimatePresence>
         {openGoal ? (
@@ -428,10 +434,17 @@ function GoalSheet({
       label={goal.label}
       cover={goalCoverSrc(goal.gender, goal.goalId)}
       title={`${goal.gender === "female" ? "نساء" : "رجال"} · ${goal.label}`}
-      subtitle="القالب الذي يحصل عليه العميل حسب المكان والمستوى"
+      subtitle="نسخ البرنامج حسب المكان والمستوى"
       onClose={onClose}
     >
       {error ? <p className="cc-goal-error">{error}</p> : null}
+      <ClientPreview
+        resolve={(env, level) => {
+          const cell = cellFor(env, level);
+          return cell ? (byId.get(cell.template_id) ?? null) : null;
+        }}
+        onOpenTemplate={onOpenTemplate}
+      />
       {GOAL_ENVS.map((env) => (
         <section key={env} className="cc-tpl-sheet__section">
           <h3>
@@ -584,6 +597,90 @@ function GoalSheet({
         ) : null}
       </AnimatePresence>
     </SheetShell>
+  );
+}
+
+const PREVIEW_DAYS = [2, 3, 4, 5, 6] as const;
+
+/** «شاهد كما يراه العميل»: answer like the quiz, see the exact version this client gets. */
+function ClientPreview({
+  resolve,
+  onOpenTemplate,
+}: {
+  resolve: (env: GoalCell["environment"], level: GoalCell["level"]) => ReviewTemplate | null;
+  onOpenTemplate: (id: string) => void;
+}) {
+  const [env, setEnv] = useState<GoalCell["environment"]>("GYM");
+  const [level, setLevel] = useState<GoalCell["level"]>("BEGINNER");
+  const [days, setDays] = useState<number>(3);
+  const t = resolve(env, level);
+  return (
+    <section className="cc-prog-preview" aria-label="شاهد كما يراه العميل">
+      <h3>
+        <Users aria-hidden /> شاهد كما يراه العميل
+      </h3>
+      <div className="cc-prog-preview__row" role="radiogroup" aria-label="المكان">
+        {GOAL_ENVS.map((e) => (
+          <button
+            key={e}
+            type="button"
+            role="radio"
+            aria-checked={env === e}
+            className={env === e ? "is-on" : undefined}
+            onClick={() => setEnv(e)}
+          >
+            {ENV_LABEL_AR[e]}
+          </button>
+        ))}
+      </div>
+      <div className="cc-prog-preview__row" role="radiogroup" aria-label="المستوى">
+        {GOAL_LEVELS.map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={level === l}
+            className={level === l ? "is-on" : undefined}
+            onClick={() => setLevel(l)}
+          >
+            {LEVEL_LABEL_AR[l]}
+          </button>
+        ))}
+      </div>
+      <div className="cc-prog-preview__row is-days" role="radiogroup" aria-label="أيام التمرين">
+        {PREVIEW_DAYS.map((d) => (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={days === d}
+            className={days === d ? "is-on" : undefined}
+            onClick={() => setDays(d)}
+          >
+            {d}
+          </button>
+        ))}
+        <span>أيام</span>
+      </div>
+      {t ? (
+        <button type="button" className="cc-prog-preview__result" onClick={() => onOpenTemplate(t.id)}>
+          <span>
+            <small>يحصل على</small>
+            <b>{t.name_ar}</b>
+            {t.days !== days ? (
+              <em>
+                اختار {days} أيام ويأخذ نسخة {t.days} أيام. اعتماد اختيار الأيام في مرحلة قادمة.
+              </em>
+            ) : null}
+          </span>
+          <ChevronLeft aria-hidden />
+        </button>
+      ) : (
+        <p className="cc-prog-preview__missing">
+          لا توجد نسخة لهذا الاختيار. العميل سينتظرك في «ما يحتاجك الآن».
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -778,7 +875,7 @@ function TemplateSheet({
         <div className="cc-tpl-sheet__scroll">
           <section className="cc-tpl-sheet__section">
             <h3>
-              <Users aria-hidden /> لمن يظهر هذا القالب
+              <Users aria-hidden /> من يحصل على هذه النسخة
             </h3>
             {lines.length ? (
               <ul className="cc-tpl-sheet__who">
@@ -834,7 +931,7 @@ function TemplateSheet({
           </section>
 
           <Link to="/admin/programs" className="cc-btn cc-btn--ghost cc-tpl-sheet__edit">
-            <Sparkles aria-hidden /> تعديل هيكل القالب في «قوالب التدريب»
+            <Sparkles aria-hidden /> تعديل التمارين في «كل القوالب»
           </Link>
         </div>
 

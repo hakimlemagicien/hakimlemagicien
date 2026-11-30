@@ -502,8 +502,8 @@ export function ProgramLibraryManager() {
     <>
       <AdminPageHeader
         kicker="التدريب"
-        title="البرامج التدريبية"
-        subtitle="قوالب جاهزة للتعيين من ملف العميل"
+        title="كل القوالب"
+        subtitle="تعديل محتوى نسخ البرامج. اختيار ما يحصل عليه العميل يتم من «البرامج التدريبية»."
         actions={
           <>
             <button
@@ -513,18 +513,8 @@ export function ProgramLibraryManager() {
             >
               برنامج جديد
             </button>
-            {canonicalInLibrary < CANONICAL_TEMPLATE_COUNT ? (
-              <button
-                type="button"
-                className="cc-btn"
-                disabled={syncingCanonical}
-                onClick={runCanonicalSync}
-              >
-                {syncingCanonical
-                  ? "جاري الاستيراد…"
-                  : `استيراد المعتمدة (${CANONICAL_TEMPLATE_COUNT})`}
-              </button>
-            ) : null}
+            {/* «استيراد المعتمدة» hidden 2026-11-30: it would republish the old shared templates that
+                goal programs replaced (see 20261201090000_goal_programs_phase1.sql). */}
             <button
               type="button"
               className="cc-btn cc-btn--ghost"
@@ -536,25 +526,9 @@ export function ProgramLibraryManager() {
         }
       />
       {syncStatus ? <p className="cc-muted">{syncStatus}</p> : null}
-      {canonicalInLibrary < CANONICAL_TEMPLATE_COUNT ? (
-        <p className="cc-inline-alert" role="status">
-          في قاعدة البيانات {canonicalInLibrary.toLocaleString("ar-AE")} /{" "}
-          {CANONICAL_TEMPLATE_COUNT} قالبًا معتمدًا — استورد الماستر لإظهار الكل.
-        </p>
-      ) : null}
       <AdminConceptKpiRow
         loading={loading}
         metrics={[
-          {
-            id: "canonical",
-            label: "المعتمدة",
-            value: `${canonicalInLibrary.toLocaleString("ar-AE")} / ${CANONICAL_TEMPLATE_COUNT}`,
-            hint:
-              canonicalInLibrary === CANONICAL_TEMPLATE_COUNT
-                ? "جاهزة للتعيين"
-                : "ناقصة في قاعدة البيانات",
-            tone: canonicalInLibrary === CANONICAL_TEMPLATE_COUNT ? "positive" : "neutral",
-          },
           {
             id: "page",
             label: "المعروضة",
