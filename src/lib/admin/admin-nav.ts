@@ -65,13 +65,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         status: "live",
         requiredPermission: "training.manage",
       },
-      {
-        id: "programs",
-        to: "/admin/programs",
-        label: "كل القوالب",
-        status: "live",
-        requiredPermission: "training.manage",
-      },
+      // «كل القوالب» (/admin/programs) left the menu 2026-11-30: sessions are edited inside
+      // «البرامج التدريبية»; the page stays reachable from its «أدوات متقدمة» link.
       // «أتمتة البرامج» hidden 2026-11-30: client programs come only from «البرامج التدريبية»
       // (goal_template_assignments); automation rules are no longer read. Route kept at /admin/automation.
       {
@@ -333,14 +328,6 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     id: "templates-review",
     to: "/admin/templates",
     label: "البرامج التدريبية",
-    status: "live",
-    requiredPermission: "training.manage",
-    group: "templates",
-  },
-  {
-    id: "programs",
-    to: "/admin/programs",
-    label: "كل القوالب",
     status: "live",
     requiredPermission: "training.manage",
     group: "templates",

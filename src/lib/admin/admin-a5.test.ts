@@ -145,7 +145,8 @@ assert(trainingOps.includes("لا توجد حالات تدريبية"), "trainin
 
 // Nav IA
 const trainingGroup = ADMIN_NAV_GROUPS.find((g) => g.id === "training");
-assert(trainingGroup?.items.some((item) => item.to === "/admin/programs"), "training programs nav");
+assert(trainingGroup?.items.some((item) => item.to === "/admin/templates"), "training programs nav");
+assert(!trainingGroup?.items.some((item) => item.to === "/admin/programs"), "all-templates page reached from programs, not the menu");
 assert(trainingGroup?.items.some((item) => item.to === "/admin/exercises"), "exercises nav");
 assert(trainingOps.length > 0 && trainingReviews.length > 0, "training ops routes kept");
 

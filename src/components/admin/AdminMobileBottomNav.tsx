@@ -27,9 +27,9 @@ const CREATE_ACTIONS = [
     icon: <Crown aria-hidden />,
   },
   {
-    to: "/admin/programs",
-    label: "قالب تدريب",
-    hint: "أنشئ أو عدّل برنامج تدريب",
+    to: "/admin/templates",
+    label: "برنامج تدريب",
+    hint: "راجع أو عدّل برامج الأهداف",
     icon: <Dumbbell aria-hidden />,
   },
   {
