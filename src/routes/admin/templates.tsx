@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   Copy,
   Dumbbell,
+  FileClock,
   Home,
   ImageIcon,
   Lock,
@@ -36,7 +37,9 @@ import {
   exerciseMediaState,
   fetchGoalMapping,
   fetchTemplatesReview,
+  discardProgramDraft,
   pickVersionForDays,
+  publishProgramDraft,
   removeProgramVersion,
   setGoalReview,
   setGoalTemplate,
@@ -145,7 +148,11 @@ function TemplatesReviewPage() {
   const isClosed = (g: Goal) =>
     reviews.some((r) => r.gender === g.gender && r.goal_id === g.goalId && r.closed);
   const usedIds = new Set(cells.map((c) => c.template_id));
-  const manualTemplates = templates.filter((t) => !usedIds.has(t.id));
+  const manualTemplates = templates.filter((t) => !usedIds.has(t.id) && !t.draft);
+  const draftsOf = (g: Goal) =>
+    templates.filter(
+      (t) => t.draft && t.pending_cell?.gender === g.gender && t.pending_cell?.goal_id === g.goalId,
+    );
   const openTemplate = openTemplateId ? (byId.get(openTemplateId) ?? null) : null;
 
   const goalStats = (g: Goal) => {
@@ -162,6 +169,7 @@ function TemplatesReviewPage() {
   };
   const goalStatus = (g: Goal): { tone: "ok" | "warn" | "bad"; label: string } => {
     const st = goalStats(g);
+    if (draftsOf(g).length) return { tone: "warn", label: "مسودة بانتظارك" };
     if (st.missing > 0) return { tone: "bad", label: `ناقص ${st.missing}` };
     if (!isClosed(g)) return { tone: "warn", label: "يحتاج مراجعة" };
     return { tone: "ok", label: "جاهز" };
@@ -416,7 +424,7 @@ function GoalSheet({
   const [picking, setPicking] = useState<(CellKey & { days: number; currentId: string }) | null>(
     null,
   );
-  const [adding, setAdding] = useState<{ days: number | null } | null>(null);
+  const [adding, setAdding] = useState<{ days: number | null; convert: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const byId = new Map(templates.map((t) => [t.id, t]));
@@ -429,6 +437,25 @@ function GoalSheet({
   const nearestT = nearest ? (byId.get(nearest.template_id) ?? null) : null;
   const exactT = exact ? (byId.get(exact.template_id) ?? null) : null;
   const samePlaceSources = own.filter((c) => c.environment === place);
+  const gymSources = own.filter((c) => c.environment === "GYM");
+  const canConvert = place === "HOME" && gymSources.length > 0;
+  const drafts = templates.filter(
+    (t) =>
+      t.draft && t.pending_cell?.gender === goal.gender && t.pending_cell?.goal_id === goal.goalId,
+  );
+  const draftsHere = drafts
+    .filter((t) => t.pending_cell?.environment === place && t.pending_cell?.level === level)
+    .sort((a, b) => (a.pending_cell?.days ?? 0) - (b.pending_cell?.days ?? 0));
+  const draftExact = draftsHere.find((t) => t.pending_cell?.days === days) ?? null;
+  const draftNotice = draftExact ? (
+    <button
+      type="button"
+      className="cc-btn cc-btn--primary"
+      onClick={() => onOpenTemplate(draftExact.id)}
+    >
+      <FileClock aria-hidden /> مسودة بانتظار اعتمادك — افتحها
+    </button>
+  ) : null;
 
   const sharedWith = (templateId: string) => {
     const others = new Set(
@@ -550,13 +577,15 @@ function GoalSheet({
                 {nearestT.name_ar}
               </button>
             </p>
-            <button
-              type="button"
-              className="cc-btn cc-btn--primary"
-              onClick={() => setAdding({ days })}
-            >
-              <Plus aria-hidden /> إضافة نسخة {DAYS_IN_SENTENCE_AR(days)}
-            </button>
+            {draftNotice ?? (
+              <button
+                type="button"
+                className="cc-btn cc-btn--primary"
+                onClick={() => setAdding({ days, convert: false })}
+              >
+                <Plus aria-hidden /> إضافة نسخة {DAYS_IN_SENTENCE_AR(days)}
+              </button>
+            )}
           </div>
         ) : (
           <div className="cc-prog-preview__gap is-missing">
@@ -564,20 +593,26 @@ function GoalSheet({
               لا توجد أي نسخة {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]}.
             </b>
             <p>العميل الذي يختار هذا سينتظرك في «ما يحتاجك الآن» حتى تضيف نسخة.</p>
-            {samePlaceSources.length ? (
-              <button
-                type="button"
-                className="cc-btn cc-btn--primary"
-                onClick={() => setAdding({ days })}
-              >
-                <Plus aria-hidden /> إضافة نسخة {DAYS_IN_SENTENCE_AR(days)}
-              </button>
-            ) : (
-              <p>
-                لا توجد نسخة {ENV_LABEL_AR[place]} في هذا البرنامج للنسخ منها بعد. ستُضاف في المرحلة
-                القادمة.
-              </p>
-            )}
+            {draftNotice ??
+              (samePlaceSources.length ? (
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--primary"
+                  onClick={() => setAdding({ days, convert: false })}
+                >
+                  <Plus aria-hidden /> إضافة نسخة {DAYS_IN_SENTENCE_AR(days)}
+                </button>
+              ) : canConvert ? (
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--primary"
+                  onClick={() => setAdding({ days, convert: true })}
+                >
+                  <Home aria-hidden /> تحويل نسخة الصالة إلى المنزل
+                </button>
+              ) : (
+                <p>لا توجد نسخة في هذا البرنامج يمكن البدء منها.</p>
+              ))}
           </div>
         )}
       </section>
@@ -715,13 +750,38 @@ function GoalSheet({
               </div>
             );
           })}
-          {samePlaceSources.length ? (
+          {draftsHere.map((t) => (
+            <div key={t.id} className="cc-goal-cell" data-draft="true">
+              <span className="cc-goal-cell__level">
+                مسودة · {DAYS_LABEL_AR(t.pending_cell?.days ?? t.days)}
+              </span>
+              <button
+                type="button"
+                className="cc-goal-cell__tpl"
+                onClick={() => onOpenTemplate(t.id)}
+              >
+                <span className="cc-goal-cell__cover">
+                  <FileClock aria-hidden />
+                </span>
+                <span className="cc-goal-cell__body">
+                  <b>{t.name_ar}</b>
+                  <small>
+                    لا يراها العملاء بعد · {t.conversion_report?.length ?? 0} تبديل تلقائي
+                  </small>
+                  <em className="is-draft">افتحها لمراجعة التبديلات ثم اعتمدها</em>
+                </span>
+                <ChevronLeft className="cc-client-card__chev" aria-hidden />
+              </button>
+            </div>
+          ))}
+          {samePlaceSources.length || canConvert ? (
             <button
               type="button"
               className="cc-sess-edit__add"
-              onClick={() => setAdding({ days: null })}
+              onClick={() => setAdding({ days, convert: !samePlaceSources.length })}
             >
-              <Plus aria-hidden /> إضافة نسخة جديدة
+              {samePlaceSources.length ? <Plus aria-hidden /> : <Home aria-hidden />}{" "}
+              {samePlaceSources.length ? "إضافة نسخة جديدة" : "تحويل نسخة الصالة إلى المنزل"}
             </button>
           ) : null}
         </div>
@@ -776,8 +836,11 @@ function GoalSheet({
             place={place}
             level={level}
             initialDays={adding.days}
-            existingDays={versions.map((v) => v.days)}
-            sources={samePlaceSources
+            existingDays={[
+              ...versions.map((v) => v.days),
+              ...draftsHere.map((t) => t.pending_cell?.days ?? t.days),
+            ]}
+            sources={(place === "HOME" ? [...samePlaceSources, ...gymSources] : samePlaceSources)
               .map((c) => ({ cell: c, t: byId.get(c.template_id) }))
               .filter((x): x is { cell: GoalCell; t: ReviewTemplate } => Boolean(x.t))}
             onClose={() => setAdding(null)}
@@ -819,13 +882,23 @@ function AddVersionSheet({
       ? initialDays
       : (free[0] ?? null),
   );
-  // Unique source templates, closest first: same level, then nearest days.
-  const ordered = [...new Map(sources.map((x) => [x.t.id, x])).values()].sort(
+  // Unique source templates, closest first: same level, then same place, then nearest days.
+  // (one template can serve two levels, e.g. intermediate + advanced: keep the entry for this level)
+  const unique = new Map<string, (typeof sources)[number]>();
+  for (const x of sources) {
+    const prev = unique.get(x.t.id);
+    if (!prev || (prev.cell.level !== level && x.cell.level === level)) unique.set(x.t.id, x);
+  }
+  const ordered = [...unique.values()].sort(
     (a, b) =>
       Number(b.cell.level === level) - Number(a.cell.level === level) ||
+      Number(b.cell.environment === place) - Number(a.cell.environment === place) ||
       Math.abs(a.cell.days - (days ?? 3)) - Math.abs(b.cell.days - (days ?? 3)),
   );
   const [sourceId, setSourceId] = useState<string | null>(ordered[0]?.t.id ?? null);
+  const source = ordered.find((x) => x.t.id === sourceId);
+  // A gym version chosen for a home version is converted (draft for review).
+  const convert = place === "HOME" && source?.cell.environment === "GYM";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -842,6 +915,7 @@ function AddVersionSheet({
         level,
         days,
         sourceTemplateId: sourceId,
+        convertGym: convert,
       });
       onCreated(res.id, days);
     } catch (err) {
@@ -851,7 +925,6 @@ function AddVersionSheet({
     }
   };
 
-  const source = ordered.find((x) => x.t.id === sourceId);
   return (
     <motion.div
       className="cc-tpl-sheet__upload-panel cc-add-version"
@@ -862,7 +935,8 @@ function AddVersionSheet({
     >
       <div className="cc-focus-clients__sheet-head">
         <strong>
-          نسخة جديدة · {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]}
+          {convert ? "تحويل من الصالة" : "نسخة جديدة"} · {ENV_LABEL_AR[place]} ·{" "}
+          {LEVEL_LABEL_AR[level]}
         </strong>
         <button type="button" aria-label="إغلاق" onClick={onClose}>
           <X aria-hidden />
@@ -887,25 +961,36 @@ function AddVersionSheet({
       <div className="cc-add-version__field">
         <span>ابدأ من</span>
         <ul className="cc-add-version__sources">
-          {ordered.map(({ t }) => (
+          {ordered.map(({ t, cell }) => (
             <li key={t.id}>
               <button
                 type="button"
                 className={sourceId === t.id ? "is-on" : undefined}
                 onClick={() => setSourceId(t.id)}
               >
-                <b>{t.name_ar}</b>
+                <span>
+                  <b>{t.name_ar}</b>
+                  {place === "HOME" && cell.environment === "GYM" ? (
+                    <small>يُحوَّل من الصالة: تُستبدل تمارين الجيم وتبقى مسودة</small>
+                  ) : null}
+                </span>
                 {sourceId === t.id ? <CheckCircle2 aria-hidden /> : null}
               </button>
             </li>
           ))}
         </ul>
       </div>
+      {convert ? (
+        <p className="cc-add-version__convert">
+          سيستبدل النظام كل تمرين يحتاج جيم بأقرب تمرين منزلي (دمبل، شريط، أو وزن الجسم)، وتبقى
+          النسخة <b>مسودة لا يراها العملاء</b> حتى تراجع التبديلات وتعتمدها.
+        </p>
+      ) : null}
       {days && source ? (
         <p className="cc-add-version__who">
           <b>من سيحصل عليها:</b> {goal.gender === "female" ? "نساء" : "رجال"} · {goal.label} ·{" "}
-          {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]} · اختاروا {DAYS_IN_SENTENCE_AR(days)}.
-          العملاء الحاليون لا يتأثرون.
+          {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]} · اختاروا {DAYS_IN_SENTENCE_AR(days)}
+          {convert ? "، بعد اعتمادك." : "."} العملاء الحاليون لا يتأثرون.
           {days !== source.t.days
             ? days > source.t.days
               ? ` الحصص الإضافية تُنسخ من حصص «${source.t.name_ar}»، ثم تعدّلها من «تعديل الحصة».`
@@ -1077,6 +1162,22 @@ function TemplateSheet({
   const session = workoutDays.find((s) => s.day === day) ?? workoutDays[0];
   const cover = templateCoverSrc(template.strategy);
   const cov = templateVideoCoverage(template);
+  const [draftBusy, setDraftBusy] = useState<"approve" | "discard" | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const draftAction = async (kind: "approve" | "discard") => {
+    setDraftBusy(kind);
+    setDraftError(null);
+    try {
+      if (kind === "approve") await publishProgramDraft(template.id);
+      else await discardProgramDraft(template.id);
+      onUploaded();
+      if (kind === "discard") onClose();
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : "تعذر تنفيذ الطلب.");
+    } finally {
+      setDraftBusy(null);
+    }
+  };
 
   return (
     <>
@@ -1121,6 +1222,56 @@ function TemplateSheet({
         </div>
 
         <div className="cc-tpl-sheet__scroll">
+          {template.draft ? (
+            <section className="cc-draft-panel" aria-label="مسودة">
+              <h3>
+                <FileClock aria-hidden /> مسودة لا يراها العملاء بعد
+              </h3>
+              <p>
+                حُوّلت من الصالة إلى المنزل. راجع التبديلات والحصص أدناه، عدّل ما تريد، ثم اعتمدها
+                لتصل للعملاء الذين يختارون هذا.
+              </p>
+              {template.conversion_report?.length ? (
+                <ul className="cc-draft-panel__changes">
+                  {template.conversion_report.map((c, i) => (
+                    <li key={`${c.day}-${c.from_id}-${i}`}>
+                      <span className="cc-draft-panel__day">
+                        الحصة {c.day}
+                        {c.day_title ? ` · ${c.day_title}` : ""}
+                      </span>
+                      <span className="cc-draft-panel__swap">
+                        <s>{c.from_name}</s>
+                        <ChevronLeft aria-hidden />
+                        {c.to_name ? <b>{c.to_name}</b> : <em>حُذف (لا يوجد بديل منزلي)</em>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>لم يحتج أي تمرين إلى تبديل.</p>
+              )}
+              {draftError ? <p className="cc-goal-error">{draftError}</p> : null}
+              <div className="cc-draft-panel__actions">
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--ghost"
+                  disabled={draftBusy !== null}
+                  onClick={() => void draftAction("discard")}
+                >
+                  {draftBusy === "discard" ? "جارٍ الحذف…" : "حذف المسودة"}
+                </button>
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--primary"
+                  disabled={draftBusy !== null}
+                  onClick={() => void draftAction("approve")}
+                >
+                  <CheckCircle2 aria-hidden />{" "}
+                  {draftBusy === "approve" ? "جارٍ الاعتماد…" : "اعتماد ونشر"}
+                </button>
+              </div>
+            </section>
+          ) : null}
           <section className="cc-tpl-sheet__section">
             <h3>
               <Users aria-hidden /> من يحصل على هذه النسخة
@@ -1137,6 +1288,18 @@ function TemplateSheet({
                   </li>
                 ))}
               </ul>
+            ) : template.draft && template.pending_cell ? (
+              <p className="cc-tpl-sheet__manual">
+                بعد اعتمادك يصل إلى: {template.pending_cell.gender === "female" ? "نساء" : "رجال"} ·{" "}
+                {QUIZ_GOALS.find(
+                  (g) =>
+                    g.gender === template.pending_cell!.gender &&
+                    g.goalId === template.pending_cell!.goal_id,
+                )?.label ?? template.pending_cell.goal_id}{" "}
+                · {ENV_LABEL_AR[template.pending_cell.environment]} ·{" "}
+                {LEVEL_LABEL_AR[template.pending_cell.level]} · من يختار{" "}
+                {DAYS_IN_SENTENCE_AR(template.pending_cell.days)}.
+              </p>
             ) : (
               <p className="cc-tpl-sheet__manual">
                 لا يصله أي عميل تلقائياً من الاختبار. عيّنه يدوياً من ملف العميل ← تبويب التدريب عند

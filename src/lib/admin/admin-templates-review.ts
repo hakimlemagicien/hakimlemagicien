@@ -32,6 +32,16 @@ export type ReviewSession = {
   exercises: ReviewExercise[] | null;
 };
 
+export type ConversionChange = {
+  day: number;
+  day_title: string | null;
+  role: string | null;
+  from_id: string;
+  from_name: string;
+  to_id: string | null;
+  to_name: string | null;
+};
+
 export type ReviewTemplate = {
   id: string;
   slug: string;
@@ -44,6 +54,16 @@ export type ReviewTemplate = {
   gender: string;
   weeks: number;
   updated_at?: string | null;
+  /** Phase 4: an unpublished draft (e.g. a gym version converted for home) waiting for approval. */
+  draft?: boolean;
+  pending_cell?: {
+    gender: "male" | "female";
+    goal_id: string;
+    environment: "HOME" | "GYM";
+    level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+    days: number;
+  } | null;
+  conversion_report?: ConversionChange[] | null;
   female_media: boolean;
   active_clients: number;
   sessions: ReviewSession[] | null;
@@ -460,7 +480,9 @@ export async function createProgramVersion(input: {
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
   days: number;
   sourceTemplateId: string;
-}): Promise<{ id: string; name_ar: string }> {
+  /** Gym → home: replace gym-only exercises and keep the result as a draft for review. */
+  convertGym?: boolean;
+}): Promise<{ id: string; name_ar: string; draft?: boolean }> {
   const { data, error } = await db.rpc("admin_program_create_version", {
     p_gender: input.gender,
     p_goal_id: input.goalId,
@@ -469,22 +491,25 @@ export async function createProgramVersion(input: {
     p_days: input.days,
     p_source_template_id: input.sourceTemplateId,
     p_goal_label: input.goalLabel,
+    p_convert_gym: input.convertGym ?? false,
   });
   if (error) {
     const m = String(error.message ?? "");
     throw new Error(
       m.includes("version_exists")
         ? "توجد نسخة بنفس عدد الأيام لهذا الاختيار."
-        : m.includes("gym_only_in_home")
-          ? "النسخة المصدر فيها تمارين جيم ولا يمكن نسخها للمنزل. اختر نسخة منزلية."
-          : m.includes("not_enough_days_in_week")
-            ? "لا يوجد أيام راحة كافية في الأسبوع لهذا العدد من الحصص."
-            : m.includes("forbidden")
-              ? "ليست لديك صلاحية تعديل البرامج."
-              : "تعذر إنشاء النسخة. أعد المحاولة.",
+        : m.includes("draft_exists")
+          ? "توجد مسودة لهذا الاختيار بانتظار اعتمادك."
+          : m.includes("gym_only_in_home")
+            ? "النسخة المصدر فيها تمارين جيم ولا يمكن نسخها للمنزل. اختر نسخة منزلية."
+            : m.includes("not_enough_days_in_week")
+              ? "لا يوجد أيام راحة كافية في الأسبوع لهذا العدد من الحصص."
+              : m.includes("forbidden")
+                ? "ليست لديك صلاحية تعديل البرامج."
+                : "تعذر إنشاء النسخة. أعد المحاولة.",
     );
   }
-  return data as { id: string; name_ar: string };
+  return data as { id: string; name_ar: string; draft?: boolean };
 }
 
 export async function removeProgramVersion(input: {
@@ -508,4 +533,24 @@ export async function removeProgramVersion(input: {
         : "تعذر حذف النسخة.",
     );
   }
+}
+
+/** Approve a draft: it becomes live and clients with that choice start receiving it. */
+export async function publishProgramDraft(templateId: string): Promise<void> {
+  const { error } = await db.rpc("admin_program_publish_draft", { p_template_id: templateId });
+  if (error) {
+    const m = String(error.message ?? "");
+    throw new Error(
+      m.includes("version_exists")
+        ? "توجد نسخة منشورة لنفس الاختيار. احذفها أو غيّر عدد الأيام."
+        : m.includes("gym_only_in_home")
+          ? "المسودة ما زالت فيها تمارين جيم. استبدلها أولاً."
+          : "تعذر اعتماد المسودة.",
+    );
+  }
+}
+
+export async function discardProgramDraft(templateId: string): Promise<void> {
+  const { error } = await db.rpc("admin_program_discard_draft", { p_template_id: templateId });
+  if (error) throw new Error("تعذر حذف المسودة.");
 }
