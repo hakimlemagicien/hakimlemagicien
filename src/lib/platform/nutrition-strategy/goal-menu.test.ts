@@ -86,4 +86,34 @@ assert.deepEqual(goalMenuKey(null, "glutes"), { gender: "female", goalId: "glute
 assert.deepEqual(goalMenuKey("male", "MUSCLE_GAIN"), { gender: "male", goalId: "muscle" });
 assert.deepEqual(goalMenuKey(null, "fat"), { gender: null, goalId: "fat" });
 
+// 6) Common allergies still get an automatic plan (regression: after the soy-milk -> milk swap no
+//    milk-free meal passed the pre-workout rule, so milk-allergic clients were blocked).
+for (const allergens of [["milk"], ["gluten"], ["egg", "sesame"]]) {
+  const allergy = { status: "KNOWN_ALLERGIES" as const, allergens };
+  for (const clientGoal of ["FAT_LOSS", "MUSCLE_GAIN"] as const) {
+    const g = resolveNutritionGoalProfile({ clientGoal, profile: PROFILE });
+    assert.ok(!("code" in g));
+    const pre = buildMealCandidatePool({ slot_key: "pre_workout", goal_profile: g, allergy, restrictions: [] });
+    assert.ok(pre.length > 0, `${clientGoal} ${allergens} has a safe pre-workout meal`);
+    const plan = buildStrategyAssignmentPayload({
+      client_goal: clientGoal,
+      profile: PROFILE,
+      allergies: allergy,
+      day_context: dayContextForTrainingMealWindow("before_breakfast"),
+    });
+    assert.ok(!isFailClosed(plan), `${clientGoal} with ${allergens} allergy gets a plan`);
+  }
+}
+
+// 7) Arab meals batch 1 (MEAL-301..320): published, macros = sum of ingredients, sane base portions.
+const arab = buildMealCandidatePool({ slot_key: "lunch", goal_profile: goal, allergy: NONE, restrictions: [] }).filter(
+  (m) => m.external_id >= "MEAL-301",
+);
+assert.ok(arab.length >= 6, "Arab lunches are in the lunch pool");
+for (const meal of arab) {
+  const sum = meal.ingredients.reduce((s, i) => s + i.kcal, 0);
+  assert.ok(Math.abs(meal.calories - sum) / sum < 0.03, `${meal.external_id} calories match ingredients`);
+  assert.ok(meal.calories >= 450 && meal.calories <= 600, `${meal.external_id} base lunch portion scales x0.75–x1.5`);
+}
+
 console.log("nutrition goal-menu: ok");

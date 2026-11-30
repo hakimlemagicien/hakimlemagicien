@@ -1,0 +1,202 @@
+ARAB MEALS BATCH 1 - IMAGE PROMPTS (20 meals, MEAL-301 to MEAL-320)
+Each meal = one separate square 1:1 image. One dish per image. No grid, no collage.
+
+============================================================
+MEAL-301 - Shakshuka with Eggs and Peppers (شكشوكة بالبيض والفلفل)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. small round matte off-white ceramic skillet-style shallow pan (no metal handle visible). a thick, glossy red tomato-and-pepper sauce filling the pan, two whole sunny eggs with intact bright yellow yolks set in two wells, a thin ring of extra set egg white around them, strips of red pepper visible in the sauce. Garnish: a light scatter of finely chopped flat-leaf parsley and a pinch of cumin and paprika on top. Alongside: half a whole-wheat Arabic pita, folded once, resting on the stone surface touching the pan's left edge. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (exactly 2 yolks; bread = half a pita only). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: exactly 2 yolks; bread = half a pita only
+
+============================================================
+MEAL-302 - Ful Medames with Olive Oil and Egg (فول مدمس بزيت الزيتون مع بيضة)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. shallow round matte off-white ceramic bowl. creamy, partly mashed brown fava beans with some whole beans visible, a small pool of golden olive oil in the center. Garnish: small diced tomato cubes and chopped parsley on one side, a light dusting of ground cumin. Alongside: one hard-boiled egg cut in two halves showing the yolk, placed on the rim inside the bowl; half a whole-wheat pita leaning against the bowl on the surface. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (exactly 1 egg (2 halves); half a pita). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: exactly 1 egg (2 halves); half a pita
+
+============================================================
+MEAL-303 - Labneh with Za'atar, Vegetables and Egg (لبنة بالزعتر مع خضار وبيضة)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. round matte off-white ceramic plate. a smooth white swirl of labneh spread on one half of the plate with a shallow well holding a little golden olive oil and a sprinkle of green za'atar. Garnish: 3–4 fresh mint leaves. Alongside: on the other half: neat fanned slices of cucumber and tomato, one hard-boiled egg in two halves; half a whole-wheat pita torn in two pieces at the plate edge. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (exactly 1 egg; labneh portion about a palm-sized swirl, not a mountain). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: exactly 1 egg; labneh portion about a palm-sized swirl, not a mountain
+
+============================================================
+MEAL-304 - Boiled Eggs with Za'atar Bread and Olive Oil (بيض مسلوق مع خبز بالزعتر وزيت الزيتون)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. round matte off-white ceramic plate. a small whole-wheat Arabic bread round brushed with olive oil and generously covered in green za'atar, lightly toasted, cut into 4 triangles. Garnish: a few za'atar specks on the plate. Alongside: two whole peeled hard-boiled eggs, one of them halved to show the yolk, plus two extra halved egg whites without yolk; cucumber sticks and tomato wedges. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (2 whole eggs + 2 white-only halves; 1 small bread). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: 2 whole eggs + 2 white-only halves; 1 small bread
+
+============================================================
+MEAL-305 - Bissara Fava Bean Soup with Olive Oil and Cumin (بيصارة الفول بزيت الزيتون والكمون)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. deep round matte off-white ceramic soup bowl. smooth, thick pale-green-beige fava purée soup with a velvety surface. Garnish: a swirl of golden olive oil on top, a pinch of ground cumin and a small dusting of red paprika in the center. Alongside: half a whole-wheat pita on the surface beside the bowl, and a small lemon wedge. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (one bowl; half a pita). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: one bowl; half a pita
+
+============================================================
+MEAL-306 - Vegetable Omelette with White Cheese (عجة بالخضار والجبن الأبيض)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. round matte off-white ceramic plate. a fluffy folded golden omelette flecked with green parsley, red pepper and onion, a little crumbled white cheese visible at the fold. Garnish: a few parsley leaves. Alongside: tomato wedges and half a whole-wheat pita. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (one omelette; half a pita). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: one omelette; half a pita
+
+============================================================
+MEAL-307 - Light Chicken Kabsa (كبسة دجاج خفيفة)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. large round matte off-white ceramic plate. a mound of long-grain orange-tinted kabsa basmati rice with fine carrot shreds, topped with sliced golden-brown roasted chicken breast. Garnish: a few toasted almond slivers and a pinch of chopped parsley on the rice. Alongside: a small off-white ramekin of diced cucumber-tomato salad next to the plate. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (one portion of chicken (≈ one breast, sliced); rice no bigger than the chicken portion ×1.5). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: one portion of chicken (≈ one breast, sliced); rice no bigger than the chicken portion ×1.5
+
+============================================================
+MEAL-308 - Chicken and Vegetable Tagine (طاجين دجاج بالخضار)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. shallow matte off-white ceramic tagine base (lid removed, not shown). chicken pieces in the center surrounded in a radial pattern by potato wedges, carrot batons and zucchini half-moons, glossy saffron-golden sauce. Garnish: chopped parsley and coriander on top. Alongside: a quarter of a whole-wheat round bread on the surface. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (one chicken portion; vegetables arranged like spokes). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: one chicken portion; vegetables arranged like spokes
+
+============================================================
+MEAL-309 - Grilled Fish with Rice and Tahini (سمك مشوي مع أرز وطحينة)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. large round matte off-white ceramic plate. one grilled white fish fillet with light char lines and golden edges, a lemon slice on top. Garnish: parsley and a drizzle of pale tahini sauce beside the fish. Alongside: a modest mound of white rice and a fresh salad of romaine, tomato and cucumber. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (one fillet; tahini as a small drizzle only). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: one fillet; tahini as a small drizzle only
+
+============================================================
+MEAL-310 - Grilled Kofta with Bulgur and Yogurt (كفتة مشوية مع برغل وزبادي)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. large oval matte off-white ceramic plate. three elongated grilled kofta fingers with visible char marks and green parsley flecks. Garnish: a few raw onion rings and parsley. Alongside: a mound of fluffy bulgur, diced tomato-cucumber salad, and a small off-white ramekin of white yogurt. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (exactly 3 kofta fingers). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: exactly 3 kofta fingers
+
+============================================================
+MEAL-311 - Okra Stew with Beef and Rice (بامية باللحم مع أرز)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. two pieces: a deep matte off-white ceramic bowl for the stew and a small matching plate of rice, side by side. a rich red tomato stew with whole small okra pods and tender beef cubes. Garnish: a few slices of garlic and a little chopped coriander. Alongside: plain white rice, neatly domed. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (okra pods visible (about 8–10), beef cubes 5–6). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: okra pods visible (about 8–10), beef cubes 5–6
+
+============================================================
+MEAL-312 - Mujaddara with Rice, Yogurt and Salad (مجدرة بالأرز مع زبادي وسلطة)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. round matte off-white ceramic plate. a mound of brown lentils and rice topped with a nest of crispy caramelized golden onions. Garnish: a pinch of cumin. Alongside: a small off-white bowl of white yogurt and a fresh salad of cucumber, tomato and romaine. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (onions as a topping, not covering the whole plate). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: onions as a topping, not covering the whole plate
+
+============================================================
+MEAL-313 - Harira with Lentils and Chickpeas (حريرة بالعدس والحمص)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. deep round matte off-white ceramic soup bowl. thick orange-red harira soup with visible lentils, whole chickpeas and small lamb pieces. Garnish: chopped fresh coriander and parsley on top. Alongside: a lemon wedge and exactly 3 dates on a tiny off-white saucer beside the bowl. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (exactly 3 dates). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: exactly 3 dates
+
+============================================================
+MEAL-314 - Lemon Cumin Lentil Soup (شوربة عدس بالليمون والكمون)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. deep round matte off-white ceramic soup bowl. smooth golden-orange red-lentil soup. Garnish: a thin swirl of olive oil, a pinch of cumin. Alongside: a lemon wedge and a few triangles of toasted whole-wheat pita on the surface. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (half a pita as toasted pieces). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: half a pita as toasted pieces
+
+============================================================
+MEAL-315 - Arabic Tuna and Potato Salad (سلطة تونة بالبطاطس على الطريقة العربية)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. wide shallow matte off-white ceramic bowl. flaked tuna chunks mixed with diced potato, tomato and cucumber, glistening with olive oil. Garnish: chopped parsley and thin red onion slices. Alongside: a small triangle of whole-wheat pita on the rim. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (one bowl). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: one bowl
+
+============================================================
+MEAL-316 - Chicken Fajita in Arabic Bread with Yogurt Sauce (فاهيتا دجاج في خبز عربي مع صلصة زبادي)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. rectangular matte off-white ceramic plate. a whole-wheat Arabic bread wrap cut diagonally in two halves, filling visible: grilled chicken strips, red and green pepper strips, lettuce. Garnish: none. Alongside: a small off-white ramekin of thick white garlic yogurt sauce. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (one wrap (2 halves); no fries, no mayonnaise). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: one wrap (2 halves); no fries, no mayonnaise
+
+============================================================
+MEAL-317 - Fattoush with Grilled Chicken (فتوش مع دجاج مشوي)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. wide shallow matte off-white ceramic bowl. a colorful fattoush salad of chunky romaine, tomato, cucumber and red pepper with crispy oven-toasted pita pieces, topped with sliced grilled chicken breast. Garnish: mint leaves, parsley and a dusting of deep-red sumac. Alongside: none. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (pita pieces as a sprinkle (about 6–8 small crisp pieces)). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: pita pieces as a sprinkle (about 6–8 small crisp pieces)
+
+============================================================
+MEAL-318 - Laban with Dates and Almonds (لبن رائب مع تمر ولوز)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. a clear straight glass of laban plus a small matte off-white saucer. a tall glass of cold white laban with slight condensation. Garnish: none. Alongside: on the saucer: exactly 3 soft medjool-style dates and 7–8 whole almonds. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (exactly 3 dates, 7–8 almonds). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: exactly 3 dates, 7–8 almonds
+
+============================================================
+MEAL-319 - Hummus with Vegetable Sticks (حمص مع أصابع خضار)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. round matte off-white ceramic plate with a small bowl in the center. a small bowl of smooth hummus with a classic swirl and a pinch of paprika. Garnish: a few drops of olive oil and a pinch of paprika on the hummus. Alongside: carrot, cucumber and red pepper sticks fanned around the bowl, and 3–4 small pita triangles. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (hummus ≈ 4 tablespoons; pita pieces small). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: hummus ≈ 4 tablespoons; pita pieces small
+
+============================================================
+MEAL-320 - Post-Workout Yogurt with Dates and Walnuts (زبادي بالتمر والجوز بعد التمرين)
+============================================================
+PROMPT:
+Ultra-realistic professional food photograph, square 1:1, 45-degree high angle, centered composition with the dish filling about 75% of the frame. round matte off-white ceramic bowl. thick white Greek yogurt with a smooth surface. Garnish: chopped dates and broken walnut pieces arranged in a crescent on top, a light dusting of cinnamon. Alongside: none. Background: plain light warm-beige stone/plaster tabletop with subtle texture, no cloth, no cutlery, no hands, no other dishes or props unless described. Lighting: soft diffused natural daylight from the upper left, gentle soft shadow to the lower right, true-to-life colors, appetizing but not oversaturated. Home-style healthy Arab cooking, realistic portion for one person (dates ≈ 4 chopped, walnuts ≈ 3 halves broken). Sharp focus on the food, shallow depth of field at the edges, no text, no logos, no watermark.
+
+AVOID: text, letters, watermark, logo, hands, people, cutlery, extra plates, cluttered props, tablecloth, dark moody background, plastic look, oversaturated colors, steam clouds, garnish overload, giant portion, fries, mayonnaise, cartoon, illustration, 3D render
+
+PORTION CHECK: dates ≈ 4 chopped, walnuts ≈ 3 halves broken

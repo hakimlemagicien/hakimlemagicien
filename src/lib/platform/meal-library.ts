@@ -2,7 +2,7 @@ import nutritionLibraryV2 from "./data/nutrition-library-v2.json";
 
 /**
  * Meal Library V2 — managed catalog keyed by external_id.
- * Source of truth: Nutrition Library V2 packages (MEAL-001–MEAL-300).
+ * Source of truth: Nutrition Library V2 packages (MEAL-001–MEAL-300) + Arab meals batch 1 (MEAL-301–MEAL-320).
  * V1 pilot/batch JSON must not be imported. User plan state must never live on these records.
  */
 export const MEAL_MEDIA_BUCKET = "meal-media";
@@ -10,7 +10,7 @@ export const MEAL_LIBRARY_SCHEMA_VERSION = "2.0.0";
 export const MEAL_LIBRARY_PILOT_START = "MEAL-001";
 export const MEAL_LIBRARY_PILOT_END = "MEAL-020";
 export const MEAL_LIBRARY_EXTENDED_START = "MEAL-021";
-export const MEAL_LIBRARY_EXTENDED_END = "MEAL-300";
+export const MEAL_LIBRARY_EXTENDED_END = "MEAL-320";
 
 export type MealType =
   | "breakfast"

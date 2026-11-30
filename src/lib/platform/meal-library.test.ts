@@ -41,10 +41,10 @@ export function runMealLibraryTests() {
   );
   assertEqual(ids[0], MEAL_LIBRARY_PILOT_START, "first external_id");
   assertEqual(ids[ids.length - 1], MEAL_LIBRARY_EXTENDED_END, "last external_id");
-  assertEqual(new Set(ids).size, 300, "unique external_id");
+  assertEqual(new Set(ids).size, 320, "unique external_id");
   assertEqual(
     ids,
-    Array.from({ length: 300 }, (_, index) => `MEAL-${String(index + 1).padStart(3, "0")}`),
+    Array.from({ length: 320 }, (_, index) => `MEAL-${String(index + 1).padStart(3, "0")}`),
     "continuous external_id sequence",
   );
   assertEqual(audit.duplicateExternalIds, [], "no duplicate meals");
@@ -133,12 +133,12 @@ export function runMealLibraryTests() {
   const meal300 = getMealByExternalId("MEAL-300");
   assert(meal300, "MEAL-300 exists");
   assertEqual(meal300.meal_type, "drinks", "MEAL-300 is drinks");
-  assertEqual(listMealsByType("breakfast").length, 55, "v2 breakfast count");
-  assertEqual(listMealsByType("lunch").length, 70, "v2 lunch count");
-  assertEqual(listMealsByType("dinner").length, 60, "v2 dinner count");
-  assertEqual(listMealsByType("snack").length, 40, "v2 snack count");
+  assertEqual(listMealsByType("breakfast").length, 61, "v2 breakfast count");
+  assertEqual(listMealsByType("lunch").length, 76, "v2 lunch count");
+  assertEqual(listMealsByType("dinner").length, 65, "v2 dinner count");
+  assertEqual(listMealsByType("snack").length, 42, "v2 snack count");
   assertEqual(listMealsByType("pre_workout").length, 25, "v2 pre_workout count");
-  assertEqual(listMealsByType("post_workout").length, 30, "v2 post_workout count");
+  assertEqual(listMealsByType("post_workout").length, 31, "v2 post_workout count");
   assertEqual(listMealsByType("drinks").length, 20, "v2 drinks count");
 
   const fatLossBreakfast = listMealsByType("breakfast").filter((meal) =>
