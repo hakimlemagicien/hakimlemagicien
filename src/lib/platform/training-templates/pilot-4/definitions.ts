@@ -136,7 +136,11 @@ const muscleHomeDay = (day_number: number, title_ar: string, focus: string, main
   exercises: [
     ex("WU-001", "GENERAL_WARM_UP", { reps: "40 sec", sets: 1 }),
     ex("WU-002", "TARGETED_DYNAMIC_WARM_UP", { reps: "40 sec", sets: 1 }),
-    ex("CH-004", "TARGETED_DYNAMIC_WARM_UP", { reps: [8, 10], sets: 1, rest: 20, notes_ar: "تفعيل خفيف" }),
+    // Activation matches the day: push-ups before upper work, bodyweight squats otherwise
+    // (never the same exercise as a main lift of the day).
+    focus === "upper"
+      ? ex("CH-004", "TARGETED_DYNAMIC_WARM_UP", { reps: [8, 10], sets: 1, rest: 20, notes_ar: "تفعيل خفيف" })
+      : ex("WU-017", "TARGETED_DYNAMIC_WARM_UP", { reps: [10, 12], sets: 1, rest: 20, notes_ar: "تفعيل خفيف" }),
     ...mains.map((id) => ex(id, "MAIN_RESISTANCE", { reps: [8, 12], sets: 3, rest: 90 })),
   ],
 });
@@ -357,9 +361,9 @@ export const PILOT_4_DEFINITIONS: PilotTemplateDefinition[] = [
     week: {
       title_ar: "أسبوع أساس بناء العضلات منزلي",
       days: fillRestDays([
-        muscleHomeDay(1, "علوي منزلي", "upper", ["CH-007", "BA-013", "SH-002", "BI-002", "TR-001", "AB-006"]),
+        muscleHomeDay(1, "علوي منزلي", "upper", ["CH-007", "BA-013", "SH-002", "BI-002", "TR-003", "AB-006"]),
         muscleHomeDay(3, "سفلي منزلي", "lower", ["LE-003", "LE-008", "GL-002", "LE-007", "CA-001", "AB-001"]),
-        muscleHomeDay(5, "كامل منزلي", "full_body", ["CH-004", "BA-006", "LE-003", "SH-005", "GL-001", "BI-002"]),
+        muscleHomeDay(5, "كامل منزلي", "full_body", ["CH-004", "BA-014", "LE-003", "SH-005", "GL-019", "BI-002"]),
       ]),
     },
   },
@@ -546,7 +550,7 @@ export const PILOT_4_DEFINITIONS: PilotTemplateDefinition[] = [
             notes_ar: "سكوات كأس سريع مضبوط / نهوض سريع منخفض الأثر",
             excluded_from_main_volume: true,
           }),
-          ["LE-008", "GL-002", "BA-006", "SH-005", "AB-001", "CA-001"],
+          ["LE-008", "GL-002", "BA-014", "SH-005", "AB-001", "CA-001"],
         ),
         athleticDay(
           5,

@@ -519,7 +519,7 @@ function buildRemainingPart2(): TemplateSequencePack[] {
         session(1, "UPPER_A", "علوي أ", "Upper A", "علوي", "upper", 55, [...wu3("WU-001", "WU-010", "WU-021"), power("FO-003", "20 m × 3", "حمل مزارعين — مساحة مطلوبة"), ...mains(["CH-007", "BA-013", "SH-002", "BA-014", "BI-003", "TR-003"], { reps: [6, 10], rest: 90 })]),
         session(2, "LOWER_A", "سفلي أ", "Lower A", "سفلي", "lower", 55, [...wu3("WU-002", "WU-003", "WU-017"), power("GL-017", [6, 8], "أرجحة كيتل بيل"), ...mains(["LE-003", "GL-002", "LE-008", "GL-008", "LE-013", "AB-006"], { reps: [6, 10], rest: 90 })]),
         session(4, "UPPER_B", "علوي ب", "Upper B", "تنويع", "upper", 55, [...wu3("WU-013", "WU-001", "WU-019"), power("CH-004", [5, 8], "جودة دفع"), ...mains(["CH-013", "BA-021", "SH-005", "SH-007", "BI-002", "TR-006"], { reps: [6, 10], rest: 90 })]),
-        session(5, "LOWER_B", "سفلي ب", "Lower B", "تنويع", "lower", 55, [...wu3("WU-002", "WU-020", "WU-022"), power("LE-007", [6, 8], "اندفاع بجودة"), ...mains(["LE-007", "GL-004", "LE-016", "GL-017", "GL-009", "AB-011"], { reps: [6, 10], rest: 90 })]),
+        session(5, "LOWER_B", "سفلي ب", "Lower B", "تنويع", "lower", 55, [...wu3("WU-002", "WU-020", "WU-022"), power("LE-007", [6, 8], "اندفاع بجودة"), ...mains(["LE-008", "GL-004", "LE-016", "GL-017", "GL-009", "AB-011"], { reps: [6, 10], rest: 90 })]),
       ]),
     }),
   );

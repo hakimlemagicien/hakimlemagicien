@@ -893,7 +893,9 @@ function exerciseThumb(ex: ReviewExercise, preferFemale: boolean): string | null
   const standard =
     getExerciseStageListThumb(id) ??
     (b.stills ? `/exercises/${id}/stages/stage-b-thumb.webp` : null);
-  return preferFemale ? (female ?? standard) : (standard ?? female);
+  // Mirror the client runtime: a template that does not prefer female media only ever plays the
+  // standard (men's) media, so never fall back to the female demonstrator here.
+  return preferFemale ? (female ?? standard) : standard;
 }
 
 type VideoSource = { variant: "female" | "standard"; storage?: string; url?: string };
@@ -927,7 +929,9 @@ function ExerciseCard({
 }) {
   const m = exerciseMediaState(ex);
   const thumb = exerciseThumb(ex, preferFemale);
-  const hasVideo = m.female || m.standard;
+  // What the template's clients actually get (see exerciseThumb).
+  const hasVideo = preferFemale ? m.female || m.standard : m.standard;
+  const femaleOnly = !preferFemale && m.female && !m.standard;
   const [broken, setBroken] = useState(false);
   return (
     <motion.li
@@ -952,7 +956,7 @@ function ExerciseCard({
             <Play aria-hidden />
           </span>
         ) : (
-          <span className="cc-ex-card__novideo">بلا فيديو</span>
+          <span className="cc-ex-card__novideo">{femaleOnly ? "بلا فيديو رجالي" : "بلا فيديو"}</span>
         )}
       </button>
       <span className="cc-ex-card__body">
