@@ -53,7 +53,8 @@ export function ExerciseMedia({
   const videoRef = useRef<HTMLVideoElement>(null);
   // Real-video candidates in order (preferred version first), then the Storage placeholder.
   //   FEMALE: uploaded female → bundled female → uploaded standard → bundled standard
-  //   STANDARD: uploaded standard → bundled standard → uploaded female → bundled female
+  //   STANDARD: uploaded standard → bundled standard (never the female demonstrator — owner rule
+  //   2026-11-30: men's programs show men's videos only; without one the still image is shown)
   const standardStorage = status === "ready" && path ? path : null;
   const id = kind === "exercise" ? (externalId ?? "") : "";
   const female: Array<{ storage?: string | null; url?: string | null }> = [
@@ -64,9 +65,9 @@ export function ExerciseMedia({
     { storage: standardStorage },
     { url: id ? bundledVariantVideoUrl(id, "STANDARD") : null },
   ];
-  const candidates = (
-    preferredVariant === "FEMALE" ? [...female, ...standard] : [...standard, ...female]
-  ).filter((c) => c.storage || c.url);
+  const candidates = (preferredVariant === "FEMALE" ? [...female, ...standard] : standard).filter(
+    (c) => c.storage || c.url,
+  );
   const mediaQuery = useQuery({
     queryKey: [
       "exercise-media",

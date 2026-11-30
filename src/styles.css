@@ -27472,6 +27472,7 @@ button.cc-directory-summary__card {
 .cc-prog-advanced small { color: #8c8173; font-size: 11.5px; font-weight: 700; line-height: 1.5; }
 .cc-prog-advanced svg { width: 15px; height: 15px; color: #c9bba9; }
 .cc-ex-card__tools { display: grid; gap: 6px; align-self: center; }
+.cc-ex-card__media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cc-shell .cc-tpl-sheet__upload.is-preview { background: #2a1e14; color: #fff; }
 .cc-tpl-sheet__session-actions { display: grid; gap: 8px; margin-top: 10px; }
 .cc-tpl-sheet__session-actions .cc-tpl-sheet__edit { margin-top: 0; }

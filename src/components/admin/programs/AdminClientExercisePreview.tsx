@@ -233,12 +233,6 @@ export function AdminClientExercisePreview({
   const restLabel = formatRestSeconds(current.rest_seconds);
   const weightLabel = current.suggested_weight_kg != null ? `${current.suggested_weight_kg} كغ` : "—";
   const progressPct = Math.round(((safeIndex + (setNumber - 1) / totalSets) / Math.max(list.length, 1)) * 100);
-  const bundledSrc =
-    preferredMediaVariant === "FEMALE" && externalId
-      ? `/exercises/${externalId}/female/video/exercise.mp4`
-      : media?.useBundled && externalId
-        ? `/exercises/${externalId}/video/exercise.mp4`
-        : null;
   const previewGuide = getExerciseStageGuide(externalId) || (mediaOverride
     ? buildExerciseStageGuidePreview({
         externalId,
@@ -375,19 +369,15 @@ export function AdminClientExercisePreview({
                         playsInline
                         className="absolute inset-0 h-full w-full object-cover"
                       />
-                    ) : bundledSrc ? (
-                      <video
-                        src={bundledSrc}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
                     ) : (
+                      // Same source order as the client player: uploaded video first, then bundled.
                       <ExerciseMedia
                         status={media?.videoStatus ?? "placeholder"}
                         path={media?.videoPath ?? null}
+                        externalId={externalId || undefined}
+                        preferredVariant={preferredMediaVariant}
+                        femaleStoragePath={current.female_video_path ?? null}
+                        fallbackImageSrc={listThumb}
                         kind="exercise"
                         title={displayName}
                         label="فيديو التمرين"

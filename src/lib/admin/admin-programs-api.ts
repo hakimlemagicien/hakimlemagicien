@@ -43,6 +43,8 @@ export type AdminProgramExercise = {
   client_label_ar?: string | null;
   /** Client-facing thumbnail override URL. */
   client_thumb_url?: string | null;
+  /** Storage path of an uploaded FEMALE video (preview plays it first for female programs). */
+  female_video_path?: string | null;
   rir?: number | null;
   tempo?: string | null;
   role?: "warmup" | "main" | "accessory" | "finisher";
