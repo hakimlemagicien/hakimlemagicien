@@ -27509,6 +27509,27 @@ button.cc-directory-summary__card {
 .cc-prog-preview__result b { font-size: 14px; font-weight: 900; line-height: 1.4; }
 .cc-prog-preview__result em { color: #b96b00; font-size: 11.5px; font-style: normal; font-weight: 700; line-height: 1.5; }
 .cc-prog-preview__result svg { width: 16px; height: 16px; color: #c9bba9; }
+.cc-prog-preview__gap { display: grid; gap: 8px; padding: 12px; border: 1.5px dashed #b96b00; border-radius: 14px; background: #fff4dc; color: #1f1a14; }
+.cc-prog-preview__gap.is-missing { border-color: #d92d36; background: #fff0f1; }
+.cc-prog-preview__gap b { font-size: 13.5px; font-weight: 900; }
+.cc-prog-preview__gap p { margin: 0; color: #5c4a39; font-size: 12.5px; font-weight: 700; line-height: 1.6; }
+.cc-shell .cc-prog-preview__gap p button { display: inline; min-height: 0 !important; padding: 0; border: 0; background: transparent; color: #f26b1d; font: inherit; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
+.cc-shell .cc-prog-preview__gap > .cc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.cc-prog-preview__gap > .cc-btn svg { width: 16px; height: 16px; }
+.cc-goal-cell[data-current="true"] { box-shadow: inset 0 0 0 2px #2a1e14; }
+.cc-shell .cc-goal-cell__actions button.is-danger { color: #d92d36; }
+.cc-add-version { max-height: 86%; overflow-y: auto; }
+.cc-add-version__field { display: grid; gap: 6px; }
+.cc-add-version__field > span { color: #5c4a39; font-size: 13px; font-weight: 900; }
+.cc-shell .cc-add-version .cc-prog-preview__row { background: #fbf6ef; }
+.cc-shell .cc-add-version .cc-prog-preview__row button:disabled { opacity: 0.3; text-decoration: line-through; }
+.cc-add-version__sources { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cc-shell .cc-add-version__sources button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 0 !important; padding: 10px 12px; border: 1px solid #ede3d6; border-radius: 12px; background: #fff; color: #1f1a14; text-align: start; }
+.cc-shell .cc-add-version__sources button.is-on { border-color: #2a1e14; box-shadow: inset 0 0 0 1px #2a1e14; }
+.cc-add-version__sources b { font-size: 13px; font-weight: 800; line-height: 1.45; }
+.cc-add-version__sources svg { width: 16px; height: 16px; flex: 0 0 auto; color: #16864b; }
+.cc-add-version__who { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e9f8ef; color: #1f1a14; font-size: 12.5px; font-weight: 700; line-height: 1.65; }
+.cc-add-version__who b { color: #16864b; }
 .cc-prog-preview__missing { margin: 0; padding: 11px 12px; border: 1.5px dashed #d92d36; border-radius: 14px; background: #fff0f1; color: #d92d36; font-size: 13px; font-weight: 800; }
 
 /* ═════ Session editor (goal programs phase 2, 2026-11-30) ═════ */
