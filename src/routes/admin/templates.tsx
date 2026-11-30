@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   Copy,
   Dumbbell,
+  Eye,
   FileClock,
   Home,
   ImageIcon,
@@ -23,6 +24,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminErrorState } from "@/components/admin/AdminPage";
 import { ExerciseVideoUploader } from "@/components/admin/ExerciseVideoUploader";
+import { AdminClientExercisePreview } from "@/components/admin/programs/AdminClientExercisePreview";
 import { ProgramSessionEditor } from "@/components/admin/programs/ProgramSessionEditor";
 import {
   ENV_LABEL_AR,
@@ -1159,6 +1161,7 @@ function TemplateSheet({
   const [uploadFor, setUploadFor] = useState<ReviewExercise | null>(null);
   const [playing, setPlaying] = useState<ReviewExercise | null>(null);
   const [editing, setEditing] = useState(false);
+  const [previewAt, setPreviewAt] = useState<number | null>(null);
   const session = workoutDays.find((s) => s.day === day) ?? workoutDays[0];
   const cover = templateCoverSrc(template.strategy);
   const cov = templateVideoCoverage(template);
@@ -1356,22 +1359,57 @@ function TemplateSheet({
                       preferFemale={template.female_media}
                       onPlay={() => setPlaying(ex)}
                       onUpload={() => setUploadFor(ex)}
+                      onPreview={() => setPreviewAt(index)}
                     />
                   ))}
                 </ul>
                 {session ? (
-                  <button
-                    type="button"
-                    className="cc-btn cc-btn--primary cc-tpl-sheet__edit"
-                    onClick={() => setEditing(true)}
-                  >
-                    <Pencil aria-hidden /> تعديل الحصة
-                  </button>
+                  <div className="cc-tpl-sheet__session-actions">
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--ghost cc-tpl-sheet__edit"
+                      onClick={() => setPreviewAt(0)}
+                    >
+                      <Eye aria-hidden /> معاينة الحصة كما يراها العميل
+                    </button>
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--primary cc-tpl-sheet__edit"
+                      onClick={() => setEditing(true)}
+                    >
+                      <Pencil aria-hidden /> تعديل الحصة
+                    </button>
+                  </div>
                 ) : null}
               </>
             )}
           </section>
         </div>
+
+        {session ? (
+          <AdminClientExercisePreview
+            open={previewAt != null}
+            exercises={(session.exercises ?? []).map((ex, i) => ({
+              exercise_id: ex.id,
+              exercise_external_id: ex.external_id,
+              exercise_name_ar: ex.name_ar,
+              sort_order: i,
+              sets: ex.sets ?? 1,
+              reps_min: ex.reps_min ?? null,
+              reps_max: ex.reps_max ?? null,
+              reps_label: ex.reps ?? null,
+              rest_seconds: ex.rest_seconds ?? 0,
+              suggested_weight_kg: null,
+              notes_ar: ex.notes_ar ?? null,
+              activity_role: ex.role,
+            }))}
+            startIndex={previewAt ?? 0}
+            dayTitle={session.title || "حصة اليوم"}
+            preferredMediaVariant={template.female_media ? "FEMALE" : "STANDARD"}
+            initialPhase="active"
+            onClose={() => setPreviewAt(null)}
+          />
+        ) : null}
 
         <AnimatePresence>
           {playing ? (
@@ -1455,12 +1493,14 @@ function ExerciseCard({
   preferFemale,
   onPlay,
   onUpload,
+  onPreview,
 }: {
   ex: ReviewExercise;
   index: number;
   preferFemale: boolean;
   onPlay: () => void;
   onUpload: () => void;
+  onPreview: () => void;
 }) {
   const m = exerciseMediaState(ex);
   const thumb = exerciseThumb(ex, preferFemale);
@@ -1519,14 +1559,26 @@ function ExerciseCard({
           <code>{ex.external_id}</code>
         </span>
       </span>
-      <button
-        type="button"
-        className="cc-tpl-sheet__upload"
-        onClick={onUpload}
-        aria-label={`رفع فيديو ${ex.name_ar}`}
-      >
-        <Video aria-hidden />
-      </button>
+      <span className="cc-ex-card__tools">
+        <button
+          type="button"
+          className="cc-tpl-sheet__upload is-preview"
+          onClick={onPreview}
+          aria-label={`معاينة ${ex.name_ar} كما يراه العميل`}
+          title="معاينة كما يراه العميل"
+        >
+          <Eye aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="cc-tpl-sheet__upload"
+          onClick={onUpload}
+          aria-label={`رفع فيديو ${ex.name_ar}`}
+          title="رفع فيديو"
+        >
+          <Video aria-hidden />
+        </button>
+      </span>
     </motion.li>
   );
 }

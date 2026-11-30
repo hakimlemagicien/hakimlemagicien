@@ -44,6 +44,8 @@ type ResolvedMedia = {
   videoStatus: ExerciseMediaStatus;
   videoPath: string | null;
   useBundled: boolean;
+  /** Coach cue shown in the in-round «طريقة الأداء الصحيح» card, like the client player. */
+  coachNotes?: string | null;
 };
 
 type Props = {
@@ -52,6 +54,8 @@ type Props = {
   startIndex: number;
   dayTitle: string;
   preferredMediaVariant?: "FEMALE" | "STANDARD";
+  /** "active" opens the preview inside the round (guidance, correct form, mistakes) like the client. */
+  initialPhase?: "ready" | "active";
   mediaOverride?: {
     videoUrl: string | null;
     thumbnailUrl: string | null;
@@ -80,7 +84,10 @@ function ExerciseRxStrip({
 }) {
   const stats = [
     { icon: Layers, label: "المجموعات", value: String(sets) },
-    { icon: RefreshCcw, label: "التكرارات", value: reps },
+    // Timed work reads «المدة» like the client player («40 sec» → «40 ث»).
+    /sec|min|ث|د/i.test(reps)
+      ? { icon: RefreshCcw, label: "المدة", value: reps.replace(/\s*sec\b/gi, " ث").replace(/\s*min\b/gi, " د") }
+      : { icon: RefreshCcw, label: "التكرارات", value: reps },
     { icon: Weight, label: "الوزن", value: weightLabel },
     { icon: Timer, label: "الراحة", value: restLabel },
   ] as const;
@@ -111,6 +118,7 @@ export function AdminClientExercisePreview({
   startIndex,
   dayTitle,
   preferredMediaVariant = "STANDARD",
+  initialPhase = "ready",
   mediaOverride,
   onClose,
 }: Props) {
@@ -133,11 +141,11 @@ export function AdminClientExercisePreview({
   useEffect(() => {
     if (!open) return;
     setIndex(Math.min(Math.max(0, startIndex), Math.max(0, list.length - 1)));
-    setPhase("ready");
+    setPhase(initialPhase);
     setSetNumber(1);
     setRestLeft(0);
     setCompletedSets({});
-  }, [open, startIndex, list.length]);
+  }, [open, startIndex, list.length, initialPhase]);
 
   useEffect(() => {
     if (!open || !current?.exercise_id || mediaOverride) return;
@@ -159,6 +167,7 @@ export function AdminClientExercisePreview({
             videoStatus: (ready ? "ready" : (detail.video_status as ExerciseMediaStatus)) || "placeholder",
             videoPath: ready ? detail.video_path : null,
             useBundled: !ready && bundled,
+            coachNotes: detail.coach_notes,
           },
         }));
       })
@@ -448,6 +457,18 @@ export function AdminClientExercisePreview({
                 </div>
               ) : null}
 
+              {sessionActive ? (
+                <section className="mt-3 rounded-[24px] border border-border/60 bg-card p-4 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.14)]">
+                  <p className="text-center text-[10px] font-bold text-primary">طريقة الأداء الصحيح</p>
+                  <h2 className="mt-1 text-center text-[16px] font-black leading-snug text-foreground">
+                    {displayName}
+                  </h2>
+                  <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+                    {media?.coachNotes?.trim() ||
+                      "حافظ على التحكم في الحركة، لا تتعجل التكرار، وتنفّس بثبات مع كل عدة. شاهد الفيديو أعلاه واستعن بصور الشرح والأخطاء."}
+                  </p>
+                </section>
+              ) : (
               <section className="mt-4">
                 <h2 className="mb-2 text-[10px] font-black text-foreground">تمارين الحصة</h2>
                 <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
@@ -529,6 +550,7 @@ export function AdminClientExercisePreview({
                   })}
                 </div>
               </section>
+              )}
             </>
           )}
         </div>

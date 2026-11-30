@@ -27471,6 +27471,11 @@ button.cc-directory-summary__card {
 .cc-prog-advanced b { font-size: 13px; font-weight: 900; }
 .cc-prog-advanced small { color: #8c8173; font-size: 11.5px; font-weight: 700; line-height: 1.5; }
 .cc-prog-advanced svg { width: 15px; height: 15px; color: #c9bba9; }
+.cc-ex-card__tools { display: grid; gap: 6px; align-self: center; }
+.cc-shell .cc-tpl-sheet__upload.is-preview { background: #2a1e14; color: #fff; }
+.cc-tpl-sheet__session-actions { display: grid; gap: 8px; margin-top: 10px; }
+.cc-tpl-sheet__session-actions .cc-tpl-sheet__edit { margin-top: 0; }
+.cc-video-upload__note { margin: 0; color: #b96b00; font-size: 11.5px; font-weight: 700; }
 .cc-prog-preview { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px; border-radius: 18px; background: #fdebdd; }
 .cc-prog-preview h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: #1f1a14; font-size: 14px; font-weight: 900; }
 .cc-prog-preview h3 svg { width: 15px; height: 15px; color: #f26b1d; }

@@ -12,6 +12,7 @@ import {
   validateExerciseMediaFile,
   type ExerciseMediaAssetType,
 } from "@/lib/admin/admin-exercise-media-contract";
+import { ensureCompressedVideo } from "@/lib/admin/video-compress";
 
 export {
   EXERCISE_MEDIA_ASSET_TYPES,
@@ -88,18 +89,20 @@ export async function replaceAdminExerciseMedia(input: {
   file: File;
   expectedUpdatedAt: string;
 }): Promise<AdminExerciseDetail> {
-  const validation = validateExerciseMediaFile(input.file, input.asset);
+  // Compressed to 720p H.264 before upload (owner request 2026-12-01); no-op if the UI already did it.
+  const file = input.asset.includes("video") ? await ensureCompressedVideo(input.file) : input.file;
+  const validation = validateExerciseMediaFile(file, input.asset);
   if (validation) throw new Error(validation.message);
 
-  const ext = input.asset === "thumbnail" ? thumbnailExtFromFile(input.file) ?? "webp" : "webp";
+  const ext = input.asset === "thumbnail" ? thumbnailExtFromFile(file) ?? "webp" : "webp";
   const path = canonicalPathForAsset(input.externalId, input.asset, ext);
   if (!isCanonicalExerciseMediaPath(input.externalId, path, input.asset)) {
     throw new Error("مسار التخزين غير مسموح.");
   }
 
-  const { error: uploadError } = await supabase.storage.from(EXERCISE_MEDIA_BUCKET).upload(path, input.file, {
+  const { error: uploadError } = await supabase.storage.from(EXERCISE_MEDIA_BUCKET).upload(path, file, {
     upsert: true,
-    contentType: input.file.type || undefined,
+    contentType: file.type || undefined,
     cacheControl: "3600",
   });
   if (uploadError) {
