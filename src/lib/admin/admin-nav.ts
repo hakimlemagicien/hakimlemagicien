@@ -61,24 +61,19 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       {
         id: "templates-review",
         to: "/admin/templates",
-        label: "مراجعة القوالب",
+        label: "البرامج التدريبية",
         status: "live",
         requiredPermission: "training.manage",
       },
       {
         id: "programs",
         to: "/admin/programs",
-        label: "البرامج التدريبية",
+        label: "كل القوالب",
         status: "live",
         requiredPermission: "training.manage",
       },
-      {
-        id: "automation",
-        to: "/admin/automation",
-        label: "أتمتة البرامج",
-        status: "live",
-        requiredPermission: "staff.manage",
-      },
+      // «أتمتة البرامج» hidden 2026-11-30: client programs come only from «البرامج التدريبية»
+      // (goal_template_assignments); automation rules are no longer read. Route kept at /admin/automation.
       {
         id: "exercises",
         to: "/admin/exercises",
@@ -337,7 +332,7 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
   {
     id: "templates-review",
     to: "/admin/templates",
-    label: "مراجعة القوالب",
+    label: "البرامج التدريبية",
     status: "live",
     requiredPermission: "training.manage",
     group: "templates",
@@ -345,7 +340,7 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
   {
     id: "programs",
     to: "/admin/programs",
-    label: "قوالب التدريب",
+    label: "كل القوالب",
     status: "live",
     requiredPermission: "training.manage",
     group: "templates",
@@ -421,14 +416,6 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     status: "live",
     requiredPermission: "audit.read",
     group: "billing",
-  },
-  {
-    id: "automation",
-    to: "/admin/automation",
-    label: "أتمتة البرامج",
-    status: "live",
-    requiredPermission: "staff.manage",
-    group: "system",
   },
   {
     id: "progress",

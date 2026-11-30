@@ -36,7 +36,6 @@ const sidebarRoutes = [
   "/admin/messages",
   "/admin/progress",
   "/admin/programs",
-  "/admin/automation",
   "/admin/exercises",
   "/admin/nutrition",
   "/admin/memberships",
@@ -59,7 +58,10 @@ const preservedFiles = [
   "src/routes/admin/nutrition/operations.tsx",
   "src/routes/admin/billing/index.tsx",
   "src/routes/admin/support.tsx",
+  "src/routes/admin/automation.tsx",
 ];
+// «أتمتة البرامج» left the sidebar (2026-11-30); the route stays reachable by URL.
+assert(!hrefs.includes("/admin/automation"), "automation hidden from sidebar");
 for (const file of preservedFiles) {
   assert(readFileSync(resolve(process.cwd(), file), "utf8").length > 0, `route file kept: ${file}`);
 }
