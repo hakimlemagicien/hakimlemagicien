@@ -28066,3 +28066,4 @@ video.cc-xl-thumb { background: #2a1e14; }
 .cc-shell .cc-sess-row__roles button { flex: 1; min-height: 0 !important; padding: 7px 4px; border: 0; border-radius: 9px; background: transparent; color: #8c8173; font-size: 13px; font-weight: 900; }
 .cc-shell .cc-sess-row__roles button.is-on { background: #fff; color: #1f1a14; }
 .cc-shell.cc-xl-portal { display: contents; min-height: 0; background: none; }
+.cc-sess-row__thumb video, .cc-tl-exercises__thumb video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }

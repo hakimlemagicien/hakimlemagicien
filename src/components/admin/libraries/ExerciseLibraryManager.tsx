@@ -85,7 +85,10 @@ export function ExerciseLibraryManager() {
     setLoading(true);
     setError(null);
     return fetchExerciseLibraryIndex()
-      .then(setRows)
+      .then((next) => {
+        setRows(next);
+        setSigned({}); // a re-uploaded video keeps its path: sign again so the new file shows
+      })
       .catch((err) => setError(translateLibraryError(err)))
       .finally(() => setLoading(false));
   }, []);
@@ -134,9 +137,13 @@ export function ExerciseLibraryManager() {
 
   // Cards without a bundled still: sign the uploaded thumbnail / videos (first frame is used as the picture).
   useEffect(() => {
+    // Uploaded videos are signed for every visible card (they win over the photo); thumbnails only when no still.
     const paths = visible
-      .filter((ex) => !stillFor(ex))
-      .flatMap((ex) => [ex.thumbnail_path, ex.video_status === "ready" ? ex.video_path : null, ex.female_video_path])
+      .flatMap((ex) => [
+        stillFor(ex) ? null : ex.thumbnail_path,
+        ex.video_status === "ready" ? ex.video_path : null,
+        ex.female_video_status === "READY" ? ex.female_video_path : null,
+      ])
       .filter((p): p is string => Boolean(p) && !signed[p as string]);
     if (!paths.length) return;
     let cancelled = false;
@@ -160,10 +167,15 @@ export function ExerciseLibraryManager() {
   ];
 
   const mediaFor = (ex: LibraryExercise): CardMedia => {
+    // An uploaded video of the selected gender wins over the bundled photo (owner report 2026-12-01).
+    const uploadedMale = ex.video_status === "ready" && ex.video_path ? signed[ex.video_path] : null;
+    const uploadedFemale = ex.female_video_status === "READY" && ex.female_video_path ? signed[ex.female_video_path] : null;
+    const uploaded = filters.gender === "female" ? uploadedFemale : uploadedMale;
+    if (uploaded) return { still: null, video: uploaded, otherGender: null };
     const still = stillFor(ex) ?? (ex.thumbnail_path ? signed[ex.thumbnail_path] : null) ?? null;
     if (still) return { still, video: null, otherGender: null };
-    const male = (ex.video_status === "ready" && ex.video_path ? signed[ex.video_path] : null) ?? bundledVariantVideoUrl(ex.external_id, "STANDARD");
-    const female = (ex.female_video_path ? signed[ex.female_video_path] : null) ?? bundledVariantVideoUrl(ex.external_id, "FEMALE");
+    const male = uploadedMale ?? bundledVariantVideoUrl(ex.external_id, "STANDARD");
+    const female = uploadedFemale ?? bundledVariantVideoUrl(ex.external_id, "FEMALE");
     if (filters.gender === "female") return { still: null, video: female ?? male, otherGender: !female && male ? "رجالية" : null };
     return { still: null, video: male ?? female, otherGender: !male && female ? "نسائية" : null };
   };

@@ -17,6 +17,7 @@ import {
 import { fetchExerciseFilterOptions } from "@/lib/admin/admin-exercises-api";
 import { ExerciseAddWizard } from "@/components/admin/libraries/exercise-library/ExerciseAddWizard";
 import { ExerciseDetailSheet } from "@/components/admin/libraries/exercise-library/ExerciseDetailSheet";
+import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import {
   AlertTriangle,
   Eye,
@@ -234,6 +235,7 @@ export function ProgramSessionEditor({
   const [error, setError] = useState<string | null>(null);
   // 2026-12-01: open an exercise (video, upload, details) or create a new one without leaving the editor.
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [mediaVersion, setMediaVersion] = useState(0);
   const [creatingExercise, setCreatingExercise] = useState(false);
   const [libraryRows, setLibraryRows] = useState<LibraryExercise[] | null>(null);
   const [muscles, setMuscles] = useState<Array<{ id: string; code: string; name_ar: string }>>([]);
@@ -413,7 +415,7 @@ export function ProgramSessionEditor({
                     void loadLibrary();
                   }}
                 >
-                  {thumb ? <img src={thumb} alt="" loading="lazy" /> : <Dumbbell aria-hidden />}
+                  <ExerciseThumbMedia ex={r} preferFemale={preferFemale} still={thumb} version={mediaVersion} />
                   <Eye className="cc-sess-row__eye" aria-hidden />
                 </button>
                 <button
@@ -624,6 +626,7 @@ export function ProgramSessionEditor({
             muscles={muscles}
             onClose={() => setPreviewId(null)}
             onChanged={() => {
+              setMediaVersion((v) => v + 1);
               void loadLibrary();
               void reloadChoices().then(() => undefined);
               // keep the row's video badge in sync after an upload
@@ -878,7 +881,7 @@ function ExercisePicker({
                   <li key={c.id}>
                     <button type="button" onClick={() => onPick(c)}>
                       <span className="cc-sess-row__thumb">
-                        {thumb ? <img src={thumb} alt="" loading="lazy" /> : <Dumbbell aria-hidden />}
+                        <ExerciseThumbMedia ex={c} preferFemale={preferFemale} still={thumb} />
                       </span>
                       <span className="cc-ex-picker__body">
                         <b>

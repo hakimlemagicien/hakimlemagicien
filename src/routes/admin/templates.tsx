@@ -56,6 +56,7 @@ import { goalCoverSrc, templateCoverSrc } from "@/lib/admin/template-cover";
 import { bundledExerciseMedia } from "@/lib/platform/exercise-media-manifest.generated";
 import { bundledVariantVideoUrl } from "@/lib/platform/exercise-real-motion-video";
 import { fetchExerciseMediaUrl } from "@/lib/platform/exercise-media";
+import { UploadedVideoFrame, uploadedExerciseVideoPath } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import { getExerciseStageListThumb } from "@/lib/platform/exercise-stage-media";
 
 /**
@@ -1468,60 +1469,6 @@ function TemplateSheet({
 
 /* ───────── exercise card + player (session content) ───────── */
 
-/** Storage path of the uploaded video the template's clients get (same rule as the client player). */
-function uploadedVideoPath(ex: ReviewExercise, preferFemale: boolean): string | null {
-  const id = ex.external_id.toUpperCase();
-  if (preferFemale && String(ex.female_video ?? "").toUpperCase() === "READY")
-    return `exercises/${id}/female/exercise.mp4`;
-  if (String(ex.video_status ?? "").toLowerCase() === "ready")
-    return `exercises/${id}/exercise.mp4`;
-  return null;
-}
-
-/** First frame of an uploaded video (signed URL), with the still as fallback while loading/failing. */
-function UploadedVideoFrame({
-  path,
-  fallback,
-  version,
-}: {
-  path: string;
-  fallback: string | null;
-  version: string;
-}) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    setFailed(false);
-    void fetchExerciseMediaUrl(path)
-      .then((u) => {
-        if (!cancelled) setUrl(u);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [path, version]);
-  if (url && !failed) {
-    return (
-      <video
-        src={`${url}#t=0.1`}
-        muted
-        playsInline
-        preload="metadata"
-        aria-hidden
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-  return fallback ? (
-    <img src={fallback} alt="" loading="lazy" decoding="async" />
-  ) : (
-    <Dumbbell aria-hidden />
-  );
-}
 
 function exerciseThumb(ex: { external_id: string }, preferFemale: boolean): string | null {
   const b = bundledExerciseMedia(ex.external_id);
@@ -1569,7 +1516,7 @@ function ExerciseCard({
   const m = exerciseMediaState(ex);
   const thumb = exerciseThumb(ex, preferFemale);
   // A video uploaded from the admin replaces the bundled still: show its first frame.
-  const uploadedPath = uploadedVideoPath(ex, preferFemale);
+  const uploadedPath = uploadedExerciseVideoPath(ex, preferFemale);
   // What the template's clients actually get (see exerciseThumb).
   const hasVideo = preferFemale ? m.female || m.standard : m.standard;
   const femaleOnly = !preferFemale && m.female && !m.standard;
