@@ -6,6 +6,7 @@ import { AdminLibraryDialogs } from "@/components/admin/AdminLibraryKit";
 import { LibrarySheet } from "@/components/admin/libraries/exercise-library/LibrarySheet";
 import { AdminClientExercisePreview } from "@/components/admin/programs/AdminClientExercisePreview";
 import { ProgramSessionEditor } from "@/components/admin/programs/ProgramSessionEditor";
+import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import { DAYS_LABEL_AR, ENV_LABEL_AR, LEVEL_LABEL_AR } from "@/lib/admin/admin-templates-review";
 import {
   archiveLibraryTemplate,
@@ -267,7 +268,9 @@ export function TemplateDetailSheet({
                         const thumb = exerciseThumb(ex, t.female_media);
                         return (
                           <li key={`${ex.id}-${i}`}>
-                            <span className="cc-tl-exercises__thumb">{thumb ? <img src={thumb} alt="" loading="lazy" /> : null}</span>
+                            <span className="cc-tl-exercises__thumb">
+                              <ExerciseThumbMedia ex={ex} preferFemale={t.female_media} still={thumb} version={t.updated_at} />
+                            </span>
                             <span className="cc-tl-exercises__body">
                               <b>{ex.name_ar}</b>
                               <small>
