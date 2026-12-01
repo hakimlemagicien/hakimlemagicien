@@ -28,6 +28,7 @@ import { Route as DevTemplatePhase4UiRouteImport } from './routes/dev/template-p
 import { Route as DevAdminDesignLabRouteImport } from './routes/dev/admin-design-lab'
 import { Route as AdminVideosRouteImport } from './routes/admin/videos'
 import { Route as AdminTemplatesRouteImport } from './routes/admin/templates'
+import { Route as AdminTemplateLibraryRouteImport } from './routes/admin/template-library'
 import { Route as AdminSupportRouteImport } from './routes/admin/support'
 import { Route as AdminStudioRouteImport } from './routes/admin/studio'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
@@ -180,6 +181,11 @@ const AdminVideosRoute = AdminVideosRouteImport.update({
 const AdminTemplatesRoute = AdminTemplatesRouteImport.update({
   id: '/templates',
   path: '/templates',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminTemplateLibraryRoute = AdminTemplateLibraryRouteImport.update({
+  id: '/template-library',
+  path: '/template-library',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminSupportRoute = AdminSupportRouteImport.update({
@@ -526,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/studio': typeof AdminStudioRoute
   '/admin/support': typeof AdminSupportRoute
+  '/admin/template-library': typeof AdminTemplateLibraryRoute
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
@@ -601,6 +608,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/studio': typeof AdminStudioRoute
   '/admin/support': typeof AdminSupportRoute
+  '/admin/template-library': typeof AdminTemplateLibraryRoute
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
@@ -681,6 +689,7 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/studio': typeof AdminStudioRoute
   '/admin/support': typeof AdminSupportRoute
+  '/admin/template-library': typeof AdminTemplateLibraryRoute
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
@@ -761,6 +770,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/studio'
     | '/admin/support'
+    | '/admin/template-library'
     | '/admin/templates'
     | '/admin/videos'
     | '/dev/admin-design-lab'
@@ -836,6 +846,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/studio'
     | '/admin/support'
+    | '/admin/template-library'
     | '/admin/templates'
     | '/admin/videos'
     | '/dev/admin-design-lab'
@@ -915,6 +926,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/studio'
     | '/admin/support'
+    | '/admin/template-library'
     | '/admin/templates'
     | '/admin/videos'
     | '/dev/admin-design-lab'
@@ -1115,6 +1127,13 @@ declare module '@tanstack/react-router' {
       path: '/templates'
       fullPath: '/admin/templates'
       preLoaderRoute: typeof AdminTemplatesRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/template-library': {
+      id: '/admin/template-library'
+      path: '/template-library'
+      fullPath: '/admin/template-library'
+      preLoaderRoute: typeof AdminTemplateLibraryRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/support': {
@@ -1669,6 +1688,7 @@ interface AdminRouteRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminStudioRoute: typeof AdminStudioRoute
   AdminSupportRoute: typeof AdminSupportRoute
+  AdminTemplateLibraryRoute: typeof AdminTemplateLibraryRoute
   AdminTemplatesRoute: typeof AdminTemplatesRoute
   AdminVideosRoute: typeof AdminVideosRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -1700,6 +1720,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminStudioRoute: AdminStudioRoute,
   AdminSupportRoute: AdminSupportRoute,
+  AdminTemplateLibraryRoute: AdminTemplateLibraryRoute,
   AdminTemplatesRoute: AdminTemplatesRoute,
   AdminVideosRoute: AdminVideosRoute,
   AdminIndexRoute: AdminIndexRoute,

@@ -392,6 +392,11 @@ export type ExerciseChoice = {
   timed: boolean;
   video_status: string | null;
   female_video: string | null;
+  /** 2026-12-01: warmup | strength | cardio | mobility, muscle group and difficulty for picker filters. */
+  type?: string | null;
+  difficulty?: string | null;
+  muscle_code?: string | null;
+  muscle_name_ar?: string | null;
 };
 
 export async function fetchExerciseChoices(): Promise<ExerciseChoice[]> {
@@ -471,7 +476,7 @@ export function pickVersionForDays<T extends { days: number }>(
   return [...versions].sort((a, b) => a.days - b.days)[0]!;
 }
 
-export const DAYS_LABEL_AR = (d: number) => (d === 2 ? "يومان" : `${d} أيام`);
+export const DAYS_LABEL_AR = (d: number) => (d === 1 ? "يوم واحد" : d === 2 ? "يومان" : `${d} أيام`);
 /** Inside a sentence («نسخة يومين»، «يختار يومين»). */
 export const DAYS_IN_SENTENCE_AR = (d: number) => (d === 2 ? "يومين" : `${d} أيام`);
 

@@ -233,17 +233,20 @@ for (const file of [
   assert(!source.includes("AdminModulePlaceholder"), `${file} is no longer a placeholder`);
 }
 
-const exerciseUi = readFileSync(
-  join(root, "src/components/admin/libraries/ExerciseLibraryManager.tsx"),
-  "utf8",
-);
+const exerciseUi = [
+    "src/components/admin/libraries/ExerciseLibraryManager.tsx",
+    "src/components/admin/libraries/exercise-library/ExerciseDetailSheet.tsx",
+    "src/components/admin/libraries/exercise-library/ExerciseAddWizard.tsx",
+    "src/components/admin/libraries/exercise-library/AdvancedFields.tsx",
+    "src/components/admin/libraries/exercise-library/FilterSheet.tsx",
+  ].map((file) => readFileSync(join(root, file), "utf8")).join("\n");
 assert(
   !exerciseUi.includes("hard delete") && !exerciseUi.includes('.from("exercises").delete'),
   "exercise UI has no hard delete",
 );
 assert(exerciseUi.includes("أرشفة"), "exercise archive exists");
 assert(exerciseUi.includes("v2_metadata_status"), "exercise manager exposes V2 metadata");
-assert(exerciseUi.includes("if (draft.id) return"), "external_id is locked after create");
+assert(exerciseUi.includes("value={draft.external_id} readOnly"), "external_id is locked after create");
 
 const v2Migration = readFileSync(
   join(root, "supabase/migrations/20260821140000_exercise_library_v2_compatibility.sql"),

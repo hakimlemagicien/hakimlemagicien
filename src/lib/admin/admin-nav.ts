@@ -65,6 +65,14 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         status: "live",
         requiredPermission: "training.manage",
       },
+      // «مكتبة القوالب» (2026-12-01): create / edit / delete templates; programs pick from it with «تغيير».
+      {
+        id: "template-library",
+        to: "/admin/template-library",
+        label: "مكتبة القوالب",
+        status: "live",
+        requiredPermission: "training.manage",
+      },
       // «كل القوالب» (/admin/programs) left the menu 2026-11-30: sessions are edited inside
       // «البرامج التدريبية»; the page stays reachable from its «أدوات متقدمة» link.
       // «أتمتة البرامج» hidden 2026-11-30: client programs come only from «البرامج التدريبية»
@@ -328,6 +336,14 @@ export const ADMIN_MOBILE_MORE_LINKS: Array<AdminNavItem & { group: AdminMobileM
     id: "templates-review",
     to: "/admin/templates",
     label: "البرامج التدريبية",
+    status: "live",
+    requiredPermission: "training.manage",
+    group: "templates",
+  },
+  {
+    id: "template-library",
+    to: "/admin/template-library",
+    label: "مكتبة القوالب",
     status: "live",
     requiredPermission: "training.manage",
     group: "templates",

@@ -24,6 +24,7 @@ import {
   Salad,
   Clapperboard,
   LayoutList,
+  LibraryBig,
 } from "lucide-react";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
@@ -35,6 +36,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   exercises: Dumbbell,
   videos: Clapperboard,
   "templates-review": LayoutList,
+  "template-library": LibraryBig,
   nutrition: UtensilsCrossed,
   "nutrition-goals": UtensilsCrossed,
   "nutrition-templates": Salad,

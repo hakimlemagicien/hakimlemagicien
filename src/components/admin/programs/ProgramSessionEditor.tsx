@@ -5,7 +5,21 @@
  */
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  femaleVideoState,
+  fetchExerciseLibraryIndex,
+  maleVideoState,
+  normalizeArabic,
+  sortMusclesForLibrary,
+  DIFFICULTY_LABEL_AR,
+  type LibraryExercise,
+  type VideoState,
+} from "@/lib/admin/exercise-library-index";
+import { fetchExerciseFilterOptions } from "@/lib/admin/admin-exercises-api";
+import { ExerciseAddWizard } from "@/components/admin/libraries/exercise-library/ExerciseAddWizard";
+import { ExerciseDetailSheet } from "@/components/admin/libraries/exercise-library/ExerciseDetailSheet";
+import {
   AlertTriangle,
+  Eye,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
@@ -52,6 +66,41 @@ const ROLE_AR: Record<string, string> = {
   POST_WORKOUT_CARDIO: "كارديو",
 };
 const REPEAT_OK = new Set(["EXERCISE_SPECIFIC_RAMP_UP", "POST_WORKOUT_CARDIO", "GENERAL_WARM_UP"]);
+
+/** Role of a newly added exercise from its library type (warm-ups no longer land as «رئيسي»). */
+function roleForType(type: string | null | undefined): string {
+  if (type === "warmup" || type === "mobility") return "GENERAL_WARM_UP";
+  if (type === "cardio") return "POST_WORKOUT_CARDIO";
+  return "MAIN_RESISTANCE";
+}
+const ROLE_CHOICES: Array<[string, string]> = [
+  ["GENERAL_WARM_UP", "إحماء"],
+  ["MAIN_RESISTANCE", "رئيسي"],
+  ["POST_WORKOUT_CARDIO", "كارديو"],
+];
+function roleGroup(role: string): string {
+  if (role === "GENERAL_WARM_UP" || role === "TARGETED_DYNAMIC_WARM_UP" || role === "EXERCISE_SPECIFIC_RAMP_UP") return "GENERAL_WARM_UP";
+  if (role === "POST_WORKOUT_CARDIO") return "POST_WORKOUT_CARDIO";
+  return "MAIN_RESISTANCE";
+}
+const TYPE_FILTERS: Array<[string, string]> = [
+  ["", "الكل"],
+  ["warmup", "إحماء"],
+  ["strength", "رئيسي"],
+  ["cardio", "كارديو"],
+  ["mobility", "مرونة"],
+];
+
+function choiceVideo(c: ExerciseChoice): { male: VideoState; female: VideoState } {
+  return {
+    male: maleVideoState({ external_id: c.external_id, video_status: c.video_status ?? "" }),
+    female: femaleVideoState({
+      external_id: c.external_id,
+      female_video_status: c.female_video,
+      female_video_path: String(c.female_video ?? "").toUpperCase() === "READY" ? "uploaded" : null,
+    }),
+  };
+}
 
 const MOVEMENT_AR: Record<string, string> = {
   HORIZONTAL_PUSH: "دفع أفقي",
@@ -183,6 +232,22 @@ export function ProgramSessionEditor({
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 2026-12-01: open an exercise (video, upload, details) or create a new one without leaving the editor.
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [creatingExercise, setCreatingExercise] = useState(false);
+  const [libraryRows, setLibraryRows] = useState<LibraryExercise[] | null>(null);
+  const [muscles, setMuscles] = useState<Array<{ id: string; code: string; name_ar: string }>>([]);
+  const loadLibrary = () =>
+    Promise.all([fetchExerciseLibraryIndex(), muscles.length ? Promise.resolve(null) : fetchExerciseFilterOptions()])
+      .then(([rowsIndex, opts]) => {
+        setLibraryRows(rowsIndex);
+        if (opts) setMuscles(opts.muscles.map((m) => ({ id: m.id, code: m.code, name_ar: m.name_ar })));
+      })
+      .catch(() => undefined);
+  const reloadChoices = () =>
+    fetchExerciseChoices()
+      .then(setChoices)
+      .catch(() => undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -237,33 +302,43 @@ export function ProgramSessionEditor({
     });
   const remove = (key: string) => setRows((list) => list.filter((r) => r.key !== key));
 
+  const appendRow = (c: ExerciseChoice) => {
+    const timed = c.timed || c.type === "warmup" || c.type === "mobility";
+    setRows((list) => [
+      ...list,
+      {
+        key: nextKey(),
+        exercise_id: c.id,
+        external_id: c.external_id,
+        name_ar: c.name_ar,
+        movement: c.movement,
+        places: c.places,
+        video_status: c.video_status,
+        female_video: c.female_video,
+        role: roleForType(c.type),
+        sets: c.type === "warmup" || c.type === "mobility" ? 1 : 3,
+        reps_min: timed ? null : 8,
+        reps_max: timed ? null : 12,
+        reps_label: timed ? (c.type === "cardio" ? "10 min" : "30-45 sec") : "8-12",
+        rest_seconds: c.type === "warmup" || c.type === "mobility" ? 15 : 90,
+        notes_ar: null,
+      },
+    ]);
+  };
+
   const pick = (c: ExerciseChoice) => {
-    const base = {
-      exercise_id: c.id,
-      external_id: c.external_id,
-      name_ar: c.name_ar,
-      movement: c.movement,
-      places: c.places,
-      video_status: c.video_status,
-      female_video: c.female_video,
-    };
     if (picker?.mode === "swap" && picker.key) {
-      update(picker.key, base);
+      update(picker.key, {
+        exercise_id: c.id,
+        external_id: c.external_id,
+        name_ar: c.name_ar,
+        movement: c.movement,
+        places: c.places,
+        video_status: c.video_status,
+        female_video: c.female_video,
+      });
     } else {
-      setRows((list) => [
-        ...list,
-        {
-          key: nextKey(),
-          ...base,
-          role: "MAIN_RESISTANCE",
-          sets: 3,
-          reps_min: c.timed ? null : 8,
-          reps_max: c.timed ? null : 12,
-          reps_label: c.timed ? "30-45 sec" : "8-12",
-          rest_seconds: 90,
-          notes_ar: null,
-        },
-      ]);
+      appendRow(c);
     }
     setPicker(null);
   };
@@ -329,9 +404,18 @@ export function ProgramSessionEditor({
                     <ArrowDown aria-hidden />
                   </button>
                 </span>
-                <span className="cc-sess-row__thumb">
+                <button
+                  type="button"
+                  className="cc-sess-row__thumb cc-sess-row__thumb--btn"
+                  aria-label={`معاينة ${r.name_ar} والفيديو`}
+                  onClick={() => {
+                    setPreviewId(r.exercise_id);
+                    void loadLibrary();
+                  }}
+                >
                   {thumb ? <img src={thumb} alt="" loading="lazy" /> : <Dumbbell aria-hidden />}
-                </span>
+                  <Eye className="cc-sess-row__eye" aria-hidden />
+                </button>
                 <button
                   type="button"
                   className="cc-sess-row__body"
@@ -380,6 +464,18 @@ export function ProgramSessionEditor({
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                   >
+                    <div className="cc-sess-row__roles" role="group" aria-label="دور التمرين في الحصة">
+                      {ROLE_CHOICES.map(([role, label]) => (
+                        <button
+                          key={role}
+                          type="button"
+                          className={roleGroup(r.role) === role ? "is-on" : undefined}
+                          onClick={() => update(r.key, { role })}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                     <Stepper
                       label="المجموعات"
                       value={r.sets}
@@ -510,6 +606,69 @@ export function ProgramSessionEditor({
             thumbFor={thumbFor}
             onClose={() => setPicker(null)}
             onPick={pick}
+            onCreateNew={() => {
+              setCreatingExercise(true);
+              void loadLibrary();
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {previewId ? (
+          <ExerciseDetailSheet
+            key={`preview-${previewId}`}
+            z={120}
+            exerciseId={previewId}
+            indexRow={libraryRows?.find((x) => x.id === previewId) ?? null}
+            muscles={muscles}
+            onClose={() => setPreviewId(null)}
+            onChanged={() => {
+              void loadLibrary();
+              void reloadChoices().then(() => undefined);
+              // keep the row's video badge in sync after an upload
+              void fetchExerciseChoices().then((list) => {
+                const c = list.find((x) => x.id === previewId);
+                if (c)
+                  setRows((all) =>
+                    all.map((row) =>
+                      row.exercise_id === c.id
+                        ? { ...row, name_ar: c.name_ar, video_status: c.video_status, female_video: c.female_video }
+                        : row,
+                    ),
+                  );
+              });
+            }}
+          />
+        ) : null}
+        {creatingExercise ? (
+          <ExerciseAddWizard
+            key="new-exercise"
+            z={120}
+            muscles={sortMusclesForLibrary(muscles.map((m) => m.code)).map((code) => muscles.find((m) => m.code === code)!)}
+            existing={libraryRows ?? []}
+            onClose={() => setCreatingExercise(false)}
+            onCreated={() => undefined}
+            onOpenExercise={(id) => {
+              setCreatingExercise(false);
+              setPreviewId(id);
+            }}
+            onFinished={(created) => {
+              void reloadChoices().then(() => {
+                if (!created.active) {
+                  setError("حُفظ التمرين الجديد كمسودة. فعّله من «مكتبة التمارين» ثم أضفه للحصة.");
+                  return;
+                }
+                void fetchExerciseChoices().then((list) => {
+                  setChoices(list);
+                  const c = list.find((x) => x.id === created.id);
+                  if (c) {
+                    appendRow(c);
+                    setPicker(null);
+                  }
+                });
+              });
+            }}
           />
         ) : null}
       </AnimatePresence>
@@ -568,6 +727,7 @@ function ExercisePicker({
   thumbFor,
   onClose,
   onPick,
+  onCreateNew,
 }: {
   mode: "swap" | "add";
   current: Row | undefined;
@@ -578,12 +738,25 @@ function ExercisePicker({
   thumbFor: (ex: { external_id: string }) => string | null;
   onClose: () => void;
   onPick: (c: ExerciseChoice) => void;
+  onCreateNew: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [sameMove, setSameMove] = useState(mode === "swap" && Boolean(current?.movement));
+  // 2026-12-01 filters: type (warm-up / main / cardio / mobility), muscle, and which video exists.
+  const [type, setType] = useState("");
+  const [muscle, setMuscle] = useState("");
+  const [video, setVideo] = useState<"" | "male" | "female" | "none">("");
   const q = query.trim();
 
-  const { list, hiddenGym } = useMemo(() => {
+  const muscleChips = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const c of choices ?? []) if (c.muscle_code && c.muscle_name_ar) names.set(c.muscle_code, c.muscle_name_ar);
+    return sortMusclesForLibrary([...names.keys()])
+      .filter((code) => !["warm_up", "cardio", "mobility"].includes(code))
+      .map((code) => [code, names.get(code)!] as const);
+  }, [choices]);
+
+  const { list, hiddenGym, total } = useMemo(() => {
     const all = choices ?? [];
     let hiddenGym = 0;
     const out = all.filter((c) => {
@@ -594,8 +767,18 @@ function ExercisePicker({
         return false;
       }
       if (sameMove && current?.movement && c.movement !== current.movement) return false;
-      if (q && !c.name_ar.includes(q) && !c.external_id.toLowerCase().includes(q.toLowerCase()))
-        return false;
+      if (type && (c.type ?? "strength") !== type) return false;
+      if (muscle && c.muscle_code !== muscle) return false;
+      if (video) {
+        const v = choiceVideo(c);
+        if (video === "male" && v.male !== "ready") return false;
+        if (video === "female" && v.female !== "ready") return false;
+        if (video === "none" && (v.male === "ready" || v.female === "ready")) return false;
+      }
+      if (q) {
+        const hay = normalizeArabic(`${c.name_ar} ${c.external_id} ${c.muscle_name_ar ?? ""}`);
+        if (!normalizeArabic(q).split(/\s+/).every((w) => hay.includes(w))) return false;
+      }
       return true;
     });
     out.sort(
@@ -604,8 +787,10 @@ function ExercisePicker({
         Number(Boolean(b.beginner)) - Number(Boolean(a.beginner)) ||
         a.name_ar.localeCompare(b.name_ar, "ar"),
     );
-    return { list: out.slice(0, 80), hiddenGym };
-  }, [choices, current, inSession, environment, sameMove, q, preferFemale]);
+    return { list: out.slice(0, 120), hiddenGym, total: out.length };
+  }, [choices, current, inSession, environment, sameMove, type, muscle, video, q, preferFemale]);
+
+  const filtered = Boolean(type || muscle || video || (sameMove && current?.movement));
 
   return (
     <motion.div
@@ -634,16 +819,42 @@ function ExercisePicker({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="ابحث باسم التمرين"
+          placeholder="ابحث: سكوات، ضغط، دوائر…"
         />
       </label>
-      <div className="cc-ex-picker__chips">
+      <div className="cc-ex-picker__chips cc-ex-picker__chips--scroll" role="group" aria-label="نوع التمرين">
+        {TYPE_FILTERS.map(([key, label]) => (
+          <button key={key || "all"} type="button" className={type === key ? "is-on" : undefined} onClick={() => setType(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {type === "" || type === "strength" ? (
+        <div className="cc-ex-picker__chips cc-ex-picker__chips--scroll" role="group" aria-label="العضلة">
+          <button type="button" className={muscle === "" ? "is-on" : undefined} onClick={() => setMuscle("")}>
+            كل العضلات
+          </button>
+          {muscleChips.map(([code, name]) => (
+            <button key={code} type="button" className={muscle === code ? "is-on" : undefined} onClick={() => setMuscle(muscle === code ? "" : code)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="cc-ex-picker__chips cc-ex-picker__chips--scroll" role="group" aria-label="الفيديو">
+        {(
+          [
+            ["male", "بفيديو رجالي"],
+            ["female", "بفيديو نسائي"],
+            ["none", "بلا فيديو"],
+          ] as const
+        ).map(([key, label]) => (
+          <button key={key} type="button" className={video === key ? "is-on" : undefined} onClick={() => setVideo(video === key ? "" : key)}>
+            {label}
+          </button>
+        ))}
         {current?.movement ? (
-          <button
-            type="button"
-            className={sameMove ? "is-on" : undefined}
-            onClick={() => setSameMove((v) => !v)}
-          >
+          <button type="button" className={sameMove ? "is-on" : undefined} onClick={() => setSameMove((v) => !v)}>
             نفس الحركة: {MOVEMENT_AR[current.movement] ?? current.movement}
           </button>
         ) : null}
@@ -651,40 +862,60 @@ function ExercisePicker({
       </div>
       {choices === null ? (
         <p className="cc-ex-picker__empty">جارٍ تحميل التمارين…</p>
-      ) : list.length === 0 ? (
-        <p className="cc-ex-picker__empty">لا توجد بدائل مطابقة. جرّب إلغاء «نفس الحركة».</p>
       ) : (
-        <ul>
-          {list.map((c) => {
-            const thumb = thumbFor(c);
-            const video = hasClientVideo(c, preferFemale);
-            return (
-              <li key={c.id}>
-                <button type="button" onClick={() => onPick(c)}>
-                  <span className="cc-sess-row__thumb">
-                    {thumb ? <img src={thumb} alt="" loading="lazy" /> : <Dumbbell aria-hidden />}
-                  </span>
-                  <span className="cc-ex-picker__body">
-                    <b>
-                      <bdi>{c.name_ar}</bdi>
-                    </b>
-                    <small>
-                      {MOVEMENT_AR[c.movement ?? ""] ?? c.muscle ?? ""}
-                      {c.beginner ? " · مناسب للمبتدئ" : ""}
-                    </small>
-                  </span>
-                  <span className="cc-prog-pill" data-tone={video ? "ok" : "warn"}>
-                    {video ? "فيديو" : "بلا فيديو"}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <p className="cc-ex-picker__count">{total} تمرين</p>
+          {list.length === 0 ? (
+            <p className="cc-ex-picker__empty">
+              لا تمارين مطابقة.{filtered ? " جرّب إلغاء أحد الفلاتر." : ""}
+            </p>
+          ) : (
+            <ul>
+              {list.map((c) => {
+                const thumb = thumbFor(c);
+                const v = choiceVideo(c);
+                return (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => onPick(c)}>
+                      <span className="cc-sess-row__thumb">
+                        {thumb ? <img src={thumb} alt="" loading="lazy" /> : <Dumbbell aria-hidden />}
+                      </span>
+                      <span className="cc-ex-picker__body">
+                        <b>
+                          <bdi>{c.name_ar}</bdi>
+                        </b>
+                        <small>
+                          {[
+                            c.type === "warmup" ? "إحماء" : c.type === "cardio" ? "كارديو" : c.type === "mobility" ? "مرونة" : c.muscle_name_ar,
+                            c.movement && MOVEMENT_AR[c.movement] ? MOVEMENT_AR[c.movement] : null,
+                            c.difficulty ? DIFFICULTY_LABEL_AR[c.difficulty] : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </span>
+                      <span className="cc-ex-picker__videos">
+                        <i data-state={v.male}>رجالي {v.male === "ready" ? "✓" : "✗"}</i>
+                        <i data-state={v.female}>نسائي {v.female === "ready" ? "✓" : v.female === "temporary" ? "مؤقت" : "✗"}</i>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
       {environment === "HOME" && hiddenGym ? (
         <p className="cc-ex-picker__hidden">مخفي: {hiddenGym} تمريناً تحتاج جيم</p>
       ) : null}
+      <button type="button" className="cc-ex-picker__new" onClick={onCreateNew}>
+        <Plus aria-hidden />
+        <span>
+          <b>تمرين جديد غير موجود؟</b>
+          <small>أضفه للمكتبة في 4 خطوات وارفع فيديوه، ثم يُضاف لهذه الحصة.</small>
+        </span>
+      </button>
     </motion.div>
   );
 }
