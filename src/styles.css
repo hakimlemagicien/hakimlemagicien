@@ -28067,3 +28067,23 @@ video.cc-xl-thumb { background: #2a1e14; }
 .cc-shell .cc-sess-row__roles button.is-on { background: #fff; color: #1f1a14; }
 .cc-shell.cc-xl-portal { display: contents; min-height: 0; background: none; }
 .cc-sess-row__thumb video, .cc-tl-exercises__thumb video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.cc-tl-weekdays-label { margin-top: 14px !important; }
+.cc-tl-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; }
+.cc-shell .cc-tl-weekdays button { min-height: 0 !important; padding: 9px 0; border: 1px solid #e6d9c8; border-radius: 10px; background: #fff; color: #5c4a39; font-size: 11px; font-weight: 900; }
+.cc-shell .cc-tl-weekdays button.is-on { border-color: #2a1e14; background: #2a1e14; color: #fff; }
+.cc-shell .cc-tl-weekdays button:disabled { opacity: .5; }
+.cc-tl-weekmap { margin: 8px 0 0; color: #16864b; font-size: 12.5px; font-weight: 800; line-height: 1.7; }
+.cc-tl-weekwarn { color: #b96b00 !important; }
+.cc-shell .cc-tl-weeksave { width: 100%; margin-top: 8px; }
+
+/* Role colours (2026-12-01): warm-up yellow, main green, cardio red */
+.cc-sess-row__role[data-role="warmup"] { background: #fff4dc; color: #a15c00; }
+.cc-sess-row__role[data-role="main"] { background: #e9f8ef; color: #16864b; }
+.cc-sess-row__role[data-role="cardio"] { background: #fff0f1; color: #d92d36; }
+.cc-sess-row[data-role="warmup"] { border-inline-start: 4px solid #f0b429; }
+.cc-sess-row[data-role="main"] { border-inline-start: 4px solid #22a861; }
+.cc-sess-row[data-role="cardio"] { border-inline-start: 4px solid #e5484d; }
+.cc-shell .cc-sess-row__roles button.is-on[data-role="warmup"] { background: #f0b429; color: #3d2600; }
+.cc-shell .cc-sess-row__roles button.is-on[data-role="main"] { background: #22a861; color: #fff; }
+.cc-shell .cc-sess-row__roles button.is-on[data-role="cardio"] { background: #e5484d; color: #fff; }
+.cc-tl-exercises__body small .cc-sess-row__role { display: inline-block; }

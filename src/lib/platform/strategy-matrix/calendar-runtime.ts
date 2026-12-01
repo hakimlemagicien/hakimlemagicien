@@ -107,6 +107,12 @@ export function buildWeekdayPlansForAssignedRuntime(
 ): Record<WeekdayId, WeekdayWorkoutPlan> {
   if (runtime.reason !== "ok") return runtimeToWeekdayPlans(runtime);
 
+  // Template weekdays (owner choice 2026-12-01): when the coach set the days in the template, sessions stay on
+  // those weekdays (day_number = ISO weekday) unless this client has their own preferred days.
+  if (runtime.assignment?.template_weekdays && !(strategy?.preferredTrainingDays?.length)) {
+    return runtimeToWeekdayPlans(runtime);
+  }
+
   const schedule = buildWeeklyScheduleForRuntime(runtime, strategy);
   if (schedule) return applyWeeklyScheduleToWeekdayPlans(runtime, schedule);
 

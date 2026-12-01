@@ -22,6 +22,8 @@ export type LibraryTemplate = {
   created_at: string;
   published: boolean;
   library: boolean;
+  /** The coach set the weekdays (day number = ISO weekday): new clients get them by default. */
+  coach_weekdays?: boolean;
   /** Quiz goal chosen when the template was created in the library (e.g. «glutes»), or the program copy's goal. */
   goal_id: string | null;
   ready: boolean;
@@ -43,6 +45,10 @@ export function templateLibraryErrorAr(message: string | undefined): string {
         : "هذا القالب مستخدم في برنامج، فلا يمكن تغيير عدد أيامه. انسخه وعدّل النسخة.";
     case "gym_only_in_home":
       return `القالب المصدر فيه ${detail ?? ""} تمارين تحتاج جيم. لنسخة منزلية اختر قالباً منزلياً أو ابدأ من الصفر.`;
+    case "weekdays_count_mismatch":
+      return `اختر ${detail ?? ""} أيام بالضبط، بعدد حصص القالب.`;
+    case "invalid_weekdays":
+      return "الأيام غير صحيحة. اختر أياماً مختلفة.";
     case "invalid_name":
       return "اكتب اسماً للقالب (90 حرفاً كحد أقصى).";
     case "invalid_day_title":
@@ -91,6 +97,27 @@ export const setLibraryTemplateDays = (id: string, days: number) =>
 
 export const updateLibraryTemplate = (id: string, name: string | null, dayTitles: Record<string, string> | null) =>
   call("admin_template_update", { p_template_id: id, p_name_ar: name, p_day_titles: dayTitles });
+
+export const setLibraryTemplateWeekdays = (id: string, weekdays: number[]) =>
+  call("admin_template_set_weekdays", { p_template_id: id, p_weekdays: weekdays });
+
+/** ISO weekday (template day_number) → Arabic name. Ordered Monday first, like the sessions. */
+export const WEEKDAYS_AR: Array<[number, string]> = [
+  [1, "الإثنين"],
+  [2, "الثلاثاء"],
+  [3, "الأربعاء"],
+  [4, "الخميس"],
+  [5, "الجمعة"],
+  [6, "السبت"],
+  [7, "الأحد"],
+];
+export const weekdayNameAr = (n: number) => WEEKDAYS_AR.find(([d]) => d === n)?.[1] ?? `اليوم ${n}`;
+
+/** Days clients get today when the template's days were not set by the coach (app automatic layout). */
+const AUTO_WEEKDAYS: Record<number, number[]> = { 2: [2, 5], 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5] };
+export function automaticWeekdays(sessionDays: number[]): number[] {
+  return AUTO_WEEKDAYS[sessionDays.length] ?? sessionDays;
+}
 
 export const archiveLibraryTemplate = (id: string) => call("admin_template_archive", { p_template_id: id });
 
@@ -169,7 +196,7 @@ export function filterTemplates(rows: LibraryTemplate[], f: TemplateFilters): Li
 /** Templates a new one can start from: same place (home only from home), same gender or unisex. */
 export function copySources(rows: LibraryTemplate[], gender: string, environment: string): LibraryTemplate[] {
   return rows
-    .filter((t) => t.ready && (environment === "HOME" ? t.environment === "HOME" : true))
+    .filter((t) => (environment === "HOME" ? t.environment === "HOME" : true))
     .sort(
       (a, b) =>
         (a.gender === gender ? 0 : 1) - (b.gender === gender ? 0 : 1) ||

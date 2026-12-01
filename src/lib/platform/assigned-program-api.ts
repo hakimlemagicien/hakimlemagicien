@@ -20,6 +20,8 @@ export type ClientTrainingRuntime = {
     progression_strategy?: string | null;
     /** Frozen at assign from template_contract; missing → treat as STANDARD. */
     preferred_media_variant?: "FEMALE" | "STANDARD";
+    /** Frozen at assign: the coach set the template's weekdays (day_number = ISO weekday) — use them by default. */
+    template_weekdays?: boolean;
   } | null;
   days: Array<{
     day_id?: string;
@@ -159,6 +161,7 @@ export async function fetchMyTrainingRuntime(): Promise<ClientTrainingRuntime> {
       days_per_week: assignment.days_per_week == null ? null : Number(assignment.days_per_week),
       progression_strategy: (assignment.progression_strategy as string | null) ?? null,
       preferred_media_variant: preferredMediaVariantFromAssignment(assignment),
+      template_weekdays: assignment.template_weekdays === true,
     },
     days: ((row.days as ClientTrainingRuntime["days"]) ?? []).map((day) => ({
       ...day,
