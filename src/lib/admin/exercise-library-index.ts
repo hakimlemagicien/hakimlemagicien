@@ -11,7 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { bundledVariantVideoUrl, exerciseHasRealMotionVideo } from "@/lib/platform/exercise-real-motion-video";
 
 export type LibraryGender = "male" | "female";
-export type VideoState = "ready" | "temporary" | "missing";
+/** fallback = women's programs play the men's real video (no women's upload). */
+export type VideoState = "ready" | "fallback" | "temporary" | "missing";
 
 export type LibraryExercise = {
   id: string;
@@ -145,7 +146,17 @@ export function femaleVideoState(
 }
 
 export function videoStateFor(ex: LibraryExercise, gender: LibraryGender): VideoState {
-  return gender === "female" ? femaleVideoState(ex) : maleVideoState(ex);
+  if (gender === "male") return maleVideoState(ex);
+  const female = femaleVideoState(ex);
+  if (female === "ready") return "ready";
+  // Women's programs play a real men's video before the temporary clip (2026-12-01).
+  return maleVideoState(ex) === "ready" ? "fallback" : female;
+}
+
+/** Clients of this gender get a real video (their own, or the men's one for women). */
+export function hasRealVideoFor(ex: LibraryExercise, gender: LibraryGender): boolean {
+  const state = videoStateFor(ex, gender);
+  return state === "ready" || state === "fallback";
 }
 
 // ---------------------------------------------------------------- filtering
@@ -202,7 +213,7 @@ export function matchesLibraryFilters(ex: LibraryExercise, f: LibraryFilters, sk
   if (f.status !== "all" && ex.is_active !== (f.status === "active")) return false;
   if (f.place === "home" && !isHomeExercise(ex)) return false;
   if (f.place === "gym" && !ex.location_compatibility.includes("GYM")) return false;
-  if (f.missingVideo && videoStateFor(ex, f.gender) === "ready") return false;
+  if (f.missingVideo && hasRealVideoFor(ex, f.gender)) return false;
   if (f.inPrograms && programsFor(ex, f.gender) === 0) return false;
   if (skip !== "muscles" && f.muscles.length && !musclesOf(ex).some((m) => f.muscles.includes(m))) return false;
   if (skip !== "difficulties" && f.difficulties.length && !f.difficulties.includes(ex.difficulty ?? "")) return false;
@@ -287,6 +298,6 @@ export function programsFor(ex: Pick<LibraryExercise, "programs" | "female_progr
 /** Banner: exercises used in this gender's published programs that still lack a real video for that gender. */
 export function missingVideoInPrograms(rows: LibraryExercise[], gender: LibraryGender): LibraryExercise[] {
   return rows
-    .filter((ex) => ex.is_active && programsFor(ex, gender) > 0 && videoStateFor(ex, gender) !== "ready")
+    .filter((ex) => ex.is_active && programsFor(ex, gender) > 0 && !hasRealVideoFor(ex, gender))
     .sort((a, b) => programsFor(b, gender) - programsFor(a, gender));
 }

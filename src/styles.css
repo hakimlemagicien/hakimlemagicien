@@ -28090,3 +28090,5 @@ video.cc-xl-thumb { background: #2a1e14; }
 .cc-shell .cc-ex-picker__showall { min-height: 0 !important; padding: 0; border: 0; background: none; color: #f26b1d; font-size: 12px; font-weight: 900; text-decoration: underline; }
 div.cc-ex-picker__empty { display: grid; gap: 8px; justify-items: center; }
 div.cc-ex-picker__empty p { margin: 0; }
+.cc-xl-badge[data-state="fallback"], .cc-ex-picker__videos i[data-state="fallback"] { background: #e6f4f1; color: #0f766e; }
+.cc-xl-video[data-state="fallback"] figcaption em { background: #e6f4f1; color: #0f766e; }
