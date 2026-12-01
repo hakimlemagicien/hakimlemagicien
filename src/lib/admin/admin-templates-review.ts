@@ -397,6 +397,9 @@ export type ExerciseChoice = {
   difficulty?: string | null;
   muscle_code?: string | null;
   muscle_name_ar?: string | null;
+  /** Extra types / muscle codes set by the coach («يصلح أيضاً كـ» / «يستهدف أيضاً»). */
+  also_types?: string[] | null;
+  also_muscles?: string[] | null;
 };
 
 export async function fetchExerciseChoices(): Promise<ExerciseChoice[]> {

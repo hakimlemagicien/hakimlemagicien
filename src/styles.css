@@ -28087,3 +28087,6 @@ video.cc-xl-thumb { background: #2a1e14; }
 .cc-shell .cc-sess-row__roles button.is-on[data-role="main"] { background: #22a861; color: #fff; }
 .cc-shell .cc-sess-row__roles button.is-on[data-role="cardio"] { background: #e5484d; color: #fff; }
 .cc-tl-exercises__body small .cc-sess-row__role { display: inline-block; }
+.cc-shell .cc-ex-picker__showall { min-height: 0 !important; padding: 0; border: 0; background: none; color: #f26b1d; font-size: 12px; font-weight: 900; text-decoration: underline; }
+div.cc-ex-picker__empty { display: grid; gap: 8px; justify-items: center; }
+div.cc-ex-picker__empty p { margin: 0; }

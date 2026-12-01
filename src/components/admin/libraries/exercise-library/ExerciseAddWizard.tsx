@@ -26,10 +26,19 @@ import {
 import {
   activateAndApproveExercise,
   buildExercisePayload,
+  setExerciseTags,
   validateFullExerciseDraft,
   type ExerciseDraft,
 } from "@/lib/admin/exercise-save";
-import { DifficultyPicker, EquipmentPicker, MeasurePicker, MovementPicker, TypePicker } from "./AuthoringPickers";
+import {
+  DifficultyPicker,
+  EquipmentPicker,
+  ExtraPicker,
+  MeasurePicker,
+  MovementPicker,
+  TYPE_OPTIONS,
+  TypePicker,
+} from "./AuthoringPickers";
 import { Chip, LibrarySheet } from "./LibrarySheet";
 
 type Muscle = { id: string; code: string; name_ar: string };
@@ -62,6 +71,9 @@ export function ExerciseAddWizard({
 }) {
   const [step, setStep] = useState<Step>(1);
   const [a, setA] = useState<AuthoringAnswers>(emptyAuthoringAnswers);
+  // «يصلح أيضاً كـ» / «يستهدف أيضاً» (owner request 2026-12-01): filters only, the primary stays single.
+  const [alsoTypes, setAlsoTypes] = useState<string[]>([]);
+  const [alsoMuscles, setAlsoMuscles] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -126,6 +138,9 @@ export function ExerciseAddWizard({
         shell.updated_at,
       );
       setCreated({ id: saved.id, external_id: saved.external_id, active: saved.is_active });
+      const types = alsoTypes.filter((t) => t !== a.exercise_type);
+      const extraMuscles = alsoMuscles.filter((m) => m !== a.muscle_code);
+      if (types.length || extraMuscles.length) await setExerciseTags(saved.id, types, extraMuscles);
       onCreated();
     } catch (err) {
       setSaveError(translateLibraryError(err));
@@ -262,7 +277,7 @@ export function ExerciseAddWizard({
               </span>
             </p>
           ) : null}
-          <div className="cc-xl-label">العضلة</div>
+          <div className="cc-xl-label">العضلة الأساسية</div>
           <div className="cc-xl-chips">
             {muscles.map((m) => (
               <Chip
@@ -285,8 +300,20 @@ export function ExerciseAddWizard({
           {errors.muscle_group_id ? <em className="cc-xl-inline-error">{errors.muscle_group_id}</em> : null}
           {a.muscle_group_id ? (
             <>
-              <div className="cc-xl-label">النوع</div>
+              <div className="cc-xl-label">يستهدف أيضاً (اختياري)</div>
+              <ExtraPicker
+                options={muscles.map((m) => [m.code, m.name_ar] as [string, string])}
+                primary={a.muscle_code}
+                value={alsoMuscles}
+                onChange={setAlsoMuscles}
+              />
+              <div className="cc-xl-label">النوع الأساسي</div>
               <TypePicker value={a.exercise_type} onChange={(t) => set({ exercise_type: t })} />
+              <div className="cc-xl-label">يصلح أيضاً كـ (اختياري)</div>
+              <ExtraPicker options={TYPE_OPTIONS} primary={a.exercise_type} value={alsoTypes} onChange={setAlsoTypes} />
+              <p className="cc-xl-hint">
+                مثلاً «الهرولة في المكان»: النوع الأساسي إحماء، ويصلح أيضاً ككارديو — فيظهر في الفلترين.
+              </p>
             </>
           ) : null}
         </div>
@@ -335,7 +362,8 @@ export function ExerciseAddWizard({
             <h3>هكذا سيفهم التطبيق هذا التمرين</h3>
             <dl>
               <div><dt>الاسم</dt><dd>{a.name_ar} · <bdi>{a.name_en}</bdi></dd></div>
-              <div><dt>العضلة</dt><dd>{muscle?.name_ar} · {TYPE_LABEL_AR[a.exercise_type]}</dd></div>
+              <div><dt>العضلة</dt><dd>{[muscle?.name_ar, ...alsoMuscles.filter((m) => m !== a.muscle_code).map((c) => muscles.find((m) => m.code === c)?.name_ar)].filter(Boolean).join(" + ")}</dd></div>
+              <div><dt>النوع</dt><dd>{[a.exercise_type, ...alsoTypes.filter((t) => t !== a.exercise_type)].map((t) => TYPE_LABEL_AR[t]).join(" + ")}</dd></div>
               <div><dt>الأدوات</dt><dd>{a.equipment.map(equipmentLabelAr).join(" + ")}</dd></div>
               <div><dt>الحركة</dt><dd>{movementPresetsFor(a.muscle_code).find((p) => p.key === a.movement_key)?.label_ar}</dd></div>
               <div><dt>الصعوبة</dt><dd>{DIFFICULTY_LABEL_AR[a.difficulty]}</dd></div>

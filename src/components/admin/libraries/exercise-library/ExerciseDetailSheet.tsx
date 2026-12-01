@@ -29,11 +29,20 @@ import {
   activateAndApproveExercise,
   archiveExercise,
   buildExercisePayload,
+  setExerciseTags,
   validateFullExerciseDraft,
   type ExerciseDraft,
 } from "@/lib/admin/exercise-save";
 import { AdvancedFields } from "./AdvancedFields";
-import { DifficultyPicker, EquipmentPicker, MeasurePicker, MovementPicker, TypePicker } from "./AuthoringPickers";
+import {
+  DifficultyPicker,
+  EquipmentPicker,
+  ExtraPicker,
+  MeasurePicker,
+  MovementPicker,
+  TYPE_OPTIONS,
+  TypePicker,
+} from "./AuthoringPickers";
 import { LibrarySheet } from "./LibrarySheet";
 
 type Muscle = { id: string; code: string; name_ar: string };
@@ -79,7 +88,18 @@ export function ExerciseDetailSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exerciseId]);
 
-  const dirty = Boolean(draft && JSON.stringify(draft) !== baseline);
+  // Extra types / muscles (filters only), saved separately from the exercise row.
+  const baseTypes = (indexRow?.also_types ?? []).join(",");
+  const baseMuscles = (indexRow?.also_muscles ?? []).join(",");
+  const [alsoTypes, setAlsoTypes] = useState<string[]>(indexRow?.also_types ?? []);
+  const [alsoMuscles, setAlsoMuscles] = useState<string[]>(indexRow?.also_muscles ?? []);
+  useEffect(() => setAlsoTypes(baseTypes ? baseTypes.split(",") : []), [baseTypes]);
+  useEffect(() => setAlsoMuscles(baseMuscles ? baseMuscles.split(",") : []), [baseMuscles]);
+  const tagsDirty =
+    [...alsoTypes].sort().join(",") !== [...(indexRow?.also_types ?? [])].sort().join(",") ||
+    [...alsoMuscles].sort().join(",") !== [...(indexRow?.also_muscles ?? [])].sort().join(",");
+  const rowDirty = Boolean(draft && JSON.stringify(draft) !== baseline);
+  const dirty = rowDirty || tagsDirty;
   const muscleCode = useMemo(
     () => muscles.find((m) => m.id === draft?.muscle_group_id)?.code ?? indexRow?.muscle_code ?? "",
     [muscles, draft?.muscle_group_id, indexRow?.muscle_code],
@@ -107,9 +127,12 @@ export function ExerciseDetailSheet({
     setSaving(true);
     setError(null);
     try {
-      const saved = await saveAdminExercise(buildExercisePayload(draft), draft.updated_at);
-      setDraft(saved);
-      setBaseline(JSON.stringify(saved));
+      if (rowDirty) {
+        const saved = await saveAdminExercise(buildExercisePayload(draft), draft.updated_at);
+        setDraft(saved);
+        setBaseline(JSON.stringify(saved));
+      }
+      if (tagsDirty) await setExerciseTags(draft.id, alsoTypes.filter((t) => t !== draft.exercise_type), alsoMuscles.filter((m) => m !== muscleCode));
       setImpact(null);
       onChanged();
     } catch (err) {
@@ -121,6 +144,7 @@ export function ExerciseDetailSheet({
 
   const save = () => {
     if (!draft) return;
+    if (!rowDirty) return void commit();
     try {
       const warning = detectExerciseSensitiveChanges(JSON.parse(baseline), draft as Record<string, unknown>);
       if (warning) return setImpact(warning);
@@ -295,7 +319,14 @@ export function ExerciseDetailSheet({
                   ))}
                 </select>
               </label>
-              <div className="cc-xl-label">النوع</div>
+              <div className="cc-xl-label">يستهدف أيضاً (اختياري)</div>
+              <ExtraPicker
+                options={muscles.map((m) => [m.code, m.name_ar] as [string, string])}
+                primary={muscleCode}
+                value={alsoMuscles}
+                onChange={setAlsoMuscles}
+              />
+              <div className="cc-xl-label">النوع الأساسي</div>
               <TypePicker
                 value={draft.exercise_type}
                 onChange={(t) =>
@@ -309,6 +340,8 @@ export function ExerciseDetailSheet({
               {draft.exercise_type !== defaultTypeForMuscle(muscleCode) && muscleCode === "warm_up" ? (
                 <p className="cc-xl-hint">تمارين مجموعة الإحماء نوعها عادةً «إحماء».</p>
               ) : null}
+              <div className="cc-xl-label">يصلح أيضاً كـ (اختياري)</div>
+              <ExtraPicker options={TYPE_OPTIONS} primary={draft.exercise_type} value={alsoTypes} onChange={setAlsoTypes} />
               <div className="cc-xl-label">الصعوبة</div>
               <DifficultyPicker
                 value={draft.difficulty}

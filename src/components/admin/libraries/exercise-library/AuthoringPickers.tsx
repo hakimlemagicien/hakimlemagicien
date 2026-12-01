@@ -151,3 +151,36 @@ export function MeasurePicker({
     </div>
   );
 }
+
+/** Extra values besides the primary one (multi-select). The primary is shown disabled with «أساسي». */
+export function ExtraPicker({
+  options,
+  primary,
+  value,
+  onChange,
+}: {
+  options: Array<[string, string]>;
+  primary: string;
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <div className="cc-xl-chips">
+      {options
+        .filter(([key]) => key !== primary)
+        .map(([key, label]) => (
+          <Chip key={key} on={value.includes(key)} onClick={() => onChange(value.includes(key) ? value.filter((v) => v !== key) : [...value, key])}>
+            {value.includes(key) ? "✓ " : "+ "}
+            {label}
+          </Chip>
+        ))}
+    </div>
+  );
+}
+
+export const TYPE_OPTIONS: Array<[string, string]> = [
+  ["warmup", "إحماء"],
+  ["strength", "قوة"],
+  ["cardio", "كارديو"],
+  ["mobility", "مرونة"],
+];
