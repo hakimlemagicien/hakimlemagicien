@@ -755,7 +755,10 @@ function ExercisePicker({
   // 2026-12-01 filters: type (warm-up / main / cardio / mobility), muscle, and which video exists.
   const [type, setType] = useState("");
   const [muscle, setMuscle] = useState("");
-  const [video, setVideo] = useState<"" | "male" | "female" | "none">("");
+  // Owner request 2026-12-01: build programs from exercises that already have a real video. Men's templates
+  // start on «بفيديو رجالي»; women's on «بفيديو حقيقي» (female or men's — women's programs fall back to it).
+  const defaultVideo: "male" | "any" = preferFemale ? "any" : "male";
+  const [video, setVideo] = useState<"" | "male" | "female" | "any" | "none">(defaultVideo);
   const q = query.trim();
 
   const muscleChips = useMemo(() => {
@@ -777,12 +780,13 @@ function ExercisePicker({
         return false;
       }
       if (sameMove && current?.movement && c.movement !== current.movement) return false;
-      if (type && (c.type ?? "strength") !== type) return false;
-      if (muscle && c.muscle_code !== muscle) return false;
+      if (type && (c.type ?? "strength") !== type && !(c.also_types ?? []).includes(type)) return false;
+      if (muscle && c.muscle_code !== muscle && !(c.also_muscles ?? []).includes(muscle)) return false;
       if (video) {
         const v = choiceVideo(c);
         if (video === "male" && v.male !== "ready") return false;
         if (video === "female" && v.female !== "ready") return false;
+        if (video === "any" && v.male !== "ready" && v.female !== "ready") return false;
         if (video === "none" && (v.male === "ready" || v.female === "ready")) return false;
       }
       if (q) {
@@ -799,6 +803,23 @@ function ExercisePicker({
     );
     return { list: out.slice(0, 120), hiddenGym, total: out.length };
   }, [choices, current, inSession, environment, sameMove, type, muscle, video, q, preferFemale]);
+  const withoutVideoFilter = useMemo(() => {
+    if (!video || video === "none") return 0;
+    return (choices ?? []).filter((c) => {
+      if (current && c.external_id === current.external_id) return false;
+      if (inSession.has(c.external_id)) return false;
+      if (environment === "HOME" && !homeSafe(c.places)) return false;
+      if (type && (c.type ?? "strength") !== type && !(c.also_types ?? []).includes(type)) return false;
+      if (muscle && c.muscle_code !== muscle && !(c.also_muscles ?? []).includes(muscle)) return false;
+      if (sameMove && current?.movement && c.movement !== current.movement) return false;
+      if (q) {
+        const hay = normalizeArabic(`${c.name_ar} ${c.external_id} ${c.muscle_name_ar ?? ""}`);
+        if (!normalizeArabic(q).split(/\s+/).every((w) => hay.includes(w))) return false;
+      }
+      return true;
+    }).length;
+  }, [choices, current, inSession, environment, type, muscle, video, sameMove, q]);
+  const hiddenNoVideo = Math.max(0, withoutVideoFilter - total);
 
   const filtered = Boolean(type || muscle || video || (sameMove && current?.movement));
 
@@ -854,6 +875,7 @@ function ExercisePicker({
       <div className="cc-ex-picker__chips cc-ex-picker__chips--scroll" role="group" aria-label="الفيديو">
         {(
           [
+            ...(preferFemale ? ([["any", "بفيديو حقيقي"]] as const) : []),
             ["male", "بفيديو رجالي"],
             ["female", "بفيديو نسائي"],
             ["none", "بلا فيديو"],
@@ -874,11 +896,30 @@ function ExercisePicker({
         <p className="cc-ex-picker__empty">جارٍ تحميل التمارين…</p>
       ) : (
         <>
-          <p className="cc-ex-picker__count">{total} تمرين</p>
+          <p className="cc-ex-picker__count">
+            {total} تمرين
+            {hiddenNoVideo ? (
+              <>
+                {" "}· مخفي {hiddenNoVideo} بلا فيديو{" "}
+                <button type="button" className="cc-ex-picker__showall" onClick={() => setVideo("")}>
+                  إظهار الكل
+                </button>
+              </>
+            ) : null}
+          </p>
           {list.length === 0 ? (
-            <p className="cc-ex-picker__empty">
-              لا تمارين مطابقة.{filtered ? " جرّب إلغاء أحد الفلاتر." : ""}
-            </p>
+            <div className="cc-ex-picker__empty">
+              <p>
+                {video && video !== "none"
+                  ? "لا يوجد تمرين بفيديو حقيقي لهذا الاختيار بعد."
+                  : `لا تمارين مطابقة.${filtered ? " جرّب إلغاء أحد الفلاتر." : ""}`}
+              </p>
+              {video && video !== "none" ? (
+                <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setVideo("")}>
+                  إظهار كل التمارين
+                </button>
+              ) : null}
+            </div>
           ) : (
             <ul>
               {list.map((c) => {

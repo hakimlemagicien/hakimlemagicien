@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { validateExerciseDraft, validateExerciseV2Draft } from "@/lib/admin/admin-libraries";
 import {
   getAdminExercise,
@@ -106,4 +107,15 @@ export async function archiveExercise(id: string): Promise<AdminExerciseDetail> 
     await saveAdminExercise(buildExercisePayload({ ...current, v2_metadata_status: "REVIEW_REQUIRED" }), current.updated_at);
   }
   return setAdminExerciseActive(id, false);
+}
+
+/** Extra types / muscles («يصلح أيضاً كـ» / «يستهدف أيضاً») — admin filters only. */
+export async function setExerciseTags(id: string, types: string[], muscles: string[]): Promise<void> {
+  type RpcCaller = (n: string, a: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
+  const { error } = await (supabase.rpc as unknown as RpcCaller)("admin_set_exercise_tags", {
+    p_id: id,
+    p_types: types,
+    p_muscles: muscles,
+  });
+  if (error) throw error;
 }

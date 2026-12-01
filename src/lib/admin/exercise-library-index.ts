@@ -33,6 +33,9 @@ export type LibraryExercise = {
   female_video_status: string | null;
   female_video_path: string | null;
   media_variants: Record<string, unknown>;
+  /** Extra types / muscle codes besides the primary ones (filters only; the engine reads the primary). */
+  also_types: string[];
+  also_muscles: string[];
   programs: number;
   female_programs: number;
   updated_at: string;
@@ -68,6 +71,8 @@ function mapRow(row: Record<string, unknown>): LibraryExercise {
     female_video_status: str(row.female_video_status),
     female_video_path: str(row.female_video_path),
     media_variants: (row.media_variants as Record<string, unknown>) ?? {},
+    also_types: list(row.also_types),
+    also_muscles: list(row.also_muscles),
     programs: Number(row.programs ?? 0),
     female_programs: Number(row.female_programs ?? 0),
     updated_at: String(row.updated_at ?? ""),
@@ -199,11 +204,19 @@ export function matchesLibraryFilters(ex: LibraryExercise, f: LibraryFilters, sk
   if (f.place === "gym" && !ex.location_compatibility.includes("GYM")) return false;
   if (f.missingVideo && videoStateFor(ex, f.gender) === "ready") return false;
   if (f.inPrograms && programsFor(ex, f.gender) === 0) return false;
-  if (skip !== "muscles" && f.muscles.length && !f.muscles.includes(ex.muscle_code)) return false;
+  if (skip !== "muscles" && f.muscles.length && !musclesOf(ex).some((m) => f.muscles.includes(m))) return false;
   if (skip !== "difficulties" && f.difficulties.length && !f.difficulties.includes(ex.difficulty ?? "")) return false;
   if (skip !== "equipment" && f.equipment.length && !f.equipment.includes(ex.equipment ?? "NO_EQUIPMENT")) return false;
-  if (skip !== "types" && f.types.length && !f.types.includes(ex.exercise_type)) return false;
+  if (skip !== "types" && f.types.length && !typesOf(ex).some((t) => f.types.includes(t))) return false;
   return true;
+}
+
+/** Primary + extra muscle codes / types of an exercise. */
+export function musclesOf(ex: Pick<LibraryExercise, "muscle_code" | "also_muscles">): string[] {
+  return [ex.muscle_code, ...(ex.also_muscles ?? []).filter((m) => m !== ex.muscle_code)];
+}
+export function typesOf(ex: Pick<LibraryExercise, "exercise_type" | "also_types">): string[] {
+  return [ex.exercise_type, ...(ex.also_types ?? []).filter((t) => t !== ex.exercise_type)];
 }
 
 export function filterLibrary(rows: LibraryExercise[], f: LibraryFilters): LibraryExercise[] {
@@ -219,12 +232,12 @@ export function optionCounts(
   const counts = new Map<string, number>();
   for (const ex of rows) {
     if (!matchesLibraryFilters(ex, f, key)) continue;
-    const value =
-      key === "muscles" ? ex.muscle_code
-      : key === "difficulties" ? ex.difficulty ?? ""
-      : key === "equipment" ? ex.equipment ?? "NO_EQUIPMENT"
-      : ex.exercise_type;
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+    const values =
+      key === "muscles" ? musclesOf(ex)
+      : key === "difficulties" ? [ex.difficulty ?? ""]
+      : key === "equipment" ? [ex.equipment ?? "NO_EQUIPMENT"]
+      : typesOf(ex);
+    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return counts;
 }
