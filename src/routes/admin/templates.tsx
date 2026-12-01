@@ -1489,12 +1489,13 @@ function exerciseVideoSources(ex: ReviewExercise): VideoSource[] {
   const out: VideoSource[] = [];
   if (String(ex.female_video ?? "").toUpperCase() === "READY")
     out.push({ variant: "female", storage: `exercises/${id}/female/exercise.mp4` });
-  const bf = bundledVariantVideoUrl(id, "FEMALE");
-  if (bf) out.push({ variant: "female", url: bf });
   if (String(ex.video_status ?? "").toLowerCase() === "ready")
     out.push({ variant: "standard", storage: `exercises/${id}/exercise.mp4` });
   const bs = bundledVariantVideoUrl(id, "STANDARD");
   if (bs) out.push({ variant: "standard", url: bs });
+  // The bundled female clip is temporary (made from photos): last, after any real video.
+  const bf = bundledVariantVideoUrl(id, "FEMALE");
+  if (bf) out.push({ variant: "female", url: bf });
   return out;
 }
 

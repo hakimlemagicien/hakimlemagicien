@@ -52,12 +52,16 @@ export function resolvePreferredExerciseVideoPlayback(input: {
       metadata: input.metadata,
       standardHint: { ready: false },
     });
-    if (resolved.outcome === "READY" && resolved.path) {
+    const temporary = /TEMPORARY_STILL/i.test(resolved.reason);
+    const stdReady =
+      Boolean(input.standardVideoPath?.trim()) && String(input.standardVideoStatus ?? "").toLowerCase() === "ready";
+    // A real men's video beats the temporary female clip made from photos (owner request 2026-12-01).
+    if (resolved.outcome === "READY" && resolved.path && !(temporary && stdReady)) {
       return {
         path: resolved.path,
         usePublicPath: true,
         selectedVariant: resolved.selectedVariant,
-        temporaryStill: /TEMPORARY_STILL/i.test(resolved.reason),
+        temporaryStill: temporary,
         reason: resolved.reason,
       };
     }

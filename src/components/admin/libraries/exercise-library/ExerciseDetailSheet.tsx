@@ -24,6 +24,7 @@ import {
   maleVideoState,
   programsFor,
   type LibraryExercise,
+  type VideoState,
 } from "@/lib/admin/exercise-library-index";
 import {
   activateAndApproveExercise,
@@ -183,7 +184,9 @@ export function ExerciseDetailSheet({
   };
 
   const male = draft ? maleVideoState({ external_id: draft.external_id, video_status: draft.video_status }) : "missing";
-  const female = indexRow ? femaleVideoState(indexRow) : "missing";
+  const femaleOwn = indexRow ? femaleVideoState(indexRow) : "missing";
+  // Women's programs play the men's real video when there is no women's upload (2026-12-01).
+  const female: VideoState = femaleOwn === "ready" ? "ready" : male === "ready" ? "fallback" : femaleOwn;
   const patch = (p: Partial<ExerciseDraft>) => setDraft((d) => (d ? { ...d, ...p } : d));
   const timed = draft?.prescription_mode === "DURATION";
   const sides = (draft?.execution_sides ?? (draft?.is_unilateral ? "ALTERNATING" : "BILATERAL")) as
@@ -257,8 +260,8 @@ export function ExerciseDetailSheet({
               <VideoTile title="فيديو نسائي" state={female}>
                 {female !== "missing" ? (
                   <ExerciseMedia
-                    status="placeholder"
-                    path={null}
+                    status={(draft.video_status as "ready") ?? "placeholder"}
+                    path={draft.video_path}
                     kind="exercise"
                     title={draft.name_ar}
                     label="فيديو نسائي"
@@ -273,15 +276,15 @@ export function ExerciseDetailSheet({
                 ) : null}
               </VideoTile>
             </div>
-            {female !== "ready" && male === "ready" ? (
-              <p className="cc-xl-hint">بدون فيديو نسائي حقيقي، تعرض برامج النساء الفيديو الرجالي.</p>
+            {female === "fallback" ? (
+              <p className="cc-xl-hint">برامج النساء تعرض الفيديو الرجالي لهذا التمرين — لا حاجة لرفعه مرتين. ارفع فيديو نسائياً فقط إن أردت مدرّبة.</p>
             ) : null}
             {canUpload ? (
               <ExerciseVideoUploader
                 exerciseId={draft.id}
                 externalId={draft.external_id}
                 hasStandard={male === "ready"}
-                hasFemale={female === "ready"}
+                hasFemale={femaleOwn === "ready"}
                 onUploaded={() => {
                   void load();
                   setMediaKey((k) => k + 1);
@@ -431,7 +434,7 @@ export function ExerciseDetailSheet({
   );
 }
 
-function VideoTile({ title, state, children }: { title: string; state: "ready" | "temporary" | "missing"; children: ReactNode }) {
+function VideoTile({ title, state, children }: { title: string; state: VideoState; children: ReactNode }) {
   return (
     <figure className="cc-xl-video" data-state={state}>
       {state === "missing" ? (
@@ -445,7 +448,7 @@ function VideoTile({ title, state, children }: { title: string; state: "ready" |
       <figcaption>
         {state === "ready" ? <PlayCircle aria-hidden /> : null}
         {title}
-        <em>{state === "ready" ? "جاهز" : state === "temporary" ? "مؤقت (صور)" : "ناقص"}</em>
+        <em>{state === "ready" ? "جاهز" : state === "fallback" ? "← الرجالي" : state === "temporary" ? "مؤقت (صور)" : "ناقص"}</em>
       </figcaption>
     </figure>
   );

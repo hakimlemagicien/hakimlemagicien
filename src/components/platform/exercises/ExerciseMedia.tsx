@@ -51,23 +51,31 @@ export function ExerciseMedia({
   femaleStoragePath,
 }: ExerciseMediaProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  // Real-video candidates in order (preferred version first), then the Storage placeholder.
-  //   FEMALE: uploaded female → bundled female → uploaded standard → bundled standard
+  // Real-video candidates in order, then the Storage placeholder.
+  //   FEMALE: uploaded female → uploaded standard → bundled standard → bundled female. The bundled female
+  //   clips are temporary 4-second clips made from photos, so a real men's video beats them (owner request
+  //   2026-12-01: upload once as «فيديو رجالي» and women's programs use it).
   //   STANDARD: uploaded standard → bundled standard (never the female demonstrator — owner rule
   //   2026-11-30: men's programs show men's videos only; without one the still image is shown)
-  const standardStorage = status === "ready" && path ? path : null;
+  const rawStandard = status === "ready" && path ? path : null;
+  // A public «/female/» path here is the temporary clip chosen upstream — keep it as the last resort.
+  const temporaryFemalePath = rawStandard && rawStandard.includes("/female/") ? rawStandard : null;
+  const standardStorage = temporaryFemalePath ? null : rawStandard;
   const id = kind === "exercise" ? (externalId ?? "") : "";
   const female: Array<{ storage?: string | null; url?: string | null }> = [
     { storage: kind === "exercise" ? femaleStoragePath : null },
-    { url: id ? bundledVariantVideoUrl(id, "FEMALE") : null },
   ];
   const standard: Array<{ storage?: string | null; url?: string | null }> = [
     { storage: standardStorage },
     { url: id ? bundledVariantVideoUrl(id, "STANDARD") : null },
   ];
-  const candidates = (preferredVariant === "FEMALE" ? [...female, ...standard] : standard).filter(
-    (c) => c.storage || c.url,
-  );
+  const temporaryFemale: Array<{ storage?: string | null; url?: string | null }> = [
+    { url: id ? bundledVariantVideoUrl(id, "FEMALE") : null },
+    { url: temporaryFemalePath },
+  ];
+  const candidates = (
+    preferredVariant === "FEMALE" ? [...female, ...standard, ...temporaryFemale] : standard
+  ).filter((c) => c.storage || c.url);
   const mediaQuery = useQuery({
     queryKey: [
       "exercise-media",

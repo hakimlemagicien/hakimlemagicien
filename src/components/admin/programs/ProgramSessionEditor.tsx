@@ -947,7 +947,9 @@ function ExercisePicker({
                       </span>
                       <span className="cc-ex-picker__videos">
                         <i data-state={v.male}>رجالي {v.male === "ready" ? "✓" : "✗"}</i>
-                        <i data-state={v.female}>نسائي {v.female === "ready" ? "✓" : v.female === "temporary" ? "مؤقت" : "✗"}</i>
+                        <i data-state={v.female === "ready" ? "ready" : v.male === "ready" ? "fallback" : v.female}>
+                          نسائي {v.female === "ready" ? "✓" : v.male === "ready" ? "← رجالي" : v.female === "temporary" ? "مؤقت" : "✗"}
+                        </i>
                       </span>
                     </button>
                   </li>

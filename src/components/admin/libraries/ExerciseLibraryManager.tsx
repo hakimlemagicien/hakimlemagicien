@@ -30,9 +30,9 @@ import {
   isHomeExercise,
   missingVideoInPrograms,
   programsFor,
+  hasRealVideoFor,
   sortMusclesForLibrary,
   videoStateFor,
-  femaleVideoState,
   maleVideoState,
   type LibraryExercise,
   type LibraryFilters,
@@ -269,7 +269,10 @@ export function ExerciseLibraryManager() {
         >
           <VideoOff aria-hidden />
           <span>
-            <b>{missing.length} تمرين في برامج {filters.gender === "female" ? "النساء" : "الرجال"} بلا فيديو {genderWord} حقيقي</b>
+            <b>
+              {missing.length} تمرين في برامج {filters.gender === "female" ? "النساء" : "الرجال"}{" "}
+              {filters.gender === "female" ? "بلا أي فيديو حقيقي (لا نسائي ولا رجالي)" : "بلا فيديو رجالي حقيقي"}
+            </b>
             <small>الأكثر استخداماً: {missing.slice(0, 3).map((m) => m.name_ar).join("، ")}</small>
           </span>
           <ChevronLeft aria-hidden />
@@ -375,11 +378,11 @@ export function ExerciseLibraryManager() {
   );
 }
 
-const STATE_LABEL: Record<VideoState, string> = { ready: "✓", temporary: "مؤقت", missing: "✗" };
+const STATE_LABEL: Record<VideoState, string> = { ready: "✓", fallback: "← رجالي", temporary: "مؤقت", missing: "✗" };
 
 function VideoBadges({ ex, gender }: { ex: LibraryExercise; gender: LibraryGender }) {
   const male = maleVideoState(ex);
-  const female = femaleVideoState(ex);
+  const female = videoStateFor(ex, "female");
   return (
     <span className="cc-xl-badges">
       <span className="cc-xl-badge" data-state={male} data-current={gender === "male" || undefined}>
@@ -427,7 +430,7 @@ function meta(ex: LibraryExercise): string {
 function ExerciseCard({ ex, gender, media, onOpen }: { ex: LibraryExercise; gender: LibraryGender; media: CardMedia; onOpen: () => void }) {
   const used = programsFor(ex, gender);
   return (
-    <button type="button" className="cc-xl-card" onClick={onOpen} data-missing={videoStateFor(ex, gender) !== "ready" || undefined}>
+    <button type="button" className="cc-xl-card" onClick={onOpen} data-missing={!hasRealVideoFor(ex, gender) || undefined}>
       <span className="cc-xl-card__media">
         <Thumb media={media} name={ex.name_ar} />
         {isHomeExercise(ex) ? (
