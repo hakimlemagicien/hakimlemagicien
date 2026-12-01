@@ -49,7 +49,11 @@ const trainingWs = read("src/components/admin/ClientTrainingWorkspace.tsx");
 const nutritionWs = read("src/components/admin/ClientNutritionWorkspace.tsx");
 const membershipWs = read("src/components/admin/ClientMembershipWorkspace.tsx");
 const confirm = read("src/components/admin/AdminConfirmDialog.tsx");
-const exerciseLib = read("src/components/admin/libraries/ExerciseLibraryManager.tsx");
+// Exercise library redesign (2026-12-01): list + exercise sheet live in separate files.
+const exerciseLib = [
+  read("src/components/admin/libraries/ExerciseLibraryManager.tsx"),
+  read("src/components/admin/libraries/exercise-library/ExerciseDetailSheet.tsx"),
+].join("\n");
 const mealLib = read("src/components/admin/libraries/NutritionLibraryManager.tsx");
 const audit = read("src/routes/admin/audit.tsx");
 const a7Migration = read("supabase/migrations/20260831200000_admin_v1_a7_staff_permissions.sql");

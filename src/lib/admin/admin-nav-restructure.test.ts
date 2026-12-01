@@ -30,7 +30,7 @@ const training = ADMIN_NAV_GROUPS.find((g) => g.id === "training")
   .join(",");
 assert(
   training ===
-    "/admin/templates:البرامج التدريبية,/admin/exercises:مكتبة التمارين,/admin/videos:الفيديوهات المطلوبة",
+    "/admin/templates:البرامج التدريبية,/admin/template-library:مكتبة القوالب,/admin/exercises:مكتبة التمارين,/admin/videos:الفيديوهات المطلوبة",
   "training group",
 );
 

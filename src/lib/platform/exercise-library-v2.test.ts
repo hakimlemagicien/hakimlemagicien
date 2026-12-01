@@ -219,15 +219,20 @@ const sync = readFileSync(join(root, "scripts/sync-exercises.sh"), "utf8");
 assert(sync.includes("must not erase"), "sync cannot wipe populated equipment");
 assert(sync.includes("update_v2_metadata"), "sync can apply V2 metadata without identity fork");
 
-const adminUi = readFileSync(
-  join(root, "src/components/admin/libraries/ExerciseLibraryManager.tsx"),
-  "utf8",
-);
+// Exercise library redesign (2026-12-01): the manager is split into the list + sheets.
+const adminUi = [
+    "src/components/admin/libraries/ExerciseLibraryManager.tsx",
+    "src/components/admin/libraries/exercise-library/ExerciseDetailSheet.tsx",
+    "src/components/admin/libraries/exercise-library/ExerciseAddWizard.tsx",
+    "src/components/admin/libraries/exercise-library/AdvancedFields.tsx",
+    "src/components/admin/libraries/exercise-library/FilterSheet.tsx",
+  ].map((file) => readFileSync(join(root, file), "utf8")).join("\n");
 assert(adminUi.includes("v2_metadata_status"), "admin manager exposes V2 review status");
 assert(
-  adminUi.includes("if (draft.id) return"),
+  adminUi.includes("value={draft.external_id} readOnly"),
   "admin cannot freely edit external_id after create",
 );
+assert(adminUi.includes("suggestAdminExerciseExternalId"), "new exercise id is server-suggested");
 assert(!adminUi.includes("Exercise Library V2 Manager"), "no parallel admin manager");
 
 const player = readFileSync(join(root, "src/hooks/useWorkoutPlayer.ts"), "utf8");

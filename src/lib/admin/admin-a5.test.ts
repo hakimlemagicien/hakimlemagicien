@@ -19,7 +19,13 @@ const trainingOps = readFileSync(resolve(process.cwd(), "src/routes/admin/traini
 const trainingReviews = readFileSync(resolve(process.cwd(), "src/routes/admin/training/reviews.tsx"), "utf8");
 const nutritionOps = readFileSync(resolve(process.cwd(), "src/routes/admin/nutrition/operations.tsx"), "utf8");
 const trainingWorkspace = readFileSync(resolve(process.cwd(), "src/components/admin/ClientTrainingWorkspace.tsx"), "utf8");
-const exerciseLib = readFileSync(resolve(process.cwd(), "src/components/admin/libraries/ExerciseLibraryManager.tsx"), "utf8");
+const exerciseLib = [
+  "src/components/admin/libraries/ExerciseLibraryManager.tsx",
+  "src/components/admin/libraries/exercise-library/ExerciseDetailSheet.tsx",
+  "src/components/admin/libraries/exercise-library/ExerciseAddWizard.tsx",
+  "src/components/admin/libraries/exercise-library/AdvancedFields.tsx",
+  "src/components/admin/libraries/exercise-library/FilterSheet.tsx",
+].map((file) => readFileSync(resolve(process.cwd(), file), "utf8")).join("\n");
 const mealLib = readFileSync(resolve(process.cwd(), "src/components/admin/libraries/NutritionLibraryManager.tsx"), "utf8");
 const matrixSource = readFileSync(resolve(process.cwd(), "src/components/admin/MatrixImpactCard.tsx"), "utf8");
 const core100 = readFileSync(resolve(process.cwd(), "src/lib/platform/strategy-matrix/core-100.ts"), "utf8");
@@ -115,8 +121,9 @@ assert(trainingWorkspace.includes("محرك الاستراتيجية"), "legacy 
 // T26–T28 exercise library
 assert(exerciseLib.includes("LibraryImpactWarningCard"), "exercise warning");
 assert(exerciseLib.includes("detectExerciseSensitiveChanges"), "exercise detect");
-assert(exerciseLib.includes("متاحة في التطبيق"), "app-visible exercise count");
-assert(exerciseLib.includes("countClientVisibleExercises"), "live client exercise count");
+// Redesign 2026-12-01: header shows the live active count; per-gender video gaps replace the Core-100 KPI.
+assert(exerciseLib.includes("تمرين مفعّل"), "active exercise count");
+assert(exerciseLib.includes("missingVideoInPrograms"), "exercises in programs without a real video");
 
 // T31 nutrition operations
 assert(nutritionOps.includes("عمليات التغذية"), "nutrition ops");

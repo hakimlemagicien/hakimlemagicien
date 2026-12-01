@@ -101,22 +101,28 @@ assert(
   "non-Core-100 without storage thumb stays empty until asset created",
 );
 
-const manager = readFileSync(resolve(process.cwd(), "src/components/admin/libraries/ExerciseLibraryManager.tsx"), "utf8");
-assert(manager.includes("resolveAdminExerciseListThumbSrc"), "T11 list thumbnail resolver");
-assert(manager.includes("fetchResolvedExerciseMediaUrl"), "detail preview import");
-assert(manager.includes("ExerciseListThumb"), "T11 list thumbnail component");
+const manager = [
+  "src/components/admin/libraries/ExerciseLibraryManager.tsx",
+  "src/components/admin/libraries/exercise-library/ExerciseDetailSheet.tsx",
+  "src/components/admin/libraries/exercise-library/ExerciseAddWizard.tsx",
+  "src/components/admin/libraries/exercise-library/AdvancedFields.tsx",
+  "src/components/admin/libraries/exercise-library/FilterSheet.tsx",
+].map((file) => readFileSync(resolve(process.cwd(), file), "utf8")).join("\n");
+// Exercise library redesign (owner request 2026-12-01): photo grid / list, gender toggle, filter sheet.
+assert(manager.includes("resolvePreferredExerciseStillThumb"), "T11 list thumbnail resolver (gender-aware still)");
+assert(manager.includes("ExerciseMedia"), "detail preview plays the real videos");
 assert(manager.includes("ExerciseMediaPanel"), "media panel");
-assert(manager.includes("cc-exercise-card"), "T21 mobile card");
-assert(manager.includes("cc-exercise-editor"), "mobile exercise editor opens as a dedicated sheet");
-assert(manager.includes("cc-exercise-editor__mobile-head"), "mobile exercise editor has a visible close header");
-assert(manager.includes("guard(() => setSelectedId(null))"), "mobile editor close keeps the unsaved-change guard");
+assert(manager.includes("cc-xl-card"), "T21 photo card");
+assert(manager.includes("cc-xl-row"), "compact list row");
+assert(manager.includes("ExerciseDetailSheet"), "exercise opens as a dedicated sheet");
+assert(manager.includes("خروج بدون حفظ"), "closing the exercise sheet keeps the unsaved-change guard");
 assert(!manager.includes("htmlFor=\"video_path\""), "T22 no manual video path field");
-assert(manager.includes("debouncedQuery"), "T18 search preserved");
-assert(manager.includes("p_muscle") || manager.includes("muscle:"), "T19 filters preserved");
-assert(manager.includes("AdminPagination"), "T20 pagination preserved");
-assert(manager.includes("القالب المنشور"), "published program template filter");
-assert(manager.includes("بنات فقط"), "female exercise filter");
-assert(manager.includes("ذكور / قياسي فقط"), "standard exercise filter");
+assert(manager.includes("بحث التمارين"), "T18 search preserved");
+assert(manager.includes("\"muscles\"") && manager.includes("\"difficulties\"") && manager.includes("\"equipment\""), "T19 filters preserved");
+assert(manager.includes("عرض المزيد"), "T20 long results load progressively");
+assert(manager.includes("مستخدم في برامج"), "filter: used in published programs");
+assert(manager.includes("\"female\"") && manager.includes("نساء"), "female (women) toggle");
+assert(manager.includes("رجال"), "standard (men) toggle");
 assert(manager.includes("suggestAdminExerciseExternalId"), "new exercise id is server-suggested");
 
 const panel = readFileSync(resolve(process.cwd(), "src/components/admin/libraries/ExerciseMediaPanel.tsx"), "utf8");

@@ -1,1049 +1,461 @@
-import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import {
-  AdminConceptKpiRow,
-  AdminEmptyState,
-  AdminErrorState,
-  AdminPageHeader,
-  AdminSearchInput,
-  AdminTable,
-} from "@/components/admin/AdminPage";
-import { AdminFilterBar, AdminSkeletonRows, type AdminConfirmRequest } from "@/components/admin/AdminConfirmDialog";
-import {
-  AdminEditorToolbar,
-  AdminField,
-  AdminLibraryDialogs,
-  AdminLibraryLayout,
-  AdminLibraryStatusBadge,
-  AdminPagination,
-  AdminPreview,
-  AdminSaveState,
-  AdminSelect,
-  AdminTextInput,
-  AdminTextarea,
-  firstFieldError,
-  useDebouncedValue,
-  useUnsavedNavigation,
-} from "@/components/admin/AdminLibraryKit";
-import {
-  ADMIN_LIBRARY_PAGE_SIZE,
-  EXERCISE_DIFFICULTIES,
-  EXERCISE_TYPES,
-  canActivateExercise,
-  csvToList,
-  exerciseStatusLabel,
-  listToCsv,
-  translateLibraryError,
-  validateExerciseDraft,
-  validateExerciseV2Draft,
-  type LibrarySaveState,
-} from "@/lib/admin/admin-libraries";
-import {
-  COMPLEXITY_LEVELS,
-  EQUIPMENT_STATES,
-  EXECUTION_SIDES,
-  LOADING_TYPES,
-  MECHANICS,
-  MOVEMENT_ROLES,
-  PRESCRIPTION_MODES,
-  V2_METADATA_STATUSES,
-} from "@/lib/platform/exercise-library-v2";
-import {
-  countClientVisibleExercises,
-  emptyExerciseDraft,
-  fetchExerciseFilterOptions,
-  getAdminExercise,
-  listAdminExercises,
-  saveAdminExercise,
-  setAdminExerciseActive,
-  suggestAdminExerciseExternalId,
-  type AdminExerciseDetail,
-  type AdminExerciseFilterOptions,
-  type AdminExerciseListItem,
-} from "@/lib/admin/admin-exercises-api";
-import { listAdminProgramTemplates, type AdminProgramListItem } from "@/lib/admin/admin-programs-api";
-import { preferredMediaVariantFromTemplateMetadata } from "@/lib/platform/exercise-media-variants";
-import type { ExerciseMediaVariant } from "@/lib/platform/exercise-media-variants";
-import { formatAdminDate } from "@/lib/admin/admin-status";
-import { CORE_100_EXERCISE_COUNT } from "@/lib/platform/content/core-100-exercise-media";
-import { ExerciseListThumb } from "@/components/admin/libraries/ExerciseListThumb";
-import { ExerciseMediaPanel } from "@/components/admin/libraries/ExerciseMediaPanel";
-import {
-  fetchExerciseThumbnailUrls,
-  resolveAdminExerciseListThumbSrc,
-  resolveAdminExerciseListVideoSrc,
-  videoStatusLabel,
-} from "@/lib/admin/admin-exercise-media";
-import { fetchResolvedExerciseMediaUrl } from "@/lib/platform/exercise-media";
-import { exerciseHasRealMotionVideo } from "@/lib/platform/exercise-real-motion-video";
+  ChevronLeft,
+  Home,
+  ImageOff,
+  LayoutGrid,
+  List,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  VideoOff,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AdminErrorState } from "@/components/admin/AdminPage";
 import { useCanAdmin } from "@/components/admin/StaffPermissionsContext";
-import { detectExerciseSensitiveChanges } from "@/lib/admin/admin-library-safety";
-import { LibraryImpactWarningCard } from "@/components/admin/LibraryImpactWarningCard";
-import type { LibraryImpactWarning } from "@/lib/admin/admin-library-safety";
+import { fetchExerciseFilterOptions } from "@/lib/admin/admin-exercises-api";
+import { fetchExerciseThumbnailUrls } from "@/lib/admin/admin-exercise-media";
+import { translateLibraryError } from "@/lib/admin/admin-libraries";
+import {
+  DIFFICULTY_LABEL_AR,
+  EMPTY_LIBRARY_FILTERS,
+  TYPE_LABEL_AR,
+  activeFilterCount,
+  equipmentLabelAr,
+  fetchExerciseLibraryIndex,
+  filterLibrary,
+  groupLibrarySections,
+  isHomeExercise,
+  missingVideoInPrograms,
+  programsFor,
+  sortMusclesForLibrary,
+  videoStateFor,
+  femaleVideoState,
+  maleVideoState,
+  type LibraryExercise,
+  type LibraryFilters,
+  type LibraryGender,
+  type VideoState,
+} from "@/lib/admin/exercise-library-index";
+import { resolvePreferredExerciseStillThumb } from "@/lib/platform/exercise-media-variants/still-thumb";
+import { bundledVariantVideoUrl } from "@/lib/platform/exercise-real-motion-video";
+import { ExerciseAddWizard } from "./exercise-library/ExerciseAddWizard";
+import { ExerciseDetailSheet } from "./exercise-library/ExerciseDetailSheet";
+import { FilterSheet } from "./exercise-library/FilterSheet";
+
+/**
+ * Exercise library — phone-first redesign (owner request 2026-12-01, design B + photo grid):
+ * search, gender toggle, quick chips (home / gym / no video), a filter sheet (muscle, difficulty, equipment,
+ * type, status), sections by muscle, photo grid or compact list, men/women video badges, an exercise page
+ * with both videos on top and folded settings, and a 4-step guided "add exercise" that derives the
+ * technical fields so the program engine always recognises a new exercise.
+ */
+
+const PAGE = 48;
+const PREFS_KEY = "cc-exercise-library-prefs";
+
+function readPrefs(): { view: "grid" | "list"; gender: LibraryGender } {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<{ view: string; gender: string }>;
+    return {
+      view: raw.view === "list" ? "list" : "grid",
+      gender: raw.gender === "female" ? "female" : "male",
+    };
+  } catch {
+    return { view: "grid", gender: "male" };
+  }
+}
 
 export function ExerciseLibraryManager() {
-  const [query, setQuery] = useState("");
-  const debouncedQuery = useDebouncedValue(query);
-  const [muscle, setMuscle] = useState("");
-  const [equipment, setEquipment] = useState("");
-  const [difficulty, setDifficulty] = useState("");
-  const [type, setType] = useState("");
-  const [active, setActive] = useState("");
-  const [mediaStatus, setMediaStatus] = useState("");
-  const [launchOnly, setLaunchOnly] = useState(false);
-  const [templateId, setTemplateId] = useState("");
-  const [mediaVariant, setMediaVariant] = useState<"" | ExerciseMediaVariant>("");
-  const [publishedTemplates, setPublishedTemplates] = useState<AdminProgramListItem[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [rows, setRows] = useState<AdminExerciseListItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const prefs = useMemo(readPrefs, []);
+  const [rows, setRows] = useState<LibraryExercise[]>([]);
   const [loading, setLoading] = useState(true);
-  const [appAvailable, setAppAvailable] = useState<number | null>(null);
-  const [appCountVersion, setAppCountVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [options, setOptions] = useState<AdminExerciseFilterOptions>({ muscles: [], equipment: [] });
-  const [selectedId, setSelectedId] = useState<string | "new" | null>(null);
-  const [draft, setDraft] = useState<ReturnType<typeof emptyExerciseDraft> | AdminExerciseDetail | null>(null);
-  const [baseline, setBaseline] = useState("");
-  const [saveState, setSaveState] = useState<LibrarySaveState>("saved");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [confirm, setConfirm] = useState<AdminConfirmRequest | null>(null);
-  const [pendingImpact, setPendingImpact] = useState<LibraryImpactWarning | null>(null);
-  const [idSuggestion, setIdSuggestion] = useState("");
-  const [idSuggesting, setIdSuggesting] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
-  const [thumbsLoading, setThumbsLoading] = useState(false);
-  const canUploadMedia = useCanAdmin("exercise.content_edit");
-  const dirty = Boolean(draft && JSON.stringify(draft) !== baseline);
-  const guard = useUnsavedNavigation(dirty, setConfirm);
+  const [muscles, setMuscles] = useState<Array<{ id: string; code: string; name_ar: string }>>([]);
+  const [filters, setFilters] = useState<LibraryFilters>({ ...EMPTY_LIBRARY_FILTERS, gender: prefs.gender });
+  const [view, setView] = useState<"grid" | "list">(prefs.view);
+  const [limit, setLimit] = useState(PAGE);
+  const [sheet, setSheet] = useState<null | "filters" | "add" | { id: string }>(null);
+  const [signed, setSigned] = useState<Record<string, string>>({});
+  const canEdit = useCanAdmin("exercise.content_edit");
 
-  useEffect(() => {
-    void fetchExerciseFilterOptions()
-      .then(setOptions)
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    void listAdminProgramTemplates({ status: "published", limit: 50 })
-      .then((result) => setPublishedTemplates(result.rows))
-      .catch(() => setPublishedTemplates([]));
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    void listAdminExercises({
-      query: debouncedQuery,
-      muscle: muscle || null,
-      equipment: equipment || null,
-      difficulty: difficulty || null,
-      type: type || null,
-      active: active === "" ? null : active === "active",
-      mediaStatus: mediaStatus || null,
-      launchOnly,
-      templateId: templateId || null,
-      mediaVariant: mediaVariant || null,
-      offset,
-    })
-      .then((result) => {
-        if (cancelled) return;
-        setRows(result.rows);
-        setTotal(result.totalCount);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(translateLibraryError(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [debouncedQuery, muscle, equipment, difficulty, type, active, mediaStatus, launchOnly, templateId, mediaVariant, offset]);
+    return fetchExerciseLibraryIndex()
+      .then(setRows)
+      .catch((err) => setError(translateLibraryError(err)))
+      .finally(() => setLoading(false));
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void countClientVisibleExercises()
-      .then((count) => {
-        if (!cancelled) setAppAvailable(count);
-      })
-      .catch(() => {
-        if (!cancelled) setAppAvailable(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [appCountVersion]);
+    void load();
+    void fetchExerciseFilterOptions()
+      .then((o) => setMuscles(o.muscles.map((m) => ({ id: m.id, code: m.code, name_ar: m.name_ar }))))
+      .catch(() => undefined);
+  }, [load]);
 
   useEffect(() => {
-    let cancelled = false;
-    const paths = rows.flatMap((row) => [row.thumbnail_path, row.video_path]);
-    if (!paths.some(Boolean)) {
-      setThumbUrls({});
-      setThumbsLoading(false);
-      return;
-    }
-    setThumbsLoading(true);
-    void fetchExerciseThumbnailUrls(paths)
-      .then((map) => {
-        if (!cancelled) setThumbUrls(map);
-      })
-      .finally(() => {
-        if (!cancelled) setThumbsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [rows]);
-
-  const openItem = (id: string | "new") => {
-    guard(() => {
-      setSelectedId(id);
-    });
-  };
-
-  useEffect(() => {
-    if (selectedId == null) {
-      setDraft(null);
-      return;
-    }
-    if (selectedId === "new") {
-      const next = emptyExerciseDraft(options.muscles[0]?.id ?? "");
-      setDraft(next);
-      setBaseline(JSON.stringify(next));
-      setSaveState("saved");
-      setFieldErrors({});
-      return;
-    }
-    let cancelled = false;
-    void getAdminExercise(selectedId)
-      .then((item) => {
-        if (cancelled) return;
-        setDraft(item);
-        setBaseline(JSON.stringify(item));
-        setSaveState("saved");
-        setFieldErrors({});
-      })
-      .catch((err) => setError(translateLibraryError(err)));
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedId]);
-
-  useEffect(() => {
-    if (!draft || draft.id || !draft.muscle_group_id) {
-      setIdSuggestion("");
-      return;
-    }
-    let cancelled = false;
-    setIdSuggesting(true);
-    void suggestAdminExerciseExternalId(draft.muscle_group_id)
-      .then((suggestion) => {
-        if (cancelled) return;
-        setIdSuggestion(suggestion);
-        setDraft((current) => current && !current.id ? { ...current, external_id: suggestion } : current);
-      })
-      .catch(() => { if (!cancelled) setIdSuggestion(""); })
-      .finally(() => { if (!cancelled) setIdSuggesting(false); });
-    return () => { cancelled = true; };
-  }, [draft?.id, draft?.muscle_group_id]);
-
-  const selectedTemplate = useMemo(
-    () => publishedTemplates.find((template) => template.id === templateId) ?? null,
-    [publishedTemplates, templateId],
-  );
-  const activeMediaVariant: ExerciseMediaVariant = mediaVariant ||
-    (selectedTemplate ? preferredMediaVariantFromTemplateMetadata(selectedTemplate.metadata) : "STANDARD");
-
-  useEffect(() => {
-    if (!draft?.thumbnail_path && !draft?.video_path) {
-      setPreviewUrl(null);
-      return;
-    }
-    let cancelled = false;
-    void fetchResolvedExerciseMediaUrl({
-      status: (draft.video_status as "placeholder" | "ready" | "missing") ?? "placeholder",
-      path: draft.thumbnail_path || draft.video_path,
-      kind: "exercise",
-    })
-      .then((url) => {
-        if (!cancelled) setPreviewUrl(url);
-      })
-      .catch(() => {
-        if (!cancelled) setPreviewUrl(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [draft?.thumbnail_path, draft?.video_path, draft?.video_status]);
-
-  useEffect(() => {
-    if (draft && JSON.stringify(draft) !== baseline) setSaveState("unsaved");
-  }, [draft, baseline]);
-
-  const selectedRow = useMemo(
-    () => rows.find((row) => row.id === selectedId) ?? null,
-    [rows, selectedId],
-  );
-
-  const commitSave = async () => {
-    if (!draft) return;
-    const errors = {
-      ...validateExerciseDraft({
-        external_id: draft.external_id,
-        name_ar: draft.name_ar,
-        name_en: draft.name_en,
-        muscle_group_id: draft.muscle_group_id,
-        exercise_type: draft.exercise_type,
-        difficulty: draft.difficulty,
-        duration_seconds: Number(draft.duration_seconds),
-      }),
-      ...validateExerciseV2Draft({
-        v2_metadata_status: draft.v2_metadata_status,
-        primary_muscle_canonical: draft.primary_muscle_canonical,
-        primary_movement_role: draft.primary_movement_role,
-        equipment_state: draft.equipment_state,
-        required_equipment: draft.required_equipment,
-        mechanics: draft.mechanics,
-        is_bodyweight: draft.is_bodyweight,
-        is_unilateral: draft.is_unilateral,
-        prescription_mode: draft.prescription_mode,
-        supports_timed_prescription: draft.supports_timed_prescription,
-      }),
-    };
-    setFieldErrors(errors);
-    if (Object.keys(errors).length) {
-      setSaveState("failed");
-      return;
-    }
-    setSaveState("saving");
     try {
-      const saved = await saveAdminExercise(
-        {
-          id: draft.id || null,
-          external_id: draft.external_id || null,
-          slug: draft.slug || null,
-          name_ar: draft.name_ar,
-          name_en: draft.name_en,
-          muscle_group_id: draft.muscle_group_id,
-          equipment: draft.equipment,
-          difficulty: draft.difficulty,
-          exercise_type: draft.exercise_type,
-          primary_muscle: draft.primary_muscle,
-          secondary_muscles: draft.secondary_muscles,
-          coach_notes: draft.coach_notes,
-          duration_seconds: Number(draft.duration_seconds),
-          youtube_url: draft.youtube_url,
-          video_path: draft.video_path,
-          instructions_video_path: draft.instructions_video_path,
-          thumbnail_path: draft.thumbnail_path,
-          video_status: draft.video_status,
-          instructions_status: draft.instructions_status,
-          sort_order: draft.sort_order,
-          v2_metadata_status: draft.v2_metadata_status,
-          primary_muscle_canonical: draft.primary_muscle_canonical,
-          secondary_muscles_canonical: draft.secondary_muscles_canonical,
-          primary_movement_role: draft.primary_movement_role,
-          secondary_movement_roles: draft.secondary_movement_roles,
-          substitution_group: draft.substitution_group,
-          mechanics: draft.mechanics,
-          loading_type: draft.loading_type,
-          required_equipment: draft.required_equipment,
-          equipment_state: draft.equipment_state,
-          location_compatibility: draft.location_compatibility,
-          is_bodyweight: draft.is_bodyweight,
-          is_unilateral: draft.is_unilateral,
-          execution_sides: draft.execution_sides,
-          supports_timed_prescription: draft.supports_timed_prescription,
-          prescription_mode: draft.prescription_mode,
-          conditioning_class: draft.conditioning_class,
-          complexity: draft.complexity,
-          beginner_eligible: draft.beginner_eligible,
-        },
-        draft.updated_at,
-      );
-      setDraft(saved);
-      setBaseline(JSON.stringify(saved));
-      setSelectedId(saved.id);
-      setSaveState("saved");
-      setOffset(0);
-      const result = await listAdminExercises({
-        query: debouncedQuery,
-        muscle: muscle || null,
-        equipment: equipment || null,
-        difficulty: difficulty || null,
-        type: type || null,
-        active: active === "" ? null : active === "active",
-        mediaStatus: mediaStatus || null,
-        launchOnly,
-        templateId: templateId || null,
-        mediaVariant: mediaVariant || null,
-        offset: 0,
-      });
-      setRows(result.rows);
-      setTotal(result.totalCount);
-      setAppCountVersion((version) => version + 1);
-    } catch (err) {
-      setSaveState("failed");
-      setError(translateLibraryError(err));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ view, gender: filters.gender }));
+    } catch {
+      // private mode — preference simply not remembered
     }
+  }, [view, filters.gender]);
+
+  const update = (next: LibraryFilters) => {
+    setFilters(next);
+    setLimit(PAGE);
   };
 
-  const save = async (skipImpactCheck = false) => {
-    if (!skipImpactCheck && baseline && draft) {
-      try {
-        const before = JSON.parse(baseline) as Record<string, unknown>;
-        const warning = detectExerciseSensitiveChanges(before, draft as Record<string, unknown>);
-        if (warning) {
-          setPendingImpact(warning);
-          return;
-        }
-      } catch {
-        // baseline parse failure — proceed with save
-      }
-    }
-    setPendingImpact(null);
-    await commitSave();
-  };
+  const results = useMemo(() => filterLibrary(rows, filters), [rows, filters]);
+  const visible = useMemo(() => results.slice(0, limit), [results, limit]);
+  const sections = useMemo(() => groupLibrarySections(visible), [visible]);
+  const missing = useMemo(() => missingVideoInPrograms(rows, filters.gender), [rows, filters.gender]);
+  const muscleOrder = useMemo(() => {
+    const present = new Set(rows.map((r) => r.muscle_code));
+    const order = sortMusclesForLibrary(muscles.map((m) => m.code));
+    return muscles.filter((m) => present.has(m.code)).sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
+  }, [muscles, rows]);
+  const muscleName = useMemo(() => new Map(muscles.map((m) => [m.code, m.name_ar])), [muscles]);
+  const variant = filters.gender === "female" ? "FEMALE" : "STANDARD";
 
-  const archive = (makeActive: boolean) => {
-    if (!draft?.id) return;
-    if (!makeActive && !canActivateExercise(draft) && makeActive) return;
-    setConfirm({
-      title: makeActive ? "تفعيل التمرين" : "أرشفة التمرين",
-      body: makeActive
-        ? "سيظهر التمرين للعملاء في المكتبة النشطة."
-        : "سيختفي التمرين من المكتبة النشطة. البرامج والسجلات التاريخية تبقى. لا حذف نهائي.",
-      confirmLabel: makeActive ? "تفعيل" : "أرشفة",
-      tone: makeActive ? "primary" : "danger",
-      onConfirm: () => {
-        void setAdminExerciseActive(draft.id, makeActive)
-          .then((saved) => {
-            setSaveState("saved");
-            setAppCountVersion((version) => version + 1);
-          })
-          .catch((err) => setError(translateLibraryError(err)));
-      },
+  const stillFor = useCallback(
+    (ex: LibraryExercise) =>
+      resolvePreferredExerciseStillThumb({
+        externalId: ex.external_id,
+        preferredVariant: variant,
+        metadata: { media_variants: ex.media_variants },
+      }),
+    [variant],
+  );
+
+  // Cards without a bundled still: sign the uploaded thumbnail / videos (first frame is used as the picture).
+  useEffect(() => {
+    const paths = visible
+      .filter((ex) => !stillFor(ex))
+      .flatMap((ex) => [ex.thumbnail_path, ex.video_status === "ready" ? ex.video_path : null, ex.female_video_path])
+      .filter((p): p is string => Boolean(p) && !signed[p as string]);
+    if (!paths.length) return;
+    let cancelled = false;
+    void fetchExerciseThumbnailUrls(paths).then((map) => {
+      if (!cancelled) setSigned((cur) => ({ ...cur, ...map }));
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, stillFor, signed]);
+
+  const pills: Array<{ key: string; label: string; remove: () => void }> = [
+    ...filters.muscles.map((v) => ({ key: `m:${v}`, label: muscleName.get(v) ?? v, remove: () => update({ ...filters, muscles: filters.muscles.filter((x) => x !== v) }) })),
+    ...filters.difficulties.map((v) => ({ key: `d:${v}`, label: DIFFICULTY_LABEL_AR[v] ?? v, remove: () => update({ ...filters, difficulties: filters.difficulties.filter((x) => x !== v) }) })),
+    ...filters.equipment.map((v) => ({ key: `e:${v}`, label: equipmentLabelAr(v), remove: () => update({ ...filters, equipment: filters.equipment.filter((x) => x !== v) }) })),
+    ...filters.types.map((v) => ({ key: `t:${v}`, label: TYPE_LABEL_AR[v] ?? v, remove: () => update({ ...filters, types: filters.types.filter((x) => x !== v) }) })),
+    ...(filters.status !== "active"
+      ? [{ key: "s", label: filters.status === "archived" ? "مسودة / مؤرشف" : "كل الحالات", remove: () => update({ ...filters, status: "active" }) }]
+      : []),
+    ...(filters.inPrograms ? [{ key: "p", label: "مستخدم في البرامج", remove: () => update({ ...filters, inPrograms: false }) }] : []),
+  ];
+
+  const mediaFor = (ex: LibraryExercise): CardMedia => {
+    const still = stillFor(ex) ?? (ex.thumbnail_path ? signed[ex.thumbnail_path] : null) ?? null;
+    if (still) return { still, video: null, otherGender: null };
+    const male = (ex.video_status === "ready" && ex.video_path ? signed[ex.video_path] : null) ?? bundledVariantVideoUrl(ex.external_id, "STANDARD");
+    const female = (ex.female_video_path ? signed[ex.female_video_path] : null) ?? bundledVariantVideoUrl(ex.external_id, "FEMALE");
+    if (filters.gender === "female") return { still: null, video: female ?? male, otherGender: !female && male ? "رجالية" : null };
+    return { still: null, video: male ?? female, otherGender: !male && female ? "نسائية" : null };
   };
+
+  const openId = sheet && typeof sheet === "object" ? sheet.id : null;
+  const openRow = openId ? (rows.find((r) => r.id === openId) ?? null) : null;
+  const genderWord = filters.gender === "female" ? "نسائي" : "رجالي";
 
   return (
-    <>
-      <AdminPageHeader
-        kicker="التدريب"
-        title="مكتبة التمارين"
-        subtitle="مكتبة التمارين — تعديل التعريف قد يؤثر على محرك الاستراتيجية. لا يُعاد كتابة برامج العملاء تلقائيًا."
-        actions={
-          <button type="button" className="cc-btn cc-btn--primary" onClick={() => openItem("new")}>
-            تمرين جديد
+    <div dir="rtl" className="cc-focus-clients cc-xl" style={{ gridColumn: "1 / -1" }}>
+      <header className="cc-focus-clients__head">
+        <div className="min-w-0 flex-1">
+          <h1>مكتبة التمارين</h1>
+          <p>{rows.filter((r) => r.is_active).length} تمرين مفعّل · ابحث، فلتر، وافتح أي تمرين لتعديله.</p>
+        </div>
+        <button type="button" className="cc-focus-inbox__icon" onClick={() => void load()} aria-label="تحديث">
+          <RefreshCw className={loading ? "cc-spin-icon" : undefined} aria-hidden />
+        </button>
+      </header>
+
+      {canEdit ? (
+        <button type="button" className="cc-xl-add" onClick={() => setSheet("add")}>
+          <Plus aria-hidden />
+          <span>
+            <b>إضافة تمرين جديد</b>
+            <small>4 خطوات بسيطة — النظام يضبط الباقي تلقائياً</small>
+          </span>
+        </button>
+      ) : null}
+
+      <div className="cc-xl-seg cc-xl-gender" role="group" aria-label="الجنس">
+        {(["male", "female"] as const).map((g) => (
+          <button key={g} type="button" className={filters.gender === g ? "is-on" : ""} onClick={() => update({ ...filters, gender: g })}>
+            {g === "male" ? "رجال" : "نساء"}
           </button>
-        }
-      />
-      <AdminConceptKpiRow
-        loading={loading && appAvailable == null}
-        metrics={[
-          {
-            id: "exercises",
-            label: "التمارين",
-            value: total.toLocaleString("ar-AE"),
-            hint: "في المكتبة حسب التصفية",
-            tone: total > 0 ? "positive" : "neutral",
-          },
-          {
-            id: "app_available",
-            label: "متاحة في التطبيق",
-            value: appAvailable == null ? "—" : appAvailable.toLocaleString("ar-AE"),
-            hint: `تمارين Core 100 النشطة الآن — من أصل ${CORE_100_EXERCISE_COUNT}`,
-            tone: appAvailable && appAvailable > 0 ? "positive" : appAvailable == null ? "unavailable" : "neutral",
-          },
-          {
-            id: "page",
-            label: "في هذه الصفحة",
-            value: rows.length.toLocaleString("ar-AE"),
-            hint: "نتائج البحث الحالية",
-          },
-          {
-            id: "muscle",
-            label: "تصفية العضلة",
-            value: muscle ? "مفعّلة" : "الكل",
-            hint: "بدون عدّاد وهمي للمجموعات",
-          },
-        ]}
-      />
-      <AdminLibraryLayout
-        list={
-          <>
-            <AdminSearchInput value={query} onChange={setQuery} placeholder="اسم عربي / إنجليزي / المعرّف" label="بحث التمارين" />
-            <div className="cc-exercise-scope-note">
-              <strong>نطاق الوسائط الحالي: {activeMediaVariant === "FEMALE" ? "بنات" : "ذكور / قياسي"}</strong>
-              <span>{selectedTemplate ? `القالب: ${selectedTemplate.name_ar} · V${selectedTemplate.version}` : "اختر قالبًا منشورًا لرؤية تمارينه فقط، أو اختر الجنس لعرض تمارين تلك الفئة."}</span>
-            </div>
-            <AdminFilterBar>
-              <label className="cc-filter">
-                القالب المنشور
-                <select value={templateId} onChange={(event) => {
-                  const nextId = event.target.value;
-                  setTemplateId(nextId);
-                  const template = publishedTemplates.find((item) => item.id === nextId);
-                  if (template) setMediaVariant(preferredMediaVariantFromTemplateMetadata(template.metadata));
-                  setOffset(0);
-                }}>
-                  <option value="">كل القوالب المنشورة</option>
-                  {publishedTemplates.map((template) => (
-                    <option key={template.id} value={template.id}>{template.name_ar} · V{template.version} · {template.days_per_week} أيام</option>
-                  ))}
-                </select>
-              </label>
-              <label className="cc-filter">
-                الجنس / نسخة الوسائط
-                <select value={mediaVariant} onChange={(event) => { setMediaVariant(event.target.value as "" | ExerciseMediaVariant); setOffset(0); }}>
-                  <option value="">الكل</option>
-                  <option value="FEMALE">بنات فقط</option>
-                  <option value="STANDARD">ذكور / قياسي فقط</option>
-                </select>
-              </label>
-              <label className="cc-filter">
-                العضلة
-                <select value={muscle} onChange={(event) => { setMuscle(event.target.value); setOffset(0); }}>
-                  <option value="">الكل</option>
-                  {options.muscles.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name_ar}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {options.equipment.length > 0 ? (
-                <label className="cc-filter">
-                  المعدات
-                  <select value={equipment} onChange={(event) => { setEquipment(event.target.value); setOffset(0); }}>
-                    <option value="">الكل</option>
-                    {options.equipment.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              <label className="cc-filter">
-                الصعوبة
-                <select value={difficulty} onChange={(event) => { setDifficulty(event.target.value); setOffset(0); }}>
-                  <option value="">الكل</option>
-                  {EXERCISE_DIFFICULTIES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="cc-filter">
-                النوع
-                <select value={type} onChange={(event) => { setType(event.target.value); setOffset(0); }}>
-                  <option value="">الكل</option>
-                  {EXERCISE_TYPES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="cc-filter">
-                الحالة
-                <select value={active} onChange={(event) => { setActive(event.target.value); setOffset(0); }}>
-                  <option value="">الكل</option>
-                  <option value="active">نشط</option>
-                  <option value="archived">مؤرشف</option>
-                </select>
-              </label>
-              <label className="cc-filter">
-                حالة الوسائط
-                <select value={mediaStatus} onChange={(event) => { setMediaStatus(event.target.value); setOffset(0); }}>
-                  <option value="">الكل</option>
-                  {['READY','VIDEO_MISSING','IMAGE_MISSING','THUMBNAIL_MISSING','PLACEHOLDER','NEEDS_REVIEW'].map((status) => <option key={status} value={status}>{status}</option>)}
-                </select>
-              </label>
-              <label className="cc-filter cc-filter--toggle">
-                <input type="checkbox" checked={launchOnly} onChange={(event) => { setLaunchOnly(event.target.checked); setOffset(0); }} />
-                تمارين الإطلاق فقط
-              </label>
-            </AdminFilterBar>
-            {error ? <AdminErrorState message={error} onRetry={() => setOffset(0)} /> : null}
-            {loading ? (
-              <AdminSkeletonRows rows={8} />
-            ) : rows.length === 0 ? (
-              <AdminEmptyState title="لا تمارين مطابقة" body="غيّر البحث أو أضف تمريناً جديداً." />
-            ) : (
-              <>
-              <AdminTable className="cc-table-wrap--desktop cc-exercise-table">
-                <thead>
-                  <tr>
-                    <th>الصورة</th>
-                    <th>التمرين</th>
-                    <th>العضلة</th>
-                    <th>المعدات</th>
-                    <th>الصعوبة</th>
-                    <th>الفيديو</th>
-                    <th>الحالة</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={row.id === selectedId ? "is-selected" : undefined}
-                      onClick={() => openItem(row.id)}
-                    >
-                      <td>
-                        <ExerciseListThumb
-                          name={row.name_ar || row.name_en}
-                          videoSrc={resolveAdminExerciseListVideoSrc({ externalId: row.external_id, videoPath: row.video_path, videoStatus: row.video_status, signedUrls: thumbUrls, mediaVariant: activeMediaVariant, bundledVideoAvailable: activeMediaVariant === "STANDARD" && exerciseHasRealMotionVideo({ externalId: row.external_id, videoStatus: row.video_status }) })}
-                          src={resolveAdminExerciseListThumbSrc({
-                            externalId: row.external_id,
-                            thumbnailPath: row.thumbnail_path,
-                            signedUrls: thumbUrls,
-                            storageFetchDone: !thumbsLoading,
-                            videoAvailable: Boolean(resolveAdminExerciseListVideoSrc({ externalId: row.external_id, videoPath: row.video_path, videoStatus: row.video_status, signedUrls: thumbUrls, mediaVariant: activeMediaVariant, bundledVideoAvailable: activeMediaVariant === "STANDARD" && exerciseHasRealMotionVideo({ externalId: row.external_id, videoStatus: row.video_status }) })),
-                          })}
-                          loading={
-                            Boolean(row.thumbnail_path || row.video_path) &&
-                            thumbsLoading &&
-                            !thumbUrls[row.thumbnail_path ?? ""] &&
-                            !thumbUrls[row.video_path ?? ""]
-                          }
-                        />
-                      </td>
-                      <td>
-                        <button type="button" className="cc-row-btn" onClick={() => openItem(row.id)}>
-                          {row.external_id}
-                        </button>
-                        <div>{row.name_ar}</div>
-                        <div className="cc-muted" dir="ltr">{row.name_en}</div>
-                      </td>
-                      <td>{row.muscle_group_name_ar || row.primary_muscle || "—"}</td>
-                      <td>{row.equipment || "—"}</td>
-                      <td>{row.difficulty || "—"}</td>
-                      <td>{row.media_readiness ?? videoStatusLabel(row.video_status)}</td>
-                      <td>
-                        <AdminLibraryStatusBadge
-                          status={row.is_active ? "active" : "archived"}
-                          label={exerciseStatusLabel(row.is_active)}
-                        />
-                      </td>
-                      <td>
-                        <button type="button" className="cc-btn cc-btn--ghost cc-btn--compact" onClick={() => openItem(row.id)}>
-                          فتح
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </AdminTable>
-              <div className="cc-mobile-cards cc-exercise-card-list">
-                {rows.map((row) => (
-                  <button key={row.id} type="button" className="cc-exercise-card" onClick={() => openItem(row.id)}>
-                    <ExerciseListThumb
-                      name={row.name_ar || row.name_en}
-                      videoSrc={resolveAdminExerciseListVideoSrc({ externalId: row.external_id, videoPath: row.video_path, videoStatus: row.video_status, signedUrls: thumbUrls, mediaVariant: activeMediaVariant, bundledVideoAvailable: activeMediaVariant === "STANDARD" && exerciseHasRealMotionVideo({ externalId: row.external_id, videoStatus: row.video_status }) })}
-                      src={resolveAdminExerciseListThumbSrc({
-                        externalId: row.external_id,
-                        thumbnailPath: row.thumbnail_path,
-                        signedUrls: thumbUrls,
-                        storageFetchDone: !thumbsLoading,
-                        videoAvailable: Boolean(resolveAdminExerciseListVideoSrc({ externalId: row.external_id, videoPath: row.video_path, videoStatus: row.video_status, signedUrls: thumbUrls, mediaVariant: activeMediaVariant, bundledVideoAvailable: activeMediaVariant === "STANDARD" && exerciseHasRealMotionVideo({ externalId: row.external_id, videoStatus: row.video_status }) })),
-                      })}
-                      loading={
-                        Boolean(row.thumbnail_path || row.video_path) &&
-                        thumbsLoading &&
-                        !thumbUrls[row.thumbnail_path ?? ""] &&
-                        !thumbUrls[row.video_path ?? ""]
-                      }
-                    />
-                    <span className="cc-exercise-card__body">
-                      <strong>{row.external_id}</strong>
-                      <span>{row.name_ar}</span>
-                      <span className="cc-muted">{row.media_readiness ?? videoStatusLabel(row.video_status)}</span>
-                    </span>
-                  </button>
+        ))}
+      </div>
+
+      <div className="cc-xl-searchbar">
+        <label className="cc-xl-search">
+          <Search aria-hidden />
+          <input
+            type="search"
+            value={filters.query}
+            placeholder="ابحث: سكوات، WU-003، lunge…"
+            aria-label="بحث التمارين"
+            onChange={(e) => update({ ...filters, query: e.target.value })}
+          />
+          {filters.query ? (
+            <button type="button" aria-label="مسح البحث" onClick={() => update({ ...filters, query: "" })}>
+              <X aria-hidden />
+            </button>
+          ) : null}
+        </label>
+        <button type="button" className={`cc-xl-filter-btn${activeFilterCount(filters) ? " is-on" : ""}`} onClick={() => setSheet("filters")}>
+          <SlidersHorizontal aria-hidden />
+          فلترة{activeFilterCount(filters) ? ` (${activeFilterCount(filters)})` : ""}
+        </button>
+      </div>
+
+      <div className="cc-xl-chips cc-xl-quick">
+        <button type="button" className={`cc-xl-chip${filters.place === "home" ? " is-on" : ""}`} onClick={() => update({ ...filters, place: filters.place === "home" ? "" : "home" })}>
+          <Home aria-hidden /> منزل
+        </button>
+        <button type="button" className={`cc-xl-chip${filters.place === "gym" ? " is-on" : ""}`} onClick={() => update({ ...filters, place: filters.place === "gym" ? "" : "gym" })}>
+          صالة
+        </button>
+        <button type="button" className={`cc-xl-chip${filters.types.includes("warmup") && filters.types.length === 1 ? " is-on" : ""}`} onClick={() => update({ ...filters, types: filters.types.length === 1 && filters.types[0] === "warmup" ? [] : ["warmup"] })}>
+          إحماء
+        </button>
+        <button type="button" className={`cc-xl-chip${filters.missingVideo ? " is-on" : ""}`} onClick={() => update({ ...filters, missingVideo: !filters.missingVideo })}>
+          <VideoOff aria-hidden /> بلا فيديو {genderWord}
+        </button>
+      </div>
+
+      {pills.length ? (
+        <div className="cc-xl-pills">
+          {pills.map((p) => (
+            <button key={p.key} type="button" className="cc-xl-pill" onClick={p.remove} aria-label={`إزالة ${p.label}`}>
+              {p.label} <X aria-hidden />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {missing.length && !(filters.inPrograms && filters.missingVideo) ? (
+        <button
+          type="button"
+          className="cc-xl-banner"
+          onClick={() => update({ ...EMPTY_LIBRARY_FILTERS, gender: filters.gender, inPrograms: true, missingVideo: true })}
+        >
+          <VideoOff aria-hidden />
+          <span>
+            <b>{missing.length} تمرين في برامج {filters.gender === "female" ? "النساء" : "الرجال"} بلا فيديو {genderWord} حقيقي</b>
+            <small>الأكثر استخداماً: {missing.slice(0, 3).map((m) => m.name_ar).join("، ")}</small>
+          </span>
+          <ChevronLeft aria-hidden />
+        </button>
+      ) : null}
+
+      <div className="cc-xl-resultbar">
+        <span>{loading ? "جارٍ التحميل…" : `${results.length} تمرين`}</span>
+        <div className="cc-xl-viewtoggle" role="group" aria-label="طريقة العرض">
+          <button type="button" className={view === "grid" ? "is-on" : ""} aria-label="شبكة صور" aria-pressed={view === "grid"} onClick={() => setView("grid")}>
+            <LayoutGrid aria-hidden />
+          </button>
+          <button type="button" className={view === "list" ? "is-on" : ""} aria-label="قائمة" aria-pressed={view === "list"} onClick={() => setView("list")}>
+            <List aria-hidden />
+          </button>
+        </div>
+      </div>
+
+      {error ? <AdminErrorState message={error} onRetry={() => void load()} /> : null}
+
+      {loading && !rows.length ? (
+        <div className="cc-xl-grid" aria-busy="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="cc-xl-card cc-xl-card--skeleton" />
+          ))}
+        </div>
+      ) : !results.length && !error ? (
+        <div className="cc-xl-empty">
+          <b>لا تمارين مطابقة</b>
+          <p>أزل فلتراً أو غيّر كلمة البحث.</p>
+          <button type="button" className="cc-btn cc-btn--ghost" onClick={() => update({ ...EMPTY_LIBRARY_FILTERS, gender: filters.gender })}>
+            مسح كل الفلاتر
+          </button>
+        </div>
+      ) : (
+        sections.map((section) => (
+          <section key={section.code} className="cc-xl-section-group" aria-label={section.title}>
+            <h2 className="cc-xl-section-title">
+              {section.title} <small>({results.filter((r) => r.muscle_code === section.code).length})</small>
+            </h2>
+            {view === "grid" ? (
+              <div className="cc-xl-grid">
+                {section.items.map((ex) => (
+                  <ExerciseCard
+                    key={ex.id}
+                    ex={ex}
+                    gender={filters.gender}
+                    media={mediaFor(ex)}
+                    onOpen={() => setSheet({ id: ex.id })}
+                  />
                 ))}
               </div>
-              </>
+            ) : (
+              <ul className="cc-prog-list cc-xl-list">
+                {section.items.map((ex) => (
+                  <li key={ex.id}>
+                    <ExerciseRow
+                      ex={ex}
+                      gender={filters.gender}
+                      media={mediaFor(ex)}
+                      onOpen={() => setSheet({ id: ex.id })}
+                    />
+                  </li>
+                ))}
+              </ul>
             )}
-            <AdminPagination offset={offset} pageSize={ADMIN_LIBRARY_PAGE_SIZE} total={total} onPage={setOffset} />
-          </>
-        }
-        editor={
-          !draft ? (
-            <AdminEmptyState title="اختر تمريناً" body="افتح عنصراً من القائمة أو أنشئ تمريناً جديداً." />
-          ) : (
-            <form
-              className="cc-editor cc-exercise-editor"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void save();
-              }}
-            >
-              <div className="cc-exercise-editor__mobile-head">
-                <button
-                  type="button"
-                  className="cc-btn cc-btn--ghost cc-btn--compact"
-                  onClick={() => guard(() => setSelectedId(null))}
-                >
-                  إغلاق
-                </button>
-                <div>
-                  <strong>{draft.name_ar || "تمرين جديد"}</strong>
-                  <span>{draft.external_id || "غير محفوظ"}</span>
-                </div>
-              </div>
-              <AdminEditorToolbar>
-                <AdminSaveState state={saveState} />
-                <button type="submit" className="cc-btn cc-btn--primary" disabled={saveState === "saving"}>
-                  حفظ مسودة
-                </button>
-                {draft.id ? (
-                  draft.is_active ? (
-                    <button type="button" className="cc-btn cc-btn--ghost" onClick={() => archive(false)}>
-                      أرشفة
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="cc-btn cc-btn--primary"
-                      disabled={!canActivateExercise(draft) || dirty}
-                      onClick={() => archive(true)}
-                    >
-                      تفعيل
-                    </button>
-                  )
-                ) : null}
-              </AdminEditorToolbar>
-              {draft.id ? (
-                <ExerciseMediaPanel
-                  draft={draft as AdminExerciseDetail}
-                  canUpload={canUploadMedia}
-                  mediaVariant={activeMediaVariant}
-                  onConfirm={setConfirm}
-                  onUpdated={(next) => {
-                    setDraft(next);
-                    setBaseline(JSON.stringify(next));
-                    setSaveState("saved");
-                    setRows((prev) =>
-                      prev.map((row) =>
-                        row.id === next.id
-                          ? {
-                              ...row,
-                              video_status: next.video_status,
-                              instructions_status: next.instructions_status,
-                              thumbnail_path: next.thumbnail_path,
-                              updated_at: next.updated_at,
-                            }
-                          : row,
-                      ),
-                    );
-                  }}
-                />
-              ) : (
-                <p className="cc-muted">احفظ التمرين أولاً قبل رفع الوسائط.</p>
-              )}
-              {firstFieldError(fieldErrors) ? <p className="cc-field__error">{firstFieldError(fieldErrors)}</p> : null}
-              <div className="cc-form-grid">
-                <AdminField label="الاسم العربي" htmlFor="name_ar" error={fieldErrors.name_ar}>
-                  <AdminTextInput id="name_ar" value={draft.name_ar} error={fieldErrors.name_ar} onChange={(value) => setDraft({ ...draft, name_ar: value })} />
-                </AdminField>
-                <AdminField label="English name" htmlFor="name_en" error={fieldErrors.name_en}>
-                  <AdminTextInput id="name_en" dir="ltr" value={draft.name_en} error={fieldErrors.name_en} onChange={(value) => setDraft({ ...draft, name_en: value })} />
-                </AdminField>
-                <AdminField
-                  label="External ID — 🔒 معرف ثابت"
-                  htmlFor="external_id"
-                  error={fieldErrors.external_id}
-                  hint={draft.id ? "ثابت بعد الإنشاء. لا يُستخدم الاسم كهوية." : idSuggesting ? "جارٍ اقتراح معرّف مناسب…" : idSuggestion ? `المعرّف المقترح حسب العضلة: ${idSuggestion}` : "اختر المجموعة العضلية لاقتراح معرّف منظم."}
-                >
-                  <AdminTextInput
-                    id="external_id"
-                    dir="ltr"
-                    value={draft.external_id}
-                    error={fieldErrors.external_id}
-                    readOnly={Boolean(draft.id)}
-                    onChange={(value) => {
-                      if (draft.id) return;
-                      setDraft({ ...draft, external_id: value });
-                    }}
-                  />
-                </AdminField>
-                {draft.id ? <AdminField label="Exercise ID — 🔒 معرف ثابت" htmlFor="exercise_db_id"><AdminTextInput id="exercise_db_id" dir="ltr" value={draft.id} readOnly onChange={() => undefined} /></AdminField> : null}
-                <AdminField label="Slug" htmlFor="slug">
-                  <AdminTextInput id="slug" dir="ltr" value={draft.slug} onChange={(value) => setDraft({ ...draft, slug: value })} />
-                </AdminField>
-                <AdminField label="المجموعة العضلية" htmlFor="muscle_group_id" error={fieldErrors.muscle_group_id} hint={!draft.id ? "عند تغيير العضلة سيقترح النظام المعرّف التالي تلقائيًا." : undefined}>
-                  <AdminSelect id="muscle_group_id" value={draft.muscle_group_id} onChange={(value) => setDraft({ ...draft, muscle_group_id: value })}>
-                    <option value="">اختر</option>
-                    {options.muscles.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name_ar}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="النوع" htmlFor="exercise_type">
-                  <AdminSelect id="exercise_type" value={draft.exercise_type} onChange={(value) => setDraft({ ...draft, exercise_type: value })}>
-                    {EXERCISE_TYPES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="الصعوبة" htmlFor="difficulty">
-                  <AdminSelect id="difficulty" value={draft.difficulty ?? ""} onChange={(value) => setDraft({ ...draft, difficulty: value || null })}>
-                    <option value="">غير محدد</option>
-                    {EXERCISE_DIFFICULTIES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="المعدات" htmlFor="equipment">
-                  <AdminTextInput id="equipment" value={draft.equipment ?? ""} onChange={(value) => setDraft({ ...draft, equipment: value })} />
-                </AdminField>
-                <AdminField label="العضلة الأساسية" htmlFor="primary_muscle">
-                  <AdminTextInput id="primary_muscle" value={draft.primary_muscle ?? ""} onChange={(value) => setDraft({ ...draft, primary_muscle: value })} />
-                </AdminField>
-                <AdminField label="عضلات ثانوية" htmlFor="secondary_muscles" hint="افصل بفاصلة">
-                  <AdminTextInput
-                    id="secondary_muscles"
-                    value={listToCsv(draft.secondary_muscles)}
-                    onChange={(value) => setDraft({ ...draft, secondary_muscles: csvToList(value) })}
-                  />
-                </AdminField>
-                <AdminField label="المدة بالثواني" htmlFor="duration_seconds" error={fieldErrors.duration_seconds}>
-                  <AdminTextInput
-                    id="duration_seconds"
-                    type="number"
-                    value={String(draft.duration_seconds)}
-                    onChange={(value) => setDraft({ ...draft, duration_seconds: Number(value) || 0 })}
-                  />
-                </AdminField>
-                <AdminField label="YouTube" htmlFor="youtube_url">
-                  <AdminTextInput id="youtube_url" dir="ltr" value={draft.youtube_url ?? ""} onChange={(value) => setDraft({ ...draft, youtube_url: value })} />
-                </AdminField>
-              </div>
-              <p className="cc-muted">بيانات التدريب V2 — منفصلة عن حالة الفيديو. لا تُخمّن في وقت التشغيل.</p>
-              <div className="cc-form-grid">
-                <AdminField label="حالة بيانات V2" htmlFor="v2_metadata_status" error={fieldErrors.v2_metadata_status}>
-                  <AdminSelect
-                    id="v2_metadata_status"
-                    value={draft.v2_metadata_status}
-                    onChange={(value) => setDraft({ ...draft, v2_metadata_status: value })}
-                  >
-                    {V2_METADATA_STATUSES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="العضلة الأساسية (canonical)" htmlFor="primary_muscle_canonical" error={fieldErrors.primary_muscle_canonical}>
-                  <AdminTextInput
-                    id="primary_muscle_canonical"
-                    dir="ltr"
-                    value={draft.primary_muscle_canonical ?? ""}
-                    onChange={(value) => setDraft({ ...draft, primary_muscle_canonical: value })}
-                  />
-                </AdminField>
-                <AdminField label="دور الحركة الأساسي" htmlFor="primary_movement_role" error={fieldErrors.primary_movement_role}>
-                  <AdminSelect
-                    id="primary_movement_role"
-                    value={draft.primary_movement_role ?? ""}
-                    onChange={(value) => setDraft({ ...draft, primary_movement_role: value || null })}
-                  >
-                    <option value="">غير محدد</option>
-                    {MOVEMENT_ROLES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="الميكانيكا" htmlFor="mechanics" error={fieldErrors.mechanics}>
-                  <AdminSelect
-                    id="mechanics"
-                    value={draft.mechanics ?? ""}
-                    onChange={(value) => setDraft({ ...draft, mechanics: value || null })}
-                  >
-                    <option value="">غير محدد</option>
-                    {MECHANICS.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="نوع التحميل" htmlFor="loading_type">
-                  <AdminSelect
-                    id="loading_type"
-                    value={draft.loading_type ?? ""}
-                    onChange={(value) => setDraft({ ...draft, loading_type: value || null })}
-                  >
-                    <option value="">غير محدد</option>
-                    {LOADING_TYPES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="حالة المعدات" htmlFor="equipment_state" error={fieldErrors.equipment_state} hint="NO_EQUIPMENT ≠ UNKNOWN">
-                  <AdminSelect
-                    id="equipment_state"
-                    value={draft.equipment_state}
-                    onChange={(value) => setDraft({ ...draft, equipment_state: value })}
-                  >
-                    {EQUIPMENT_STATES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="المعدات المطلوبة" htmlFor="required_equipment" hint="مفاتيح canonical مفصولة بفاصلة" error={fieldErrors.required_equipment}>
-                  <AdminTextInput
-                    id="required_equipment"
-                    dir="ltr"
-                    value={listToCsv(draft.required_equipment)}
-                    onChange={(value) => setDraft({ ...draft, required_equipment: csvToList(value) })}
-                  />
-                </AdminField>
-                <AdminField label="توافق المكان" htmlFor="location_compatibility" hint="GYM, HOME, NO_EQUIPMENT">
-                  <AdminTextInput
-                    id="location_compatibility"
-                    dir="ltr"
-                    value={listToCsv(draft.location_compatibility)}
-                    onChange={(value) => setDraft({ ...draft, location_compatibility: csvToList(value) })}
-                  />
-                </AdminField>
-                <AdminField label="وزن الجسم" htmlFor="is_bodyweight" error={fieldErrors.is_bodyweight}>
-                  <AdminSelect
-                    id="is_bodyweight"
-                    value={draft.is_bodyweight == null ? "" : String(draft.is_bodyweight)}
-                    onChange={(value) =>
-                      setDraft({ ...draft, is_bodyweight: value === "" ? null : value === "true" })
-                    }
-                  >
-                    <option value="">غير معروف</option>
-                    <option value="true">نعم</option>
-                    <option value="false">لا</option>
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="أحادي الجانب" htmlFor="is_unilateral" error={fieldErrors.is_unilateral}>
-                  <AdminSelect
-                    id="is_unilateral"
-                    value={draft.is_unilateral == null ? "" : String(draft.is_unilateral)}
-                    onChange={(value) =>
-                      setDraft({ ...draft, is_unilateral: value === "" ? null : value === "true" })
-                    }
-                  >
-                    <option value="">غير معروف</option>
-                    <option value="true">نعم</option>
-                    <option value="false">لا</option>
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="تنفيذ الجانبين" htmlFor="execution_sides">
-                  <AdminSelect
-                    id="execution_sides"
-                    value={draft.execution_sides ?? ""}
-                    onChange={(value) => setDraft({ ...draft, execution_sides: value || null })}
-                  >
-                    <option value="">غير محدد</option>
-                    {EXECUTION_SIDES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="وضع الوصفة" htmlFor="prescription_mode" error={fieldErrors.prescription_mode}>
-                  <AdminSelect
-                    id="prescription_mode"
-                    value={draft.prescription_mode ?? ""}
-                    onChange={(value) => setDraft({ ...draft, prescription_mode: value || null })}
-                  >
-                    <option value="">غير محدد</option>
-                    {PRESCRIPTION_MODES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="وصفة زمنية" htmlFor="supports_timed_prescription">
-                  <AdminSelect
-                    id="supports_timed_prescription"
-                    value={draft.supports_timed_prescription == null ? "" : String(draft.supports_timed_prescription)}
-                    onChange={(value) =>
-                      setDraft({
-                        ...draft,
-                        supports_timed_prescription: value === "" ? null : value === "true",
-                      })
-                    }
-                  >
-                    <option value="">غير معروف</option>
-                    <option value="true">نعم</option>
-                    <option value="false">لا</option>
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="التعقيد التقني" htmlFor="complexity">
-                  <AdminSelect
-                    id="complexity"
-                    value={draft.complexity ?? ""}
-                    onChange={(value) => setDraft({ ...draft, complexity: value || null })}
-                  >
-                    <option value="">غير محدد</option>
-                    {COMPLEXITY_LEVELS.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </AdminField>
-                <AdminField label="مجموعة الاستبدال" htmlFor="substitution_group" hint="مفتاح دلالي وليس قائمة بدائل يدوية">
-                  <AdminTextInput
-                    id="substitution_group"
-                    dir="ltr"
-                    value={draft.substitution_group ?? ""}
-                    onChange={(value) => setDraft({ ...draft, substitution_group: value })}
-                  />
-                </AdminField>
-              </div>
-              <AdminField label="ملاحظات الكوتش / التعليمات" htmlFor="coach_notes">
-                <AdminTextarea id="coach_notes" value={draft.coach_notes ?? ""} onChange={(value) => setDraft({ ...draft, coach_notes: value })} />
-              </AdminField>
-              <AdminPreview title="معاينة العميل">
-                <p className="cc-preview-title">{draft.name_ar || "بدون اسم"}</p>
-                <p className="cc-muted" dir="ltr">
-                  {draft.name_en || "Untitled"}
-                </p>
-                <p>{draft.coach_notes || "لا تعليمات بعد."}</p>
-                {previewUrl ? <img src={previewUrl} alt="" className="cc-preview-media" /> : <p className="cc-muted">لا توجد وسائط جاهزة للعرض.</p>}
-                {selectedRow ? <p className="cc-muted">آخر تحديث: {formatAdminDate(selectedRow.updated_at)}</p> : null}
-              </AdminPreview>
-            </form>
-          )
-        }
-      />
-      <AdminLibraryDialogs request={confirm} onClose={() => setConfirm(null)} />
-      {pendingImpact ? (
-        <LibraryImpactWarningCard
-          warning={pendingImpact}
-          busy={saveState === "saving"}
-          onConfirm={() => void save(true)}
-          onCancel={() => setPendingImpact(null)}
-        />
+          </section>
+        ))
+      )}
+
+      {results.length > limit ? (
+        <button type="button" className="cc-btn cc-btn--ghost cc-xl-more" onClick={() => setLimit((l) => l + PAGE)}>
+          عرض المزيد ({results.length - limit} متبقي)
+        </button>
       ) : null}
-    </>
+
+      <AnimatePresence>
+        {sheet === "filters" ? (
+          <FilterSheet key="filters" rows={rows} filters={filters} muscles={muscleOrder} onChange={update} onClose={() => setSheet(null)} />
+        ) : null}
+        {sheet === "add" ? (
+          <ExerciseAddWizard
+            key="add"
+            muscles={muscleOrder.length ? muscleOrder : muscles}
+            existing={rows}
+            onClose={() => setSheet(null)}
+            onCreated={() => void load()}
+            onOpenExercise={(id) => setSheet({ id })}
+          />
+        ) : null}
+        {openId ? (
+          <ExerciseDetailSheet
+            key={openId}
+            exerciseId={openId}
+            indexRow={openRow}
+            muscles={muscles}
+            onClose={() => setSheet(null)}
+            onChanged={() => void load()}
+          />
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const STATE_LABEL: Record<VideoState, string> = { ready: "✓", temporary: "مؤقت", missing: "✗" };
+
+function VideoBadges({ ex, gender }: { ex: LibraryExercise; gender: LibraryGender }) {
+  const male = maleVideoState(ex);
+  const female = femaleVideoState(ex);
+  return (
+    <span className="cc-xl-badges">
+      <span className="cc-xl-badge" data-state={male} data-current={gender === "male" || undefined}>
+        رجالي {STATE_LABEL[male]}
+      </span>
+      <span className="cc-xl-badge" data-state={female} data-current={gender === "female" || undefined}>
+        نسائي {STATE_LABEL[female]}
+      </span>
+    </span>
+  );
+}
+
+type CardMedia = { still: string | null; video: string | null; /** Picture comes from the other gender's clip. */ otherGender: string | null };
+
+function Thumb({ media, name }: { media: CardMedia; name: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!broken && !media.still && media.video) {
+    return (
+      <video
+        className="cc-xl-thumb"
+        src={`${media.video}#t=0.1`}
+        muted
+        playsInline
+        preload="metadata"
+        aria-label={`صورة من فيديو ${name}`}
+        onError={() => setBroken(true)}
+      />
+    );
+  }
+  const src = media.still;
+  if (!src || broken) {
+    return (
+      <span className="cc-xl-thumb cc-xl-thumb--empty" role="img" aria-label={`لا توجد صورة لتمرين ${name}`}>
+        <ImageOff aria-hidden />
+      </span>
+    );
+  }
+  return <img className="cc-xl-thumb" src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />;
+}
+
+function meta(ex: LibraryExercise): string {
+  return [ex.difficulty ? DIFFICULTY_LABEL_AR[ex.difficulty] : null, equipmentLabelAr(ex.equipment)].filter(Boolean).join(" · ");
+}
+
+function ExerciseCard({ ex, gender, media, onOpen }: { ex: LibraryExercise; gender: LibraryGender; media: CardMedia; onOpen: () => void }) {
+  const used = programsFor(ex, gender);
+  return (
+    <button type="button" className="cc-xl-card" onClick={onOpen} data-missing={videoStateFor(ex, gender) !== "ready" || undefined}>
+      <span className="cc-xl-card__media">
+        <Thumb media={media} name={ex.name_ar} />
+        {isHomeExercise(ex) ? (
+          <span className="cc-xl-card__home" title="يصلح للمنزل">
+            <Home aria-hidden />
+          </span>
+        ) : null}
+        {!ex.is_active ? <span className="cc-xl-card__draft">مسودة</span> : null}
+        {media.otherGender ? <span className="cc-xl-card__other">صورة {media.otherGender}</span> : null}
+      </span>
+      <span className="cc-xl-card__body">
+        <b>{ex.name_ar}</b>
+        <small>{meta(ex)}</small>
+        <VideoBadges ex={ex} gender={gender} />
+        {used ? <small className="cc-xl-card__used">في {used} برنامج</small> : null}
+      </span>
+    </button>
+  );
+}
+
+function ExerciseRow({ ex, gender, media, onOpen }: { ex: LibraryExercise; gender: LibraryGender; media: CardMedia; onOpen: () => void }) {
+  const used = programsFor(ex, gender);
+  return (
+    <button type="button" className="cc-prog-row cc-xl-row" onClick={onOpen}>
+      <span className="cc-prog-row__cover">
+        <Thumb media={media} name={ex.name_ar} />
+      </span>
+      <span className="cc-prog-row__body">
+        <b>
+          {ex.name_ar}
+          {!ex.is_active ? <em className="cc-xl-row__draft">مسودة</em> : null}
+        </b>
+        <small>
+          <bdi>{ex.external_id}</bdi> · {meta(ex)}
+          {isHomeExercise(ex) ? " · منزل" : ""}
+        </small>
+        <VideoBadges ex={ex} gender={gender} />
+      </span>
+      <small className="cc-xl-row__used">{used ? `${used} برنامج` : ""}</small>
+      <ChevronLeft className="cc-prog-row__chev" aria-hidden />
+    </button>
   );
 }

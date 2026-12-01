@@ -1034,6 +1034,8 @@ function TemplatePicker({
   onPick: (templateId: string) => void;
 }) {
   const options = templates
+    .filter((t) => !t.draft)
+    .filter((t) => t.gender === goal.gender || t.gender === "all")
     .filter((t) => (cell.environment === "HOME" ? t.environment === "HOME" : true))
     .sort(
       (a, b) =>
@@ -1064,6 +1066,9 @@ function TemplatePicker({
           قوالب المنزل فقط — لا يمكن إعطاء صالة لمن يتدرب في البيت.
         </p>
       ) : null}
+      <p className="cc-goal-picker__hint">
+        تريد قالباً جديداً؟ أنشئه في <Link to="/admin/template-library">مكتبة القوالب</Link> ثم اختره هنا.
+      </p>
       <ul>
         {options.map((t) => (
           <li key={t.id}>
