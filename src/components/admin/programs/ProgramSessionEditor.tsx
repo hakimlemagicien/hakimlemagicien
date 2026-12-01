@@ -84,6 +84,12 @@ function roleGroup(role: string): string {
   if (role === "POST_WORKOUT_CARDIO") return "POST_WORKOUT_CARDIO";
   return "MAIN_RESISTANCE";
 }
+/** Colour family of a role: warm-up = yellow, main = green, cardio = red (owner request 2026-12-01). */
+export function roleTone(role: string | null | undefined): "warmup" | "main" | "cardio" {
+  const g = roleGroup(role ?? "MAIN_RESISTANCE");
+  return g === "GENERAL_WARM_UP" ? "warmup" : g === "POST_WORKOUT_CARDIO" ? "cardio" : "main";
+}
+
 const TYPE_FILTERS: Array<[string, string]> = [
   ["", "الكل"],
   ["warmup", "إحماء"],
@@ -386,7 +392,7 @@ export function ProgramSessionEditor({
           const thumb = thumbFor(r);
           const open = editingKey === r.key;
           return (
-            <li key={r.key} className="cc-sess-row" data-bad={badKeys.has(r.key)}>
+            <li key={r.key} className="cc-sess-row" data-bad={badKeys.has(r.key)} data-role={roleTone(r.role)}>
               <div className="cc-sess-row__main">
                 <span className="cc-sess-row__order">
                   <button
@@ -428,7 +434,7 @@ export function ProgramSessionEditor({
                     <bdi>{r.name_ar}</bdi>
                   </b>
                   <small>
-                    <span className="cc-sess-row__role">{ROLE_AR[r.role] ?? "تمرين"}</span>
+                    <span className="cc-sess-row__role" data-role={roleTone(r.role)}>{ROLE_AR[r.role] ?? "تمرين"}</span>
                     <span dir="ltr">
                       {r.sets} ×{" "}
                       {r.reps_min != null
@@ -472,6 +478,7 @@ export function ProgramSessionEditor({
                           key={role}
                           type="button"
                           className={roleGroup(r.role) === role ? "is-on" : undefined}
+                          data-role={roleTone(role)}
                           onClick={() => update(r.key, { role })}
                         >
                           {label}

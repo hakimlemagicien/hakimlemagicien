@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Copy, Eye, Link2, Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AdminConfirmRequest } from "@/components/admin/AdminConfirmDialog";
 import { AdminLibraryDialogs } from "@/components/admin/AdminLibraryKit";
 import { LibrarySheet } from "@/components/admin/libraries/exercise-library/LibrarySheet";
 import { AdminClientExercisePreview } from "@/components/admin/programs/AdminClientExercisePreview";
-import { ProgramSessionEditor } from "@/components/admin/programs/ProgramSessionEditor";
+import { ProgramSessionEditor, roleTone } from "@/components/admin/programs/ProgramSessionEditor";
 import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import { DAYS_LABEL_AR, ENV_LABEL_AR, LEVEL_LABEL_AR } from "@/lib/admin/admin-templates-review";
 import {
@@ -15,6 +15,10 @@ import {
   mainExerciseCount,
   refreshLibraryTemplate,
   setLibraryTemplateDays,
+  setLibraryTemplateWeekdays,
+  weekdayNameAr,
+  automaticWeekdays,
+  WEEKDAYS_AR,
   templateGoalLabelAr,
   templateStatus,
   updateLibraryTemplate,
@@ -63,6 +67,13 @@ export function TemplateDetailSheet({
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<AdminConfirmRequest | null>(null);
   const [previewAt, setPreviewAt] = useState<number | null>(null);
+  const savedWeekdays = sessions.map((s) => s.day);
+  const [weekdays, setWeekdays] = useState<number[]>(savedWeekdays);
+  const weekdaysKey = savedWeekdays.join(",");
+  useEffect(() => setWeekdays(weekdaysKey ? weekdaysKey.split(",").map(Number) : []), [weekdaysKey]);
+  const weekdaysChanged = weekdays.slice().sort((a, b) => a - b).join(",") !== weekdaysKey;
+  const toggleWeekday = (d: number) =>
+    setWeekdays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort((a, b) => a - b)));
 
   const session = sessions.find((s) => s.day === day) ?? sessions[0] ?? null;
   const status = templateStatus(t);
@@ -198,7 +209,50 @@ export function TemplateDetailSheet({
             ))}
           </div>
           {used ? (
-            <p className="cc-xl-hint">لا يمكن تغيير الأيام لقالب مستخدم في برنامج. اضغط «نسخ القالب» وغيّر الأيام في النسخة.</p>
+            <p className="cc-xl-hint">لا يمكن تغيير عدد الأيام لقالب مستخدم في برنامج. اضغط «نسخ القالب» وغيّر العدد في النسخة.</p>
+          ) : null}
+
+          <div className="cc-xl-label cc-tl-weekdays-label">أي أيام في الأسبوع؟</div>
+          <div className="cc-tl-weekdays" role="group" aria-label="أيام الحصص">
+            {WEEKDAYS_AR.map(([d, name]) => (
+              <button
+                key={d}
+                type="button"
+                className={weekdays.includes(d) ? "is-on" : undefined}
+                aria-pressed={weekdays.includes(d)}
+                disabled={busy || editing}
+                onClick={() => toggleWeekday(d)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {weekdays.length === t.days ? (
+            <p className="cc-tl-weekmap">
+              {weekdays.map((d, i) => `الحصة ${i + 1} ← ${weekdayNameAr(d)}`).join(" · ")}
+            </p>
+          ) : (
+            <p className="cc-xl-hint cc-tl-weekwarn">
+              اختر {t.days === 1 ? "يوماً واحداً" : t.days === 2 ? "يومين" : `${t.days} أيام`} (اخترت {weekdays.length}).
+            </p>
+          )}
+          {!t.coach_weekdays && !weekdaysChanged ? (
+            <p className="cc-xl-hint">
+              الآن يحصل العملاء على أيام تلقائية: {automaticWeekdays(savedWeekdays).map(weekdayNameAr).join("، ")}. اختر الأيام
+              واحفظ لتصبح أيام هذا القالب.
+            </p>
+          ) : (
+            <p className="cc-xl-hint">العملاء الجدد يتمرنون في هذه الأيام، إلا من حددت له أياماً خاصة في صفحته.</p>
+          )}
+          {weekdaysChanged || !t.coach_weekdays ? (
+            <button
+              type="button"
+              className="cc-btn cc-btn--primary cc-tl-weeksave"
+              disabled={busy || editing || weekdays.length !== t.days}
+              onClick={() => void run(() => setLibraryTemplateWeekdays(t.id, weekdays))}
+            >
+              حفظ الأيام
+            </button>
           ) : null}
         </section>
 
@@ -217,8 +271,8 @@ export function TemplateDetailSheet({
                   setDayTitle(null);
                 }}
               >
-                الحصة {i + 1}
-                <small>{mainExerciseCount(s) === 0 ? "فارغة" : s.title}</small>
+                {weekdayNameAr(s.day)}
+                <small>{mainExerciseCount(s) === 0 ? `الحصة ${i + 1} · فارغة` : s.title}</small>
               </button>
             ))}
           </div>
@@ -274,7 +328,9 @@ export function TemplateDetailSheet({
                             <span className="cc-tl-exercises__body">
                               <b>{ex.name_ar}</b>
                               <small>
-                                {ROLE_LABEL[ex.role ?? ""] ? `${ROLE_LABEL[ex.role ?? ""]} · ` : ""}
+                                <span className="cc-sess-row__role" data-role={roleTone(ex.role)}>
+                                  {ROLE_LABEL[ex.role ?? ""] ?? "رئيسي"}
+                                </span>{" "}
                                 {ex.sets ?? 1} × {ex.reps ?? (ex.reps_min && ex.reps_max ? `${ex.reps_min}-${ex.reps_max}` : "—")}
                                 {ex.rest_seconds ? ` · راحة ${ex.rest_seconds} ث` : ""}
                               </small>
