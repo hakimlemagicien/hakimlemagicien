@@ -29,8 +29,6 @@ import { ProgramSessionEditor } from "@/components/admin/programs/ProgramSession
 import {
   ENV_LABEL_AR,
   GOAL_ENVS,
-  GOAL_LEVELS,
-  LEVEL_LABEL_AR,
   QUIZ_GOALS,
   DAYS_IN_SENTENCE_AR,
   DAYS_LABEL_AR,
@@ -100,13 +98,9 @@ function audienceLinesFor(
     const goal = QUIZ_GOALS.find(
       (g) => g.gender === list[0]!.gender && g.goalId === list[0]!.goal_id,
     );
+    // 2026-12-04: one template serves every level (links are mirrored), so only the place matters here.
     const parts = GOAL_ENVS.filter((e) => list.some((c) => c.environment === e)).map(
-      (e) =>
-        `${ENV_LABEL_AR[e]}: ${GOAL_LEVELS.filter((l) =>
-          list.some((c) => c.environment === e && c.level === l),
-        )
-          .map((l) => LEVEL_LABEL_AR[l])
-          .join("/")}`,
+      (e) => ENV_LABEL_AR[e]!,
     );
     return {
       gender: list[0]!.gender === "female" ? "نساء" : "رجال",
@@ -167,8 +161,8 @@ function TemplatesReviewPage() {
       : 0;
     const suggested = own.filter((c) => c.source === "seeded").length;
     const offGoal = ts.filter((t) => t.strategy !== g.strategy).length;
-    const covered = new Set(own.map((c) => `${c.environment}:${c.level}`)).size;
-    return { templates: ids.length, video, suggested, missing: 6 - covered, offGoal };
+    const covered = new Set(own.map((c) => c.environment)).size;
+    return { templates: ids.length, video, suggested, missing: GOAL_ENVS.length - covered, offGoal };
   };
   const goalStatus = (g: Goal): { tone: "ok" | "warn" | "bad"; label: string } => {
     const st = goalStats(g);
@@ -211,7 +205,7 @@ function TemplatesReviewPage() {
           />
         </div>
         <p>
-          العميل يحصل على برنامج هدفه، والنسخة حسب المكان والمستوى. الأوزان والتكرارات تتقدّم
+          العميل يحصل على برنامج هدفه، والنسخة حسب المكان وعدد الأيام الذي يختاره. الأوزان والتكرارات تتقدّم
           تلقائياً.
         </p>
       </section>
@@ -422,7 +416,9 @@ function GoalSheet({
 }) {
   // The answers chosen in «شاهد كما يراه العميل» drive the whole sheet (owner request 2026-12-01).
   const [place, setPlace] = useState<Place>("GYM");
-  const [level, setLevel] = useState<Level>("BEGINNER");
+  // No level choice since 2026-12-04: every link is mirrored to the three levels by the database, so the
+  // beginner cells stand for all of them.
+  const level: Level = "BEGINNER";
   const [days, setDays] = useState<number>(3);
   const [picking, setPicking] = useState<(CellKey & { days: number; currentId: string }) | null>(
     null,
@@ -544,13 +540,6 @@ function GoalSheet({
           render={(e) => ENV_LABEL_AR[e]!}
         />
         <Seg
-          label="المستوى"
-          items={GOAL_LEVELS}
-          value={level}
-          onChange={setLevel}
-          render={(l) => LEVEL_LABEL_AR[l]!}
-        />
-        <Seg
           label="أيام التمرين"
           items={PREVIEW_DAYS}
           value={days}
@@ -593,7 +582,7 @@ function GoalSheet({
         ) : (
           <div className="cc-prog-preview__gap is-missing">
             <b>
-              لا توجد أي نسخة {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]}.
+              لا توجد أي نسخة {ENV_LABEL_AR[place]}.
             </b>
             <p>العميل الذي يختار هذا سينتظرك في «ما يحتاجك الآن» حتى تضيف نسخة.</p>
             {draftNotice ??
@@ -622,12 +611,11 @@ function GoalSheet({
 
       <section className="cc-tpl-sheet__section">
         <h3>
-          {place === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />} {PLACE_TITLE[place]}{" "}
-          · {LEVEL_LABEL_AR[level]}
+          {place === "HOME" ? <Home aria-hidden /> : <Dumbbell aria-hidden />} {PLACE_TITLE[place]}
         </h3>
         <div className="cc-goal-cells">
           {versions.length === 0 ? (
-            <p className="cc-goal-cell__empty">لا توجد نسخ لهذا المستوى بعد.</p>
+            <p className="cc-goal-cell__empty">لا توجد نسخ لهذا المكان بعد.</p>
           ) : null}
           {versions.map((cell) => {
             const t = byId.get(cell.template_id);
@@ -713,7 +701,7 @@ function GoalSheet({
                         void run(`${key}-copy`, async () => {
                           const id = await copyTemplateForGoal(
                             t.id,
-                            `${goal.label} · ${LEVEL_LABEL_AR[level]} · ${ENV_LABEL_AR[place]} · ${DAYS_LABEL_AR(cell.days)}`,
+                            `${goal.label} · ${ENV_LABEL_AR[place]} · ${DAYS_LABEL_AR(cell.days)}`,
                           );
                           await setGoalTemplate({
                             gender: goal.gender,
@@ -938,8 +926,7 @@ function AddVersionSheet({
     >
       <div className="cc-focus-clients__sheet-head">
         <strong>
-          {convert ? "تحويل من الصالة" : "نسخة جديدة"} · {ENV_LABEL_AR[place]} ·{" "}
-          {LEVEL_LABEL_AR[level]}
+          {convert ? "تحويل من الصالة" : "نسخة جديدة"} · {ENV_LABEL_AR[place]}
         </strong>
         <button type="button" aria-label="إغلاق" onClick={onClose}>
           <X aria-hidden />
@@ -992,7 +979,7 @@ function AddVersionSheet({
       {days && source ? (
         <p className="cc-add-version__who">
           <b>من سيحصل عليها:</b> {goal.gender === "female" ? "نساء" : "رجال"} · {goal.label} ·{" "}
-          {ENV_LABEL_AR[place]} · {LEVEL_LABEL_AR[level]} · اختاروا {DAYS_IN_SENTENCE_AR(days)}
+          {ENV_LABEL_AR[place]} · كل المستويات · اختاروا {DAYS_IN_SENTENCE_AR(days)}
           {convert ? "، بعد اعتمادك." : "."} العملاء الحاليون لا يتأثرون.
           {days !== source.t.days
             ? days > source.t.days
@@ -1056,7 +1043,7 @@ function TemplatePicker({
     >
       <div className="cc-focus-clients__sheet-head">
         <strong>
-          {ENV_LABEL_AR[cell.environment]} · {LEVEL_LABEL_AR[cell.level]}
+          {ENV_LABEL_AR[cell.environment]}
         </strong>
         <button type="button" aria-label="إغلاق" onClick={onClose}>
           <X aria-hidden />
@@ -1305,8 +1292,7 @@ function TemplateSheet({
                     g.gender === template.pending_cell!.gender &&
                     g.goalId === template.pending_cell!.goal_id,
                 )?.label ?? template.pending_cell.goal_id}{" "}
-                · {ENV_LABEL_AR[template.pending_cell.environment]} ·{" "}
-                {LEVEL_LABEL_AR[template.pending_cell.level]} · من يختار{" "}
+                · {ENV_LABEL_AR[template.pending_cell.environment]} · من يختار{" "}
                 {DAYS_IN_SENTENCE_AR(template.pending_cell.days)}.
               </p>
             ) : (

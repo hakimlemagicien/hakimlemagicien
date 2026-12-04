@@ -4,7 +4,7 @@ import { ChevronLeft, Plus, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminErrorState } from "@/components/admin/AdminPage";
 import { Chip } from "@/components/admin/libraries/exercise-library/LibrarySheet";
-import { DAYS_LABEL_AR, ENV_LABEL_AR, LEVEL_LABEL_AR } from "@/lib/admin/admin-templates-review";
+import { DAYS_LABEL_AR, ENV_LABEL_AR } from "@/lib/admin/admin-templates-review";
 import { templateCoverSrc } from "@/lib/admin/template-cover";
 import {
   EMPTY_TEMPLATE_FILTERS,
@@ -20,7 +20,7 @@ import { TemplateDetailSheet } from "./TemplateDetailSheet";
 
 /**
  * «مكتبة القوالب» — create, edit and delete training templates (owner request 2026-12-01).
- * «البرامج التدريبية» picks one per goal × place × level × days with «تغيير».
+ * «البرامج التدريبية» picks one per goal × place × days with «تغيير» (no level since 2026-12-04).
  */
 export function TemplateLibraryPage() {
   const [rows, setRows] = useState<LibraryTemplate[]>([]);
@@ -100,11 +100,6 @@ export function TemplateLibraryPage() {
         <Chip on={filters.gender === "female"} onClick={() => toggle("gender", "female")}>نساء</Chip>
         <Chip on={filters.place === "GYM"} onClick={() => toggle("place", "GYM")}>صالة</Chip>
         <Chip on={filters.place === "HOME"} onClick={() => toggle("place", "HOME")}>منزل</Chip>
-        {(["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const).map((l) => (
-          <Chip key={l} on={filters.level === l} onClick={() => toggle("level", l)}>
-            {LEVEL_LABEL_AR[l]}
-          </Chip>
-        ))}
       </div>
       <div className="cc-xl-chips cc-xl-quick">
         {[2, 3, 4, 5, 6].map((d) => (
@@ -199,7 +194,7 @@ function TemplateRow({ t, onOpen }: { t: LibraryTemplate; onOpen: () => void }) 
         <b>{t.name_ar}</b>
         <small>
           {t.gender === "female" ? "نساء" : t.gender === "male" ? "رجال" : "للجميع"} · {ENV_LABEL_AR[t.environment] ?? t.environment} ·{" "}
-          {LEVEL_LABEL_AR[t.level] ?? t.level} · {DAYS_LABEL_AR(t.days)} · {templateGoalLabelAr(t)}
+          {DAYS_LABEL_AR(t.days)} · {templateGoalLabelAr(t)}
         </small>
       </span>
       <span

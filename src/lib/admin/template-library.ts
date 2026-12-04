@@ -69,7 +69,21 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
   return data as T;
 }
 
-export const fetchTemplateLibrary = () => call<LibraryTemplate[]>("admin_template_library_index").then((d) => d ?? []);
+/** Links are mirrored to the three levels (2026-12-04), so a program is one gender × goal × place × days. */
+export function uniqueTemplateUses(used: LibraryTemplate["used_in"]): LibraryTemplate["used_in"] {
+  const seen = new Set<string>();
+  return used.filter((u) => {
+    const key = `${u.gender}|${u.goal_id}|${u.environment}|${u.days}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export const fetchTemplateLibrary = () =>
+  call<LibraryTemplate[]>("admin_template_library_index").then((d) =>
+    (d ?? []).map((t) => ({ ...t, used_in: uniqueTemplateUses(t.used_in ?? []) })),
+  );
 
 export const createLibraryTemplate = (input: {
   name: string;

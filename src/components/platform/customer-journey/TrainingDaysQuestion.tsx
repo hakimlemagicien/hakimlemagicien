@@ -12,7 +12,7 @@ export function TrainingDaysQuestion() {
     <RequiredJourneyModal
       icon={<span aria-hidden="true">🏋️</span>}
       title="كم يوماً تريد أن تتمرن في الأسبوع؟"
-      description="اختر ما يناسب جدولك، وسنطابقك مع أفضل برنامج مهني متوافق مع هدفك ومستواك."
+      description="اختر ما يناسب جدولك، ونجهّز برنامجك حسب هدفك. تقدّمك داخل التطبيق هو الذي يحدد صعوبة التمارين."
       footer={
         journey.data.phase === "needs_training_days" || journey.data.phase === "complete_setup" ? (
           <p className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">

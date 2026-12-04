@@ -95,6 +95,9 @@ export function resolveActiveQuizStep(step: string): string {
   if ((DEPRECATED_OFFLINE_QUIZ_STEPS as readonly string[]).includes(step)) return "pricing";
   // Temporarily skip expected-results reveal until real platform results are ready.
   if (step === "reveal") return "verifyEmail";
+  // 2026-12-04: no level or days questions in the quiz any more — days are asked in «تماريني» and the
+  // level comes from the client's own training. A saved progress on those screens resumes at the analysis.
+  if (step === "trainingDays" || step === "trainingLevel") return "analysis";
   return step;
 }
 
