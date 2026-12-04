@@ -1,10 +1,12 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { resolveAuthenticatedDestination } from "@/lib/auth-onboarding-gate";
 import { supabase } from "@/integrations/supabase/client";
-import { QuizPage } from "@/routes/quiz";
 import { AuthExperience } from "@/components/auth/AuthExperience";
 import { productionCanonicalUrl } from "@/lib/env/assert-environment";
+
+// The quiz loads only when the visitor starts it, so the welcome screen downloads less (perf, 2026-12-04).
+const QuizPage = lazy(() => import("@/components/quiz/QuizPage").then((m) => ({ default: m.QuizPage })));
 
 function AppEntryPending() {
   return (
@@ -36,7 +38,11 @@ function AppEntry() {
   }, [step]);
 
   if (showQuiz) {
-    return <QuizPage />;
+    return (
+      <Suspense fallback={<AppEntryPending />}>
+        <QuizPage />
+      </Suspense>
+    );
   }
 
   return <AuthExperience />;

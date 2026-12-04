@@ -370,7 +370,7 @@ assert(adminPaymentsRoute.includes("AdminPspPaymentsPanel") || adminPaymentsRout
 // T53–T58 regression snippets (payments must not break adjacent domains)
 assert(getUpgradeSurfaceCopy("TRAINING").title.length > 0, "T53 training copy");
 assert(getUpgradeSurfaceCopy("NUTRITION").cta.length > 0, "T54 nutrition copy");
-const quizRoute = readFileSync(resolve(process.cwd(), "src/routes/quiz.tsx"), "utf8");
+const quizRoute = readFileSync(resolve(process.cwd(), "src/routes/quiz.tsx"), "utf8") + "\n" + readFileSync(resolve(process.cwd(), "src/components/quiz/QuizPage.tsx"), "utf8");
 assert(!quizRoute.toLowerCase().includes("vip checkout"), "T55 quiz no VIP checkout");
 assert(subscriptionStatusLabel("active") === "نشط", "T57 admin labels");
 assert(canRequestCancelRenewal("ACTIVE"), "T58 billing cancel affordance");

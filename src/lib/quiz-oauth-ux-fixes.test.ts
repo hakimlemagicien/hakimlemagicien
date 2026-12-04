@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { oauthPostAuthLocation, isOnboardingCompleteFromState } from "./auth-onboarding-gate.ts";
 
 const root = process.cwd();
-const quiz = readFileSync(resolve(root, "src/routes/quiz.tsx"), "utf8");
+const quiz = readFileSync(resolve(root, "src/routes/quiz.tsx"), "utf8") + "\n" + readFileSync(resolve(root, "src/components/quiz/QuizPage.tsx"), "utf8");
 const onboarding = readFileSync(resolve(root, "src/components/quiz/QuizOnboardingScreens.tsx"), "utf8");
 const homeHub = readFileSync(resolve(root, "src/lib/platform/home-hub.ts"), "utf8");
 const onboardingApi = readFileSync(resolve(root, "src/lib/quiz-onboarding-api.ts"), "utf8");
