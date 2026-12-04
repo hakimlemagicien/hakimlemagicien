@@ -10536,3 +10536,11 @@ div.cc-ex-picker__empty p { margin: 0; }
 .cc-vpick__card strong { font-size: 17px; font-weight: 900; }
 .cc-vpick__card small { color: #8c8173; font-size: 12.5px; font-weight: 700; }
 .cc-vpick__card-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }
+
+/* Gentle session hints (owner request 2026-12-04): a reminder, never blocking. */
+.cc-sess-hints { display: grid; gap: 6px; margin-top: 8px; }
+.cc-sess-hints p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; border-radius: 12px; background: #f7f3ec; color: #6b5d4d; font-size: 12.5px; font-weight: 700; }
+.cc-sess-hints p > svg { flex: none; width: 15px; height: 15px; color: #c9a227; }
+.cc-sess-hints p > span { flex: 1; min-width: 0; }
+.cc-shell .cc-sess-hints button { flex: none; min-height: 0 !important; padding: 3px 10px; border: 1px solid #ede3d6; border-radius: 999px; background: #fff; color: #f26b1d; font-size: 12px; font-weight: 900; }
+.cc-shell .cc-sess-hints .cc-sess-hints__x { padding: 0 6px; border: 0; background: none; color: #a39686; font-size: 16px; line-height: 1; }

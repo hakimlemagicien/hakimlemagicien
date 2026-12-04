@@ -21,6 +21,7 @@ import {
   ArrowUp,
   CheckCircle2,
   Dumbbell,
+  Lightbulb,
   Minus,
   Plus,
   Repeat,
@@ -168,6 +169,48 @@ function checkSession(rows: Row[], env: string, preferFemale: boolean): Issue[] 
   return issues;
 }
 
+type SessionHint = { id: string; text: string; type?: string; muscle?: string };
+
+const WARM_UP_ROLES = new Set(["GENERAL_WARM_UP", "TARGETED_DYNAMIC_WARM_UP", "EXERCISE_SPECIFIC_RAMP_UP"]);
+const MUSCLE_AR: Record<string, string> = {
+  chest: "صدر",
+  back: "ظهر",
+  legs: "أرجل",
+  glutes: "أرداف",
+  shoulders: "أكتاف",
+  biceps: "بايسبس",
+  triceps: "ترايسبس",
+  abs: "بطن",
+};
+
+/**
+ * Gentle reminders after exercises are added (owner request 2026-12-04): a missing warm-up, an unbalanced
+ * full-body session, too many exercises for one muscle. Never blocking — the coach decides; at most two.
+ */
+function sessionHints(rows: Row[], byId: Map<string, ExerciseChoice>): SessionHint[] {
+  const main = rows.filter((r) => r.role === "MAIN_RESISTANCE");
+  if (main.length === 0) return [];
+  const hints: SessionHint[] = [];
+  if (!rows.some((r) => WARM_UP_ROLES.has(r.role)))
+    hints.push({ id: "warmup", text: "لا يوجد إحماء في هذه الحصة", type: "warmup" });
+  const count = new Map<string, number>();
+  for (const r of main) {
+    const m = byId.get(r.exercise_id)?.muscle_code;
+    if (m) count.set(m, (count.get(m) ?? 0) + 1);
+  }
+  const has = (m: string) => (count.get(m) ?? 0) > 0;
+  const lower = has("legs") || has("glutes");
+  if (lower && has("chest") && !has("back"))
+    hints.push({ id: "back", text: "حصة كاملة فيها صدر بدون ظهر — تمرين سحب يوازن الكتفين", type: "strength", muscle: "back" });
+  else if (lower && has("back") && !has("chest"))
+    hints.push({ id: "chest", text: "حصة كاملة فيها ظهر بدون صدر — تمرين دفع يكمّلها", type: "strength", muscle: "chest" });
+  for (const [m, n] of count)
+    if (n >= 4) hints.push({ id: `many-${m}`, text: `${n} تمارين ${MUSCLE_AR[m] ?? m} — قد تكون كثيرة لحصة واحدة` });
+  if (main.length >= 4 && !has("abs") && !rows.some((r) => (byId.get(r.exercise_id)?.also_muscles ?? []).includes("abs")))
+    hints.push({ id: "abs", text: "لا يوجد تمرين بطن أو جذع", type: "strength", muscle: "abs" });
+  return hints.slice(0, 2);
+}
+
 export function ProgramSessionEditor({
   templateId,
   templateUpdatedAt,
@@ -193,7 +236,10 @@ export function ProgramSessionEditor({
 }) {
   const [rows, setRows] = useState<Row[]>(() => exercises.map(fromReview));
   const [choices, setChoices] = useState<ExerciseChoice[] | null>(null);
-  const [picker, setPicker] = useState<{ mode: "swap" | "add"; key?: string } | null>(null);
+  const [picker, setPicker] = useState<{ mode: "swap" | "add"; key?: string; type?: string; muscle?: string } | null>(
+    null,
+  );
+  const [dismissedHints, setDismissedHints] = useState<string[]>([]);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -233,6 +279,10 @@ export function ProgramSessionEditor({
     () => checkSession(rows, environment, preferFemale),
     [rows, environment, preferFemale],
   );
+  const hints = useMemo(() => {
+    const byId = new Map((choices ?? []).map((c) => [c.id, c]));
+    return sessionHints(rows, byId).filter((h) => !dismissedHints.includes(h.id));
+  }, [rows, choices, dismissedHints]);
   const blocking = issues.filter((i) => i.tone === "bad");
   const badKeys = new Set(blocking.map((i) => i.key).filter(Boolean));
   const dirty = useMemo(() => {
@@ -545,6 +595,30 @@ export function ProgramSessionEditor({
         )}
       </section>
 
+      {hints.length > 0 ? (
+        <section className="cc-sess-hints" aria-label="ملاحظات للتذكير">
+          {hints.map((h) => (
+            <p key={h.id}>
+              <Lightbulb aria-hidden />
+              <span>{h.text}</span>
+              {h.type || h.muscle ? (
+                <button type="button" onClick={() => setPicker({ mode: "add", type: h.type, muscle: h.muscle })}>
+                  أضف
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="cc-sess-hints__x"
+                aria-label="إخفاء الملاحظة"
+                onClick={() => setDismissedHints((list) => [...list, h.id])}
+              >
+                ×
+              </button>
+            </p>
+          ))}
+        </section>
+      ) : null}
+
       {error ? <p className="cc-goal-error">{error}</p> : null}
 
       <div className="cc-sess-edit__foot">
@@ -568,6 +642,8 @@ export function ProgramSessionEditor({
             mode={picker.mode}
             currentName={pickerRow?.name_ar ?? null}
             currentExternalId={pickerRow?.external_id ?? null}
+            initialType={picker.type}
+            initialMuscle={picker.muscle}
             environment={environment}
             preferFemale={preferFemale}
             choices={choices}

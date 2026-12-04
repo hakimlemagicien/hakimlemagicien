@@ -122,6 +122,8 @@ export function ExerciseVideoPicker({
   mode,
   currentName,
   currentExternalId,
+  initialType,
+  initialMuscle,
   environment,
   preferFemale,
   choices,
@@ -134,6 +136,9 @@ export function ExerciseVideoPicker({
   mode: "swap" | "add";
   currentName?: string | null;
   currentExternalId?: string | null;
+  /** Opens on these filters (e.g. a session hint «لا يوجد إحماء» → إحماء). */
+  initialType?: string;
+  initialMuscle?: string;
   environment: string;
   preferFemale: boolean;
   choices: ExerciseChoice[] | null;
@@ -148,11 +153,14 @@ export function ExerciseVideoPicker({
     ? (choices ?? []).find((c) => c.external_id === currentExternalId)
     : undefined;
   // Swapping opens on the same type and muscle, so alternatives show straight away.
-  const [type, setType] = useState(mode === "swap" && current ? (current.type ?? "strength") : "");
+  const [type, setType] = useState(
+    initialType ?? (mode === "swap" && current ? (current.type ?? "strength") : ""),
+  );
   const [muscle, setMuscle] = useState(
-    mode === "swap" && current?.muscle_code && !NON_MUSCLE_CODES.has(current.muscle_code)
-      ? current.muscle_code
-      : "",
+    initialMuscle ??
+      (mode === "swap" && current?.muscle_code && !NON_MUSCLE_CODES.has(current.muscle_code)
+        ? current.muscle_code
+        : ""),
   );
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
