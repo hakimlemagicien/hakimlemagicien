@@ -15,6 +15,7 @@ import { ExerciseDetailSheet } from "@/components/admin/libraries/exercise-libra
 import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import { ExerciseVideoPicker } from "@/components/admin/programs/ExerciseVideoPicker";
 import { SessionArtPicker } from "@/components/admin/programs/SessionArtPicker";
+import { parseTimeLabel, sessionMinutes, timeLabel, TIME_PRESETS, type TimeUnit } from "@/lib/admin/session-time";
 import {
   resolveSessionAnatomyArtKey,
   summarizeSessionMuscles,
@@ -39,6 +40,7 @@ import {
   fetchSessionLook,
   saveProgramDay,
   saveSessionLook,
+  saveSessionMinutes,
   type ExerciseChoice,
   type ReviewExercise,
 } from "@/lib/admin/admin-templates-review";
@@ -128,6 +130,31 @@ function normalizeTimeLabel(text: string): string {
 
 function displayLabel(label: string | null): string {
   return (label ?? "").replace(/\s*sec\b/gi, " ث").replace(/\s*min\b/gi, " د");
+}
+
+/**
+ * Unsaved session edits are kept on the device (2026-12-06): on a phone the browser can reload the page in
+ * the background (e.g. after watching many exercise videos), which used to lose everything not yet saved.
+ */
+type SessionDraft = { rows: Row[]; look: { title: string; art: string | null } | null; at: number };
+const draftKey = (templateId: string, day: number) => `cc-sess-draft:${templateId}:${day}`;
+function readDraft(templateId: string, day: number): SessionDraft | null {
+  try {
+    const raw = localStorage.getItem(draftKey(templateId, day));
+    const d = raw ? (JSON.parse(raw) as SessionDraft) : null;
+    // Older than 7 days: drop it.
+    return d && Array.isArray(d.rows) && Date.now() - d.at < 7 * 864e5 ? d : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(templateId: string, day: number, draft: SessionDraft | null) {
+  try {
+    if (draft) localStorage.setItem(draftKey(templateId, day), JSON.stringify(draft));
+    else localStorage.removeItem(draftKey(templateId, day));
+  } catch {
+    /* private mode / storage full: editing still works, only the safety copy is skipped */
+  }
 }
 
 let keySeq = 0;
@@ -251,7 +278,11 @@ export function ProgramSessionEditor({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const [rows, setRows] = useState<Row[]>(() => exercises.map(fromReview));
+  const [restored] = useState(() => readDraft(templateId, day));
+  const [rows, setRows] = useState<Row[]>(() =>
+    restored ? restored.rows.map((r) => ({ ...r, key: nextKey() })) : exercises.map(fromReview),
+  );
+  const [showRestored, setShowRestored] = useState(Boolean(restored));
   const [choices, setChoices] = useState<ExerciseChoice[] | null>(null);
   const [picker, setPicker] = useState<{ mode: "swap" | "add"; key?: string; type?: string; muscle?: string } | null>(
     null,
@@ -287,7 +318,7 @@ export function ProgramSessionEditor({
       .then((l) => {
         if (cancelled) return;
         const v = { title: l.title ?? "", art: l.art };
-        setLook(v);
+        setLook(restored?.look ?? v);
         setSavedLook(v);
       })
       .catch(() => {
@@ -357,6 +388,28 @@ export function ProgramSessionEditor({
     );
     return now.join("~") !== was.join("~");
   }, [rows, exercises]);
+
+  useEffect(() => {
+    if (saving) return;
+    const t = window.setTimeout(
+      () => writeDraft(templateId, day, dirty || lookDirty ? { rows, look, at: Date.now() } : null),
+      300,
+    );
+    return () => window.clearTimeout(t);
+  }, [rows, look, dirty, lookDirty, saving, templateId, day]);
+  const discardDraft = () => {
+    writeDraft(templateId, day, null);
+    setRows(exercises.map(fromReview));
+    setLook(savedLook);
+    setShowRestored(false);
+  };
+  const cancel = () => {
+    writeDraft(templateId, day, null);
+    onCancel();
+  };
+
+  const totalMinutes = useMemo(() => sessionMinutes(rows), [rows]);
+  const totalSets = rows.reduce((sum, r) => sum + Math.max(1, r.sets || 1), 0);
 
   const update = (key: string, patch: Partial<Row>) =>
     setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -433,11 +486,13 @@ export function ProgramSessionEditor({
         })),
         expectedUpdatedAt: templateUpdatedAt,
       });
+      if (dirty && totalMinutes > 0) await saveSessionMinutes(templateId, day, totalMinutes);
       // After the exercises (the day save checks the version was not changed elsewhere).
       if (lookDirty && look) {
         await saveSessionLook({ templateId, day, title: look.title.trim() || null, art: look.art });
         setSavedLook(look);
       }
+      writeDraft(templateId, day, null);
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر حفظ الحصة.");
@@ -454,6 +509,18 @@ export function ProgramSessionEditor({
         تعديل «{sessionTitle ?? `الحصة ${day}`}». الحفظ يصل للعملاء الجدد فقط، والحاليون يبقون على
         نسختهم.
       </p>
+
+      {showRestored ? (
+        <p className="cc-sess-restored" role="status">
+          <span>استرجعنا تعديلاتك غير المحفوظة على هذه الحصة.</span>
+          <button type="button" onClick={discardDraft}>
+            تجاهلها
+          </button>
+          <button type="button" aria-label="إخفاء" onClick={() => setShowRestored(false)}>
+            ×
+          </button>
+        </p>
+      ) : null}
 
       <section className="cc-sess-look" aria-label="كيف تظهر الحصة للعميل">
         <label className="cc-sess-look__name">
@@ -616,16 +683,10 @@ export function ProgramSessionEditor({
                       </>
                     ) : (
                       <>
-                        <label className="cc-sess-row__field">
-                          <span>المدة</span>
-                          <input
-                            value={displayLabel(r.reps_label)}
-                            placeholder="مثال: 40 ث أو 10 د"
-                            onChange={(e) =>
-                              update(r.key, { reps_label: normalizeTimeLabel(e.target.value) })
-                            }
-                          />
-                        </label>
+                        <DurationPicker
+                          label={r.reps_label}
+                          onChange={(reps_label) => update(r.key, { reps_label })}
+                        />
                         <button
                           type="button"
                           className="cc-sess-row__switch"
@@ -660,6 +721,24 @@ export function ProgramSessionEditor({
       >
         <Plus aria-hidden /> إضافة تمرين
       </button>
+
+      {rows.length > 0 ? (
+        <section className="cc-sess-sum" aria-label="ملخص الحصة">
+          <div>
+            <b>{rows.length}</b>
+            <span>{rows.length === 1 ? "تمرين" : rows.length === 2 ? "تمرينان" : rows.length <= 10 ? "تمارين" : "تمريناً"}</span>
+          </div>
+          <div>
+            <b>{totalMinutes}</b>
+            <span>دقيقة للحصة كاملة</span>
+          </div>
+          <div>
+            <b>{totalSets}</b>
+            <span>مجموعة</span>
+          </div>
+          <p>هذه المدة تظهر للعميل في بطاقة الحصة.</p>
+        </section>
+      ) : null}
 
       <section className="cc-sess-checks" aria-label="فحص الجودة">
         {issues.length === 0 ? (
@@ -702,7 +781,7 @@ export function ProgramSessionEditor({
       {error ? <p className="cc-goal-error">{error}</p> : null}
 
       <div className="cc-sess-edit__foot">
-        <button type="button" className="cc-btn cc-btn--ghost" onClick={onCancel} disabled={saving}>
+        <button type="button" className="cc-btn cc-btn--ghost" onClick={cancel} disabled={saving}>
           إلغاء
         </button>
         <button
@@ -843,6 +922,67 @@ function Stepper({
         >
           <Plus aria-hidden />
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Tap-based duration (2026-12-06): quick picks + −/+ with a seconds / minutes switch — no keyboard. */
+function DurationPicker({ label, onChange }: { label: string | null; onChange: (label: string) => void }) {
+  const { value, unit } = parseTimeLabel(label);
+  const isRange = /\d\s*-\s*\d/.test(label ?? "");
+  const step = unit === "sec" ? (value < 60 ? 5 : 15) : 1;
+  const set = (v: number, u: TimeUnit) => onChange(timeLabel(v, u));
+  const switchUnit = (u: TimeUnit) => {
+    if (u === unit) return;
+    set(u === "min" ? Math.max(1, Math.round(value / 60)) : Math.min(300, value * 60), u);
+  };
+  return (
+    <div className="cc-sess-dur">
+      <div className="cc-stepper">
+        <span>المدة</span>
+        <div>
+          <button
+            type="button"
+            aria-label="إنقاص المدة"
+            disabled={value - step < (unit === "sec" ? 5 : 1)}
+            onClick={() => set(Math.max(unit === "sec" ? 5 : 1, value - step), unit)}
+          >
+            <Minus aria-hidden />
+          </button>
+          <b>
+            {isRange ? (label ?? "").replace(/\s*(sec|min)\b/i, "") : value}
+            <small>{unit === "sec" ? " ث" : " د"}</small>
+          </b>
+          <button
+            type="button"
+            aria-label="زيادة المدة"
+            disabled={value + step > (unit === "sec" ? 300 : 60)}
+            onClick={() => set(Math.min(unit === "sec" ? 300 : 60, value + step), unit)}
+          >
+            <Plus aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div className="cc-sess-dur__units" role="group" aria-label="الوحدة">
+        <button type="button" className={unit === "sec" ? "is-on" : undefined} onClick={() => switchUnit("sec")}>
+          ثوانٍ
+        </button>
+        <button type="button" className={unit === "min" ? "is-on" : undefined} onClick={() => switchUnit("min")}>
+          دقائق
+        </button>
+      </div>
+      <div className="cc-sess-dur__presets" role="group" aria-label="مدد سريعة">
+        {TIME_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className={!isRange && p.value === value && p.unit === unit ? "is-on" : undefined}
+            onClick={() => set(p.value, p.unit)}
+          >
+            {p.label}
+          </button>
+        ))}
       </div>
     </div>
   );

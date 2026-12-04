@@ -674,3 +674,13 @@ export async function removeSessionArt(id: string): Promise<void> {
   const { error } = await db.rpc("admin_session_art_remove", { p_id: id });
   if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
 }
+
+/** Full session length the client sees on the card (minutes), saved for every week of the session. */
+export async function saveSessionMinutes(templateId: string, day: number, minutes: number): Promise<void> {
+  const { error } = await db.rpc("admin_program_set_day_minutes", {
+    p_template_id: templateId,
+    p_day_number: day,
+    p_minutes: Math.min(240, Math.max(1, Math.round(minutes))),
+  });
+  if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
+}
