@@ -8,8 +8,10 @@ import { TemplateRecommendationDemoStates } from "@/components/admin/programs/Te
 import { presentProgramTemplate } from "@/lib/admin/admin-template-ui";
 import { createEmptyTemplateContract } from "@/lib/platform/training-templates";
 import type { AdminProgramDetail } from "@/lib/admin/admin-programs-api";
+import adminCss from "../../styles-admin.css?url";
 
 export const Route = createFileRoute("/dev/template-phase4-ui")({
+  head: () => ({ links: [{ rel: "stylesheet", href: adminCss }] }),
   // Local visual-evidence route only — never served on a production build.
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound();

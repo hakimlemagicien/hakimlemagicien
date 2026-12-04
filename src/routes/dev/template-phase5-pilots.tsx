@@ -15,8 +15,10 @@ import {
   getPilot4Catalog,
   listPilotResolvableTemplates,
 } from "@/lib/platform/training-templates/pilot-4";
+import adminCss from "../../styles-admin.css?url";
 
 export const Route = createFileRoute("/dev/template-phase5-pilots")({
+  head: () => ({ links: [{ rel: "stylesheet", href: adminCss }] }),
   // Local visual-evidence route only — never served on a production build.
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound();

@@ -13,6 +13,9 @@ import { CREATE_PASSWORD_LOCATION, userNeedsPasswordSetup } from "@/lib/auth-pas
 import { resolveAuthenticatedDestination } from "@/lib/auth-onboarding-gate";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchMyAccountLifecycle } from "@/lib/platform/account-lifecycle";
+// Member-app styles live in their own sheet, linked only under /app, so the home, quiz and landing pages
+// load faster (perf, 2026-12-04). React applies the stylesheet before showing the app screen.
+import appCss from "../../styles-app.css?url";
 
 /** Dev-only review-client switcher; tree-shaken from production builds. */
 const DevReviewClientSwitcher = import.meta.env.DEV
@@ -65,6 +68,7 @@ function PlatformErrorComponent({ error, reset }: { error: Error; reset: () => v
 
 export const Route = createFileRoute("/_platform")({
   ssr: false,
+  head: () => ({ links: [{ rel: "stylesheet", href: appCss }] }),
   staleTime: 5 * 60 * 1000,
   beforeLoad: async () => {
     try {

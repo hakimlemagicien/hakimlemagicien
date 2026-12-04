@@ -192,7 +192,7 @@ const core100 = readFileSync(
 assert(core100.includes("MAAKFIT_V1_CORE_100"), "core 100 intact");
 
 // T20 RTL/mobile structural classes
-const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
 assert(styles.includes(".cc-env-badge"), "env badge styles");
 assert(styles.includes(".cc-matrix-impact"), "matrix card styles");
 assert(styles.includes("padding-inline-start"), "rtl logical props in matrix list");

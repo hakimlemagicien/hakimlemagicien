@@ -29,7 +29,7 @@ const exerciseLib = [
 const mealLib = readFileSync(resolve(process.cwd(), "src/components/admin/libraries/NutritionLibraryManager.tsx"), "utf8");
 const matrixSource = readFileSync(resolve(process.cwd(), "src/components/admin/MatrixImpactCard.tsx"), "utf8");
 const core100 = readFileSync(resolve(process.cwd(), "src/lib/platform/strategy-matrix/core-100.ts"), "utf8");
-const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
 const progressRoute = readFileSync(resolve(process.cwd(), "src/routes/admin/progress.tsx"), "utf8");
 
 const overview: AdminClientOverview = {

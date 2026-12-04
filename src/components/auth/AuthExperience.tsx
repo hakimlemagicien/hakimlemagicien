@@ -13,7 +13,7 @@ import {
 import { resolveAuthenticatedDestination } from "@/lib/auth-onboarding-gate";
 import { translateAuthError } from "@/lib/auth-error-ar";
 import { clearOnboardingClientState } from "@/lib/quiz-onboarding-api";
-import appLogo from "@/assets/app-logo.png";
+import appLogo from "@/assets/app-logo.webp";
 import loginWelcome from "@/assets/app/login welcom.webp";
 import coachAvatar from "@/assets/coach-avatar.webp";
 import { OptimizedImage } from "@/components/ui/optimized-image";
@@ -293,8 +293,10 @@ export function AuthExperience({ startOnLogin = false, postLoginRedirect }: Auth
         {stage === "welcome" ? (
           <motion.div
             key="welcome-dock"
-            className="auth-login__dock"
-            initial={reduceMotion ? false : { y: "80%", opacity: 0 }}
+            className="auth-login__dock auth-login__dock--enter"
+            // Entrance runs in CSS (auth-dock-in) so the dock appears with the first paint instead of
+            // waiting for JavaScript to load (perf, 2026-12-04). Same motion, duration and easing.
+            initial={false}
             animate={{ y: 0, opacity: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { y: "120%", opacity: 0 }}
             transition={{ duration: exitDuration, ease: [0.4, 0.05, 0.2, 1] }}

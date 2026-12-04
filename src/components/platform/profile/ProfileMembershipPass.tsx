@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Crown, Nfc, X } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/optimized-image";
-import appLogo from "@/assets/app-logo.png";
+import appLogo from "@/assets/app-logo.webp";
 import {
   formatMemberCode,
   getMembershipStatusLabel,

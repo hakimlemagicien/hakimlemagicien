@@ -26,7 +26,7 @@ import { getQuizProgressBarState } from "@/lib/quiz-step-progress";
 import { supabase } from "@/integrations/supabase/client";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import { premiumEase } from "@/lib/motion";
-import appLogo from "@/assets/app-logo.png";
+import appLogo from "@/assets/app-logo.webp";
 import coachAvatar from "@/assets/coach-avatar.webp";
 import { triggerSelectionHaptic } from "@/lib/haptic";
 

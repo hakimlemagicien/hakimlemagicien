@@ -174,7 +174,7 @@ assert(completeMediaSql.includes("MISTAKE_IMAGES"), "female mistake media is per
 assert(completeMediaSql.includes("'video_path',p.display_video_path"), "catalog returns the real video for automatic thumbnails");
 assert(!completeMediaSql.includes("TO anon"), "new media mutations are not granted to anonymous users");
 
-const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
 assert(styles.includes(".cc-dialog-scrim") && styles.includes("z-index: 240"), "publish confirmation is above the mobile editor");
 assert(styles.includes(".cc-media-card__preview") && styles.includes("aspect-ratio: 1 / 1"), "admin media previews are square");
 

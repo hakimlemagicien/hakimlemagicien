@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
-import appLogo from "@/assets/app-logo.png";
+import appLogo from "@/assets/app-logo.webp";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { LEGAL_ROUTES, SITE_SUPPORT_EMAIL, SITE_WHATSAPP_URL } from "@/lib/site-legal";
 

@@ -25,7 +25,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import appLogo from "@/assets/app-logo.png";
+import appLogo from "@/assets/app-logo.webp";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import {
   PlatformScrollRow,
