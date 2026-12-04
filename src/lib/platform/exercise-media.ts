@@ -50,26 +50,12 @@ export function resolveExerciseMediaSource(input: {
     };
   }
 
-  if (input.status === "review_required" || input.status === "rejected") {
-    return {
-      storagePath: sharedPlaceholderPath(input.kind),
-      useSharedPlaceholder: true,
-      showUnavailable: false,
-    };
-  }
-
-  if (input.status === "missing") {
-    return {
-      storagePath: sharedPlaceholderPath(input.kind),
-      useSharedPlaceholder: true,
-      showUnavailable: false,
-    };
-  }
-
+  // No shared placeholder clip any more (owner library, 2026-12-04): without a real video the UI shows its
+  // own "coming soon" card instead of a temporary video.
   return {
-    storagePath: sharedPlaceholderPath(input.kind),
-    useSharedPlaceholder: true,
-    showUnavailable: false,
+    storagePath: null,
+    useSharedPlaceholder: false,
+    showUnavailable: true,
   };
 }
 

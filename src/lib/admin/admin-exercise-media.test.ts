@@ -61,8 +61,8 @@ assert(
     thumbnailPath: null,
     signedUrls: {},
     storageFetchDone: true,
-  }) === "/exercises/CH-001/stages/stage-b-thumb.webp",
-  "T11 stage still fallback when no db thumb",
+  }) === null,
+  "T11 no bundled stage still once the temporary packs are removed",
 );
 assert(
   resolveAdminExerciseListThumbSrc({
@@ -88,8 +88,8 @@ assert(
     thumbnailPath: null,
     signedUrls: {},
     storageFetchDone: true,
-  }) === "/exercises/BI-001/stages/stage-b-thumb.webp",
-  "Core 100 list thumb works without pilot guide registry",
+  }) === null,
+  "no bundled Core 100 list thumb once the temporary packs are removed",
 );
 assert(
   resolveAdminExerciseListThumbSrc({

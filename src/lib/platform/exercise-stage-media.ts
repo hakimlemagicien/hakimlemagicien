@@ -736,7 +736,17 @@ export function isExerciseStagePilotId(externalId: string): externalId is Exerci
   return (EXERCISE_STAGE_PILOT_EXTERNAL_IDS as readonly string[]).includes(externalId);
 }
 
-export function getExerciseStageGuide(externalId: string): ExerciseStageGuide | null {
+/**
+ * Bundled stage stills (AI/photo packs) were removed with the owner's real-video library (2026-12-04), so the
+ * bundled pilot guides no longer have images and are not shown. Guides built from images published in the
+ * admin (`buildExerciseStageGuidePreview` / `applyExerciseStageMediaOverrides`) still work.
+ */
+export function getExerciseStageGuide(_externalId: string): ExerciseStageGuide | null {
+  return null;
+}
+
+/** Text-only pilot guide copy (images removed); kept for a future guide with the owner's own photos. */
+export function getExerciseStagePilotCopy(externalId: string): ExerciseStageGuide | null {
   if (!isExerciseStagePilotId(externalId)) return null;
   return PILOT_GUIDES[externalId];
 }
@@ -753,11 +763,9 @@ export function getExerciseStageCover(externalId: string) {
  * List/cover thumb for admin + app.
  * Prefer registered stage guides; otherwise Core 100 packs synced under public/exercises.
  */
-export function getExerciseStageListThumb(externalId: string): string | null {
-  const fromGuide = getExerciseStageCover(externalId)?.thumbSrc ?? null;
-  if (fromGuide) return fromGuide;
-  if (!isCore100ExerciseId(externalId)) return null;
-  return publicUrlForCore100Exercise(externalId, "stages/stage-b-thumb.webp");
+export function getExerciseStageListThumb(_externalId: string): string | null {
+  // Bundled stage stills were removed (owner library, 2026-12-04): list thumbs come from Storage only.
+  return null;
 }
 
 export function listExerciseStagePublicFiles(guide: ExerciseStageGuide): string[] {
