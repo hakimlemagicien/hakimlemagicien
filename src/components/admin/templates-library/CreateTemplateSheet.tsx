@@ -10,6 +10,7 @@ import {
   createLibraryTemplate,
   emptySessionsAr,
   goalsForGender,
+  refreshLibraryTemplate,
   type LibraryTemplate,
 } from "@/lib/admin/template-library";
 
@@ -76,6 +77,8 @@ export function CreateTemplateSheet({
         goalId: goal.goalId,
         sourceId: start === "copy" ? source!.id : null,
       });
+      // A full copy is already complete: link it to its goal now if that slot is empty (2026-12-06).
+      if (start === "copy") await refreshLibraryTemplate(id).catch(() => undefined);
       onCreated(id, start === "blank");
     } catch (err) {
       setError((err as Error).message);
