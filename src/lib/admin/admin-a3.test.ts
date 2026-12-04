@@ -12,7 +12,7 @@ function assert(condition: unknown, message: string): asserts condition {
 const dashboardSource = readFileSync(resolve(process.cwd(), "src/routes/admin/index.tsx"), "utf8");
 const attentionSource = readFileSync(resolve(process.cwd(), "src/components/admin/AttentionCenter.tsx"), "utf8");
 const shellSource = readFileSync(resolve(process.cwd(), "src/components/admin/AdminShell.tsx"), "utf8");
-const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
 const matrixSource = readFileSync(resolve(process.cwd(), "src/components/admin/MatrixImpactCard.tsx"), "utf8");
 
 // T1 header

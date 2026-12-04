@@ -17,7 +17,7 @@ import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { LEGAL_ROUTES, SITE_WHATSAPP_URL } from "@/lib/site-legal";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState, type ReactNode } from "react";
-import appLogo from "@/assets/app-logo.png";
+import appLogo from "@/assets/app-logo.webp";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 
 const navItems: {

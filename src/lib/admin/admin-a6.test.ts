@@ -44,7 +44,7 @@ const providerPanel = readFileSync(
   resolve(process.cwd(), "src/components/admin/AdminProviderEventsPanel.tsx"),
   "utf8",
 );
-const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
 
 const sampleRow = (overrides: Partial<AdminMemberSubscriptionRow>): AdminMemberSubscriptionRow => ({
   userId: "u1",

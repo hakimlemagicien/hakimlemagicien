@@ -231,10 +231,6 @@ export function QuizPage() {
       lang="ar"
       className="fixed inset-0 w-full h-[100dvh] overflow-hidden md:flex md:justify-center md:bg-[#E8E4DE]"
     >
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Cairo:wght@700;800;900&display=swap"
-      />
       <div
         style={{ fontFamily: FONT, backgroundColor: "#FAF8F5" }}
         className="relative h-full w-full overflow-hidden md:max-w-lg lg:max-w-xl md:shadow-2xl md:ring-1 md:ring-black/5"

@@ -23,8 +23,10 @@ import {
   recommendTemplateForClient,
   resolvableFromDetail,
 } from "@/lib/admin/admin-template-ui";
+import adminCss from "../../styles-admin.css?url";
 
 export const Route = createFileRoute("/dev/template-phase6-local-db")({
+  head: () => ({ links: [{ rel: "stylesheet", href: adminCss }] }),
   // Local visual-evidence route only — never served on a production build.
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound();

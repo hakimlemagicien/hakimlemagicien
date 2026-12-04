@@ -32,7 +32,7 @@ const staffPanel = readFileSync(resolve(process.cwd(), "src/components/admin/Adm
 const paymentsSource = readFileSync(resolve(process.cwd(), "src/routes/admin/payments.tsx"), "utf8");
 const matrixSource = readFileSync(resolve(process.cwd(), "src/components/admin/MatrixImpactCard.tsx"), "utf8");
 const forbiddenRoute = readFileSync(resolve(process.cwd(), "src/routes/admin/forbidden.tsx"), "utf8");
-const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
 
 const superAdmin: StaffSession = { userId: "1", staffRole: "super_admin", permissions: [...ADMIN_PERMISSIONS] };
 const coach: StaffSession = {

@@ -57,7 +57,7 @@ const exerciseLib = [
 const mealLib = read("src/components/admin/libraries/NutritionLibraryManager.tsx");
 const audit = read("src/routes/admin/audit.tsx");
 const a7Migration = read("supabase/migrations/20260831200000_admin_v1_a7_staff_permissions.sql");
-const styles = read("src/styles.css");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map(read).join("\n");
 
 const superAdmin: StaffSession = {
   userId: "1",

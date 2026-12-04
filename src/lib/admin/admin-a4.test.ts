@@ -27,7 +27,7 @@ const attentionSource = readFileSync(resolve(process.cwd(), "src/components/admi
 const activitySource = readFileSync(resolve(process.cwd(), "src/components/admin/ClientActivityPanel.tsx"), "utf8");
 const matrixSource = readFileSync(resolve(process.cwd(), "src/components/admin/MatrixImpactCard.tsx"), "utf8");
 const membershipSource = readFileSync(resolve(process.cwd(), "src/components/admin/ClientMembershipWorkspace.tsx"), "utf8");
-const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
 const routeSource = readFileSync(resolve(process.cwd(), "src/routes/admin/route.tsx"), "utf8");
 
 const sampleRow: AdminClientListItem = {

@@ -12,7 +12,7 @@ const settings = readFileSync(
   join(root, "src/lib/platform/profile-settings-storage.ts"),
   "utf8",
 );
-const styles = readFileSync(join(root, "src/styles.css"), "utf8");
+const styles = ["src/styles.css", "src/styles-app.css", "src/styles-admin.css"].map((f) => readFileSync(join(root, f), "utf8")).join("\n");
 const audio = readFileSync(join(root, "src/lib/platform/water-audio.ts"), "utf8");
 
 assert(component.includes("water-reminder-banner"), "top reminder banner exists");

@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+
 import { FloatingWhatsApp } from "../components/FloatingWhatsApp";
 import { ScrollToTopButton } from "../components/ScrollToTopButton";
 import { MotionProvider } from "../components/motion/MotionProvider";
@@ -85,6 +86,9 @@ const SHARE_DESCRIPTION =
 // Self-hosted (JPEG for widest preview support) so previews never depend on third-party storage.
 const SHARE_IMAGE_URL = `${PRODUCTION_APP_ORIGIN}/og-image.jpg`;
 
+const GOOGLE_FONTS_CSS =
+  "https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Cairo:wght@400;700;800;900&display=swap";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -121,9 +125,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      // Fonts must not block the first paint (perf, 2026-12-04): fetch early, apply without blocking.
+      { rel: "preload", as: "style", href: GOOGLE_FONTS_CSS },
+    ],
+    scripts: [
       {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Cairo:wght@400;700;800;900&display=swap",
+        children: `(function(){var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(GOOGLE_FONTS_CSS)};document.head.appendChild(l);})();`,
       },
     ],
   }),
