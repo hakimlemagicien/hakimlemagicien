@@ -57,7 +57,8 @@ export type ClientStrategySetupReason = (typeof CLIENT_STRATEGY_SETUP_REASONS)[n
 
 export type ClientStrategySetupInput = {
   goal: TrainingV2CanonicalGoal;
-  trainingDaysPerWeek: 3 | 4 | 5;
+  /** The client's explicit choice only; null keeps whatever is stored (never an estimate). */
+  trainingDaysPerWeek: number | null;
   trainingEnvironment: ClientTrainingEnvironment;
 };
 
@@ -149,8 +150,10 @@ export async function saveMyTrainingStrategySetup(
   if (!isCanonicalTrainingGoal(input.goal)) {
     throw new Error("اختر هدفاً تدريبياً معتمداً.");
   }
-  const days = input.trainingDaysPerWeek ?? CLIENT_DEFAULT_TRAINING_DAYS_PER_WEEK;
-  if (![3, 4, 5].includes(days)) {
+  // Days are the client's own choice («كم يوماً تريد أن تتمرن» in «تماريني», 2026-12-04). Never store an
+  // estimate: a stored value is taken as the choice and would assign a program before the client picks.
+  const days = input.trainingDaysPerWeek ?? null;
+  if (days != null && ![2, 3, 4, 5, 6].includes(days)) {
     throw new Error("عدد أيام التدريب غير مدعوم.");
   }
   const environment = input.trainingEnvironment ?? CLIENT_DEFAULT_TRAINING_ENVIRONMENT;
@@ -181,8 +184,7 @@ export async function saveMyTrainingStrategySetup(
     ...previousAnswers,
     goalId: input.goal,
     goal_id: input.goal,
-    trainingDaysPerWeek: days,
-    training_days_per_week: days,
+    ...(days != null ? { trainingDaysPerWeek: days, training_days_per_week: days } : {}),
     trainingEnvironment: environment,
   };
 

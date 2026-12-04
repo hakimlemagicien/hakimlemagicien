@@ -7,7 +7,7 @@ import { LibrarySheet } from "@/components/admin/libraries/exercise-library/Libr
 import { AdminClientExercisePreview } from "@/components/admin/programs/AdminClientExercisePreview";
 import { ProgramSessionEditor, roleTone } from "@/components/admin/programs/ProgramSessionEditor";
 import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
-import { DAYS_LABEL_AR, ENV_LABEL_AR, LEVEL_LABEL_AR } from "@/lib/admin/admin-templates-review";
+import { DAYS_LABEL_AR, ENV_LABEL_AR } from "@/lib/admin/admin-templates-review";
 import {
   archiveLibraryTemplate,
   emptySessionsAr,
@@ -152,7 +152,7 @@ export function TemplateDetailSheet({
             </button>
           )
         }
-        subtitle={`${t.gender === "female" ? "نساء" : t.gender === "male" ? "رجال" : "للجميع"} · ${templateGoalLabelAr(t)} · ${ENV_LABEL_AR[t.environment] ?? t.environment} · ${LEVEL_LABEL_AR[t.level] ?? t.level}`}
+        subtitle={`${t.gender === "female" ? "نساء" : t.gender === "male" ? "رجال" : "للجميع"} · ${templateGoalLabelAr(t)} · ${ENV_LABEL_AR[t.environment] ?? t.environment}`}
         onClose={onClose}
         footer={
           <div className="cc-xl-foot-row">
@@ -188,9 +188,9 @@ export function TemplateDetailSheet({
               <b><Link2 aria-hidden /> مستخدم في {t.used_in.length === 1 ? "برنامج واحد" : `${t.used_in.length} برامج`}</b>
               <ul>
                 {t.used_in.map((u) => (
-                  <li key={`${u.gender}-${u.goal_id}-${u.environment}-${u.level}-${u.days}`}>
+                  <li key={`${u.gender}-${u.goal_id}-${u.environment}-${u.days}`}>
                     {u.gender === "female" ? "نساء" : "رجال"} · {goalLabelAr(u.gender, u.goal_id)} · {ENV_LABEL_AR[u.environment]} ·{" "}
-                    {LEVEL_LABEL_AR[u.level]} · {DAYS_LABEL_AR(u.days)}
+                    {DAYS_LABEL_AR(u.days)}
                   </li>
                 ))}
               </ul>

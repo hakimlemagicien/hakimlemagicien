@@ -6,7 +6,6 @@ import {
   saveMyTrainingStrategySetup,
 } from "@/lib/platform/client-training-strategy-setup";
 import { normalizeHeroGender } from "@/lib/platform/hero-goal-slot";
-import { CLIENT_DEFAULT_TRAINING_DAYS_PER_WEEK } from "@/lib/platform/strategy-matrix/quiz-strategy-bridge";
 import { TRAINING_PRODUCT_COPY } from "@/lib/platform/training-product-copy";
 import type { TrainingV2CanonicalGoal } from "@/lib/platform/training-v2-contracts";
 
@@ -75,7 +74,8 @@ export function ClientTrainingStrategySetupCard({
     setError(null);
     void saveMyTrainingStrategySetup({
       goal: selectedGoal,
-      trainingDaysPerWeek: gaps.resolvedDays ?? CLIENT_DEFAULT_TRAINING_DAYS_PER_WEEK,
+      // Only the client's explicit choice — never the activity-based estimate (2026-12-04).
+      trainingDaysPerWeek: initialDaysPerWeek ?? null,
       trainingEnvironment: gaps.resolvedEnvironment ?? CLIENT_DEFAULT_TRAINING_ENVIRONMENT,
     })
       .then(async () => {

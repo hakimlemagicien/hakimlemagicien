@@ -112,9 +112,17 @@ function PlatformLayout() {
     coachAssigned: runtimeQuery.data?.reason === "ok",
   });
   // Customer Journey V1 owns first assignment timing. Existing/grandfathered users are already ready.
+  // Coach mode (2026-11-29, enforced 2026-12-04): a journey client's program comes ONLY from the coach's
+  // goal × place × days mapping (_finalize_customer_journey). This client-side resolver picks its own
+  // template, so it raced the journey and could replace the coach's choice — keep it for legacy
+  // (grandfathered) clients only.
   usePaidTrainingAutoAssign({
     enabled:
-      !membership.loading && Boolean(userId) && !holdLoading && journey.data?.phase === "ready",
+      !membership.loading &&
+      Boolean(userId) &&
+      !holdLoading &&
+      journey.data?.phase === "ready" &&
+      journey.data?.grandfathered === true,
     userId,
     membershipTier: membership.tier,
     hasWorkoutProgram,

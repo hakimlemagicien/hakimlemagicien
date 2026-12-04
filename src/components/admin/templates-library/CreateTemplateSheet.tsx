@@ -1,7 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Chip, LibrarySheet } from "@/components/admin/libraries/exercise-library/LibrarySheet";
-import { DAYS_LABEL_AR, ENV_LABEL_AR, LEVEL_LABEL_AR } from "@/lib/admin/admin-templates-review";
+import { DAYS_LABEL_AR, ENV_LABEL_AR } from "@/lib/admin/admin-templates-review";
 import {
   copySources,
   createLibraryTemplate,
@@ -45,7 +45,8 @@ export function CreateTemplateSheet({
       setGoalId(next.find((x) => x.strategy === strategy)?.goalId ?? next[0]!.goalId);
   };
   const [place, setPlace] = useState<Place>(src?.environment === "HOME" ? "HOME" : "GYM");
-  const [level, setLevel] = useState<Level>((["BEGINNER", "INTERMEDIATE", "ADVANCED"].includes(String(src?.level)) ? src!.level : "BEGINNER") as Level);
+  // No level since 2026-12-04: one template serves every level (the client's level comes from their training).
+  const level: Level = "BEGINNER";
   const [days, setDays] = useState<number>(src?.days ?? 3);
   const [start, setStart] = useState<"blank" | "copy">(src ? "copy" : "blank");
   const [sourceId, setSourceId] = useState<string | null>(src?.id ?? null);
@@ -55,7 +56,7 @@ export function CreateTemplateSheet({
 
   const sources = useMemo(() => copySources(rows, gender, place), [rows, gender, place]);
   const source = sources.find((t) => t.id === sourceId) ?? null;
-  const autoName = `${gender === "female" ? "نساء" : "رجال"} · ${goal.label} · ${ENV_LABEL_AR[place]} · ${LEVEL_LABEL_AR[level]} · ${DAYS_LABEL_AR(days)}`;
+  const autoName = `${gender === "female" ? "نساء" : "رجال"} · ${goal.label} · ${ENV_LABEL_AR[place]} · ${DAYS_LABEL_AR(days)}`;
 
   const create = async () => {
     if (start === "copy" && !source) return setError("اختر القالب الذي تنسخ منه.");
@@ -141,15 +142,6 @@ export function CreateTemplateSheet({
         </div>
         {place === "HOME" ? <p className="cc-xl-hint">في المنزل لا تُقبل إلا تمارين بدون معدات أو بدمبل أو شريط.</p> : null}
 
-        <div className="cc-xl-label">المستوى</div>
-        <div className="cc-xl-seg" role="group" aria-label="المستوى">
-          {(["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const).map((l) => (
-            <button key={l} type="button" className={level === l ? "is-on" : ""} onClick={() => setLevel(l)}>
-              {LEVEL_LABEL_AR[l]}
-            </button>
-          ))}
-        </div>
-
         <div className="cc-xl-label">أيام التمرين في الأسبوع</div>
         <div className="cc-xl-seg" role="group" aria-label="أيام التمرين">
           {[1, 2, 3, 4, 5, 6].map((d) => (
@@ -177,7 +169,7 @@ export function CreateTemplateSheet({
                     <span>
                       <b>{t.name_ar}</b>
                       <small>
-                        {ENV_LABEL_AR[t.environment] ?? t.environment} · {LEVEL_LABEL_AR[t.level] ?? t.level} · {DAYS_LABEL_AR(t.days)}
+                        {ENV_LABEL_AR[t.environment] ?? t.environment} · {DAYS_LABEL_AR(t.days)}
                       </small>
                     </span>
                     {t.id === sourceId ? <CheckCircle2 aria-hidden /> : null}

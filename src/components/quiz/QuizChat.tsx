@@ -146,6 +146,7 @@ type ChatStep =
   | "contact"
   | "done";
 
+/** 2026-12-04: «days» and «level» left the flow (days are asked in «تماريني»; level comes from real training). */
 const CHAT_ORDER: ChatStep[] = [
   "gender",
   "goal",
@@ -157,8 +158,6 @@ const CHAT_ORDER: ChatStep[] = [
   "investment",
   "body",
   "env",
-  "days",
-  "level",
   "analysis",
   "contact",
   "done",
@@ -176,8 +175,6 @@ const QUESTION_STEPS: ChatStep[] = [
   "investment",
   "body",
   "env",
-  "days",
-  "level",
   "contact",
 ];
 
@@ -365,13 +362,6 @@ function mapGoal(goalId: string): CaloriePreviewGoal {
   return "maintain";
 }
 
-function trainingDays(activity: string | undefined, chosen?: number): number {
-  if (chosen && chosen >= 2 && chosen <= 6) return chosen;
-  if (activity === "sedentary" || activity === "light") return 3;
-  if (activity === "moderate") return 4;
-  return 5;
-}
-
 function isEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
 }
@@ -506,7 +496,7 @@ export function QuizChat(props: QuizChatProps) {
       case "body":
         return [coach("أي شكل أقرب لجسمك الآن؟", true), coach("كن صريحاً، لا أحد يرى هذا غيري 😉")];
       case "env":
-        return [coach("للتمرين: أين ستتدرب؟", true)];
+        return [coach("وأخيراً: أين ستتدرب؟", true)];
       case "days":
         return [coach("كم يوماً تستطيع أن تتمرن في الأسبوع؟", true)];
       case "level":
@@ -723,13 +713,6 @@ export function QuizChat(props: QuizChatProps) {
                 <b>{calories.toLocaleString("en-US")} سعرة</b>
               </div>
             ) : null}
-            <div>
-              <span>أيام التمرين</span>
-              <b>
-                {daysPhrase(trainingDays(answers.activityLevel, answers.trainingDaysPerWeek))}{" "}
-                أسبوعياً
-              </b>
-            </div>
             <div>
               <span>المكان</span>
               <b>{place}</b>
@@ -994,7 +977,7 @@ export function QuizChat(props: QuizChatProps) {
     const index = CHAT_ORDER.indexOf(chatStep);
     if (index <= 0 || chatStep === "done") return;
     let prev = CHAT_ORDER[index - 1];
-    if (prev === "analysis") prev = "level";
+    if (prev === "analysis") prev = "env";
     askedRef.current = null;
     goToStep(toApp(prev, answers.gender));
   };
