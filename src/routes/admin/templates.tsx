@@ -603,7 +603,22 @@ function GoalSheet({
                   <Home aria-hidden /> تحويل نسخة الصالة إلى المنزل
                 </button>
               ) : (
-                <p>لا توجد نسخة في هذا البرنامج يمكن البدء منها.</p>
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--primary"
+                  onClick={() =>
+                    setPicking({
+                      gender: goal.gender,
+                      goal_id: goal.goalId,
+                      environment: place,
+                      level,
+                      days,
+                      currentId: "",
+                    })
+                  }
+                >
+                  <Plus aria-hidden /> اختيار قالب من المكتبة
+                </button>
               ))}
           </div>
         )}
@@ -615,7 +630,9 @@ function GoalSheet({
         </h3>
         <div className="cc-goal-cells">
           {versions.length === 0 ? (
-            <p className="cc-goal-cell__empty">لا توجد نسخ لهذا المكان بعد.</p>
+            <p className="cc-goal-cell__empty">
+              لا توجد نسخ لهذا المكان بعد. القالب الذي تكمله في «مكتبة القوالب» لهذا الهدف يُضاف هنا تلقائياً.
+            </p>
           ) : null}
           {versions.map((cell) => {
             const t = byId.get(cell.template_id);
@@ -811,7 +828,7 @@ function GoalSheet({
                   environment: picking.environment,
                   level: picking.level,
                   template_id: templateId,
-                  replaceDays: picking.days,
+                  replaceDays: picking.currentId ? picking.days : null,
                 });
                 setPicking(null);
               })

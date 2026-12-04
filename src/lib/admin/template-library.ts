@@ -135,7 +135,9 @@ export function automaticWeekdays(sessionDays: number[]): number[] {
 
 export const archiveLibraryTemplate = (id: string) => call("admin_template_archive", { p_template_id: id });
 
-export const refreshLibraryTemplate = (id: string) => call<{ ready: boolean }>("admin_template_refresh", { p_template_id: id });
+/** Re-checks completeness; a finished template is linked to its goal when that slot is empty (linked = true). */
+export const refreshLibraryTemplate = (id: string) =>
+  call<{ ready: boolean; linked?: boolean }>("admin_template_refresh", { p_template_id: id });
 
 // ───────────────────────── labels and filters ─────────────────────────
 
