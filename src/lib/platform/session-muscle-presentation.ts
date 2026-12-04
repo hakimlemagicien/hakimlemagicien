@@ -283,6 +283,9 @@ const ART_KEYS: SessionAnatomyArtKey[] = [
   "rest",
 ];
 
+/** Image the coach uploaded to the session-art gallery (2026-12-06): `img:session-art/<file>`. */
+const COACH_IMAGE_ART = /^img:session-art\/[A-Za-z0-9_-]+\.(webp|png|jpg)$/;
+
 /**
  * Coach choices stored on a program day (2026-12-05): `muscle_focus = 'coach:<art|auto>'` marks a session the
  * coach named in «البرامج التدريبية»; its `title_ar` is then the client-facing name unless it is the default
@@ -291,7 +294,7 @@ const ART_KEYS: SessionAnatomyArtKey[] = [
 export function parseCoachSessionLook(
   titleAr: string | null | undefined,
   muscleFocus: string | null | undefined,
-): { coachTitle?: string; coachArt?: SessionAnatomyArtKey } {
+): { coachTitle?: string; coachArt?: string } {
   const focus = (muscleFocus ?? "").trim();
   if (!focus.startsWith("coach:")) return {};
   const art = focus.slice(6) as SessionAnatomyArtKey;
@@ -299,7 +302,7 @@ export function parseCoachSessionLook(
   const isDefault = !title || /^(اليوم|الحصة)\s*\d+$/.test(title) || title === "راحة";
   return {
     ...(isDefault ? {} : { coachTitle: title }),
-    ...(ART_KEYS.includes(art) && art !== "rest" ? { coachArt: art } : {}),
+    ...((ART_KEYS.includes(art) && art !== "rest") || COACH_IMAGE_ART.test(art) ? { coachArt: art } : {}),
   };
 }
 

@@ -78,39 +78,92 @@ function useSignedUrls(paths: string[]): Record<string, string> {
   return urls;
 }
 
-/** Tile: thumbnail first; the muted looping video only plays while the tile is on screen. */
+/**
+ * Phones (2026-12-06): many looping videos at once used up the phone's memory — scrolling lagged and iOS
+ * reloaded the page (black screen). Only the MAX_PLAYING tiles nearest the top of the screen play; the rest
+ * show their thumbnail, and a video that leaves the screen releases its buffer.
+ */
+const MAX_PLAYING = 2;
+const visibleTiles = new Map<HTMLElement, (on: boolean) => void>();
+let rankQueued = false;
+function rankTiles() {
+  if (rankQueued) return;
+  rankQueued = true;
+  requestAnimationFrame(() => {
+    rankQueued = false;
+    const ordered = [...visibleTiles.entries()]
+      .map(([el, set]) => ({ set, r: el.getBoundingClientRect() }))
+      .sort((a, b) => a.r.top - b.r.top || b.r.left - a.r.left);
+    ordered.forEach((t, i) => t.set(i < MAX_PLAYING));
+  });
+}
+
+/** Stops a video and frees its decoded frames (iOS keeps them until the source is cleared). */
+function releaseVideo(v: HTMLVideoElement | null) {
+  if (!v) return;
+  try {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  } catch {
+    /* already gone */
+  }
+}
+
+/** Tile: thumbnail first; the muted looping video plays only for the first visible tiles. */
 function VideoTile({
   thumb,
   video,
   label,
+  paused,
 }: {
   thumb: string | undefined;
   video: string | undefined;
   label: string;
+  /** While the big preview is open, the grid stays still. */
+  paused?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setVisible(Boolean(entry?.isIntersecting)), {
-      threshold: 0.55,
-    });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) visibleTiles.set(el, setPlaying);
+        else {
+          visibleTiles.delete(el);
+          setPlaying(false);
+        }
+        rankTiles();
+      },
+      { threshold: 0.6 },
+    );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      visibleTiles.delete(el);
+      rankTiles();
+    };
   }, []);
+  useEffect(() => {
+    const v = videoRef.current;
+    return () => releaseVideo(v);
+  }, [playing, video, paused]);
   return (
     <div ref={ref} className="cc-vpick__media" aria-label={label}>
       {thumb ? <img src={thumb} alt="" loading="lazy" decoding="async" /> : null}
-      {visible && video ? (
+      {playing && !paused && video ? (
         <video
+          ref={videoRef}
           src={video}
           poster={thumb}
           autoPlay
           muted
           loop
           playsInline
-          preload="auto"
+          preload="metadata"
           aria-hidden
         />
       ) : null}
@@ -166,6 +219,9 @@ export function ExerciseVideoPicker({
   const [searchOpen, setSearchOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState<ExerciseChoice | null>(null);
+  // Tiles are added 24 at a time as the coach scrolls (a full library at once made phones lag).
+  const [shown, setShown] = useState(24);
+  const moreRef = useRef<HTMLLIElement>(null);
 
   const pool = useMemo(
     () =>
@@ -217,9 +273,20 @@ export function ExerciseVideoPicker({
       );
   }, [pool, type, muscle, query]);
 
+  useEffect(() => setShown(24), [type, muscle, query]);
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => e?.isIntersecting && setShown((n) => n + 24), {
+      rootMargin: "600px 0px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shown, list.length]);
+
   const paths = useMemo(() => {
     const out: string[] = [];
-    for (const c of list.slice(0, 160)) {
+    for (const c of list.slice(0, shown + 24)) {
       out.push(`exercises/${c.external_id.toUpperCase()}/thumbnail.webp`);
       const v = videoPath(c, preferFemale);
       if (v) out.push(v);
@@ -229,7 +296,7 @@ export function ExerciseVideoPicker({
       if (v) out.push(v);
     }
     return out;
-  }, [list, preview, preferFemale]);
+  }, [list, shown, preview, preferFemale]);
   const urls = useSignedUrls(paths);
 
   const byId = useMemo(() => new Map((choices ?? []).map((c) => [c.id, c])), [choices]);
@@ -353,7 +420,7 @@ export function ExerciseVideoPicker({
             </p>
           ) : (
             <ul className="cc-vpick__grid">
-              {list.map((c) => {
+              {list.slice(0, shown).map((c) => {
                 const on = selected.includes(c.id);
                 return (
                   <li key={c.id} data-selected={on}>
@@ -363,7 +430,7 @@ export function ExerciseVideoPicker({
                       onClick={() => setPreview(c)}
                       aria-label={`معاينة ${c.name_ar}`}
                     >
-                      <VideoTile thumb={thumbOf(c)} video={videoOf(c)} label={c.name_ar} />
+                      <VideoTile thumb={thumbOf(c)} video={videoOf(c)} label={c.name_ar} paused={Boolean(preview)} />
                       <span className="cc-vpick__name">
                         <bdi>{c.name_ar}</bdi>
                       </span>
@@ -382,6 +449,7 @@ export function ExerciseVideoPicker({
                   </li>
                 );
               })}
+              {shown < list.length ? <li ref={moreRef} className="cc-vpick__more" aria-hidden /> : null}
             </ul>
           )}
           <button type="button" className="cc-vpick__new" onClick={onCreateNew}>

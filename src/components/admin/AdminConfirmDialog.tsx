@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export type AdminConfirmDiff = {
   label: string;
@@ -60,7 +61,9 @@ export function AdminConfirmDialog({
   const reasonOk = !request.reasonRequired || reason.trim().length >= 5;
   const disabled = submitting || !reasonOk;
 
-  return (
+  // Rendered on <body> (2026-12-06): opened from a bottom sheet (e.g. «حذف» in a template), it used to stay
+  // inside the page, behind the sheet, and could not be reached.
+  const dialog = (
     <div className="cc-dialog-scrim" role="presentation" onClick={() => !submitting && onClose()}>
       <div
         className="cc-dialog"
@@ -148,6 +151,9 @@ export function AdminConfirmDialog({
       </div>
     </div>
   );
+  return typeof document === "undefined"
+    ? dialog
+    : createPortal(<div className="cc-shell cc-xl-portal">{dialog}</div>, document.body);
 }
 
 export function AdminSkeletonRows({ rows = 4 }: { rows?: number }) {

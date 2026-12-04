@@ -10606,3 +10606,34 @@ div.cc-ex-picker__empty p { margin: 0; }
 .cc-shell .cc-sess-look__arts > button.is-on { border-color: #f26b1d; background: #fff4ec; }
 .cc-xl-muscle-chips { margin: -2px 0 12px; }
 .cc-xl-muscle-chips .cc-xl-chip { padding-inline: 12px; }
+/* 2026-12-06: coach-uploaded anatomy images */
+.cc-shell .cc-sess-look__arts > button.cc-sess-look__add { align-content: center; min-height: 96px !important; border-style: dashed; border-color: #f2a36f; background: #fff8f2; color: #e06a1f; }
+.cc-sess-look__add svg { width: 26px; height: 26px; }
+.cc-sess-look__add span { color: #e06a1f !important; }
+.cc-sess-look__upload { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; padding: 10px; border: 1px solid #f2d6c0; border-radius: 14px; background: #fffaf5; }
+.cc-sess-look__upload > img { width: 84px; height: 84px; object-fit: contain; border-radius: 10px; background: #fff; }
+.cc-sess-look__upload > .cc-sess-look__name { min-width: 0; }
+.cc-sess-look__upload-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.cc-sess-look__upload-actions .cc-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; white-space: nowrap; }
+.cc-sess-look__upload-actions svg { width: 14px; height: 14px; }
+.cc-shell .cc-sess-look__remove { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 0 !important; padding: 4px 2px; border: 0; background: none; font-size: 12px; font-weight: 800; color: #b42318; cursor: pointer; }
+.cc-sess-look__remove svg { width: 14px; height: 14px; }
+.cc-sess-look__hint { font-size: 11.5px; color: #8a7b6a; font-weight: 700; }
+/* 2026-12-06: tap-based duration, session summary, restored draft notice, picker paging */
+.cc-sess-dur { display: grid; gap: 8px; }
+.cc-sess-dur .cc-stepper b small { font-size: 12px; font-weight: 800; color: #8a7b6a; }
+.cc-sess-dur__units { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: #f3ece2; }
+.cc-shell .cc-sess-dur__units button { min-height: 36px !important; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 900; color: #6b5d4f; cursor: pointer; }
+.cc-shell .cc-sess-dur__units button.is-on { background: #fff; color: #211a14; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.cc-sess-dur__presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-shell .cc-sess-dur__presets button { min-height: 36px !important; padding: 0 12px; border: 1px solid #eadfce; border-radius: 999px; background: #fff; font: inherit; font-size: 13px; font-weight: 800; color: #4b3f33; cursor: pointer; }
+.cc-shell .cc-sess-dur__presets button.is-on { border-color: #f26b1d; background: #fff4ec; color: #d9560f; }
+.cc-sess-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; padding: 12px; border-radius: 16px; background: #211a14; color: #fff; }
+.cc-sess-sum > div { display: grid; justify-items: center; gap: 2px; }
+.cc-sess-sum b { font-size: 22px; font-weight: 900; line-height: 1.1; }
+.cc-sess-sum span { font-size: 11.5px; font-weight: 800; color: #e9dccb; text-align: center; }
+.cc-sess-sum p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11.5px; font-weight: 700; color: #cdbfae; text-align: center; }
+.cc-sess-restored { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; background: #fff4ec; border: 1px solid #f6c9a8; font-size: 13px; font-weight: 800; color: #7a3d12; }
+.cc-sess-restored span { flex: 1; }
+.cc-shell .cc-sess-restored button { min-height: 32px !important; padding: 0 10px; border: 0; border-radius: 10px; background: #fff; font: inherit; font-size: 12.5px; font-weight: 900; color: #b42318; cursor: pointer; }
+.cc-vpick__more { grid-column: 1 / -1; height: 1px; list-style: none; }
