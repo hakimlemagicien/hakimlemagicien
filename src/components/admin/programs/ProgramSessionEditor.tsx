@@ -14,7 +14,7 @@ import { ExerciseAddWizard } from "@/components/admin/libraries/exercise-library
 import { ExerciseDetailSheet } from "@/components/admin/libraries/exercise-library/ExerciseDetailSheet";
 import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import { ExerciseVideoPicker } from "@/components/admin/programs/ExerciseVideoPicker";
-import { sessionArtSrc } from "@/components/platform/workout/SessionAnatomyVisual";
+import { SessionArtPicker } from "@/components/admin/programs/SessionArtPicker";
 import {
   resolveSessionAnatomyArtKey,
   summarizeSessionMuscles,
@@ -39,7 +39,6 @@ import {
   fetchSessionLook,
   saveProgramDay,
   saveSessionLook,
-  SESSION_ART_OPTIONS,
   type ExerciseChoice,
   type ReviewExercise,
 } from "@/lib/admin/admin-templates-review";
@@ -469,38 +468,13 @@ export function ProgramSessionEditor({
           />
           <small>اتركه فارغاً ليُسمّى تلقائياً حسب التمارين.</small>
         </label>
-        <span className="cc-sess-look__label">صورة العضلات في البطاقة</span>
-        <div className="cc-sess-look__arts" role="radiogroup" aria-label="صورة العضلات">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={look?.art == null}
-            className={look?.art == null ? "is-on" : undefined}
-            disabled={!look}
-            onClick={() => setLook((l) => ({ title: l?.title ?? "", art: null }))}
-          >
-            <img src={sessionArtSrc(autoLook.art, preferFemale ? "female" : "male")} alt="" loading="lazy" />
-            <span>تلقائي</span>
-          </button>
-          {SESSION_ART_OPTIONS.map((o) => (
-            <button
-              key={o.key}
-              type="button"
-              role="radio"
-              aria-checked={look?.art === o.key}
-              className={look?.art === o.key ? "is-on" : undefined}
-              disabled={!look}
-              onClick={() => setLook((l) => ({ title: l?.title ?? "", art: o.key }))}
-            >
-              <img
-                src={sessionArtSrc(o.key as SessionAnatomyArtKey, preferFemale ? "female" : "male")}
-                alt=""
-                loading="lazy"
-              />
-              <span>{o.label}</span>
-            </button>
-          ))}
-        </div>
+        <SessionArtPicker
+          value={look?.art ?? null}
+          autoArt={autoLook.art}
+          gender={preferFemale ? "female" : "male"}
+          disabled={!look}
+          onChange={(art) => setLook((l) => ({ title: l?.title ?? "", art }))}
+        />
       </section>
 
       <ul className="cc-sess-edit__list">

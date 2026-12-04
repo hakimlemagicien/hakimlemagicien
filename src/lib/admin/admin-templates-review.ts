@@ -461,6 +461,10 @@ export function programSaveErrorAr(code: string): string {
       return "اسم الحصة طويل جداً (40 حرفاً كحد أقصى).";
     case "invalid_art":
       return "صورة العضلات غير معروفة.";
+    case "invalid_art_name":
+      return "اكتب اسماً للصورة (40 حرفاً كحد أقصى).";
+    case "art_not_found":
+      return "الصورة غير موجودة.";
     case "forbidden":
     case "staff_permission_required":
       return "ليست لديك صلاحية تعديل البرامج.";
@@ -610,5 +614,63 @@ export async function saveSessionLook(input: {
     p_title: input.title,
     p_art: input.art,
   });
+  if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
+}
+
+/** Coach-uploaded anatomy images (2026-12-06), stored in the public program-covers bucket under session-art/. */
+export type SessionArtImage = { id: string; name: string; path: string };
+const SESSION_ART_BUCKET = "program-covers";
+
+/** Value saved as the session's art for a gallery image. */
+export const sessionArtImageValue = (path: string) => `img:${path}`;
+
+export async function fetchSessionArtLibrary(): Promise<SessionArtImage[]> {
+  const { data, error } = await db.rpc("admin_session_art_list");
+  if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
+  return (Array.isArray(data) ? data : []) as SessionArtImage[];
+}
+
+/** Shrinks the image to 560 px wide (keeps transparency) so the client card stays light. */
+async function shrinkSessionArt(file: File): Promise<{ blob: Blob; ext: "webp" | "png" }> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 560 / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const encode = (type: string, quality?: number) =>
+    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  const webp = await encode("image/webp", 0.8);
+  if (webp && webp.type === "image/webp") return { blob: webp, ext: "webp" };
+  const png = await encode("image/png");
+  if (!png) throw new Error("تعذر قراءة الصورة.");
+  return { blob: png, ext: "png" };
+}
+
+export async function uploadSessionArt(input: { file: File; name: string }): Promise<SessionArtImage> {
+  const name = input.name.trim();
+  if (!name || name.length > 40) throw new Error("اكتب اسماً للصورة (40 حرفاً كحد أقصى).");
+  if (!/^image\/(png|jpeg|webp)$/.test(input.file.type)) throw new Error("الصيغة المسموحة: PNG أو JPG أو WebP.");
+  if (input.file.size > 15 * 1024 * 1024) throw new Error("حجم الصورة كبير جداً.");
+  const { blob, ext } = await shrinkSessionArt(input.file);
+  const path = `session-art/${crypto.randomUUID()}.${ext}`;
+  const { error: upErr } = await supabase.storage.from(SESSION_ART_BUCKET).upload(path, blob, {
+    contentType: `image/${ext}`,
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (upErr) throw new Error("فشل رفع الصورة. أعد المحاولة.");
+  const { data, error } = await db.rpc("admin_session_art_add", { p_name: name, p_path: path });
+  if (error) {
+    await supabase.storage.from(SESSION_ART_BUCKET).remove([path]);
+    throw new Error(programSaveErrorAr(error.message ?? ""));
+  }
+  return data as SessionArtImage;
+}
+
+/** Hides the image from the gallery; sessions already using it keep showing it. */
+export async function removeSessionArt(id: string): Promise<void> {
+  const { error } = await db.rpc("admin_session_art_remove", { p_id: id });
   if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
 }

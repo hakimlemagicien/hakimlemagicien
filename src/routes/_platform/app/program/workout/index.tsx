@@ -563,7 +563,8 @@ function TodayWorkoutBriefCard({
   dateLabel: string;
   muscleTitle: string;
   isRestDay: boolean;
-  anatomyArtKey: SessionAnatomyArtKey;
+  /** Built-in illustration key, or `img:<path>` for an image the coach uploaded. */
+  anatomyArtKey: SessionAnatomyArtKey | string;
   anatomyGender?: "male" | "female" | null;
   stats?: { exercises: number; minutes: number; points: number };
   dayId: WeekdayId;
@@ -1294,7 +1295,7 @@ function WorkoutDayPage() {
   );
   const sessionTitle = sessionPresentation.displayNameAr || selectedPlan.muscleTitle;
   const anatomyArtKey =
-    (!selectedPlan.isRestDay && (selectedPlan.coachArt as SessionAnatomyArtKey | undefined)) ||
+    (!selectedPlan.isRestDay && selectedPlan.coachArt) ||
     resolveSessionAnatomyArtKey(sessionPresentation);
   const whyCopy =
     showMissingGoalFallback && !selectedPlan.isRestDay

@@ -10606,3 +10606,16 @@ div.cc-ex-picker__empty p { margin: 0; }
 .cc-shell .cc-sess-look__arts > button.is-on { border-color: #f26b1d; background: #fff4ec; }
 .cc-xl-muscle-chips { margin: -2px 0 12px; }
 .cc-xl-muscle-chips .cc-xl-chip { padding-inline: 12px; }
+/* 2026-12-06: coach-uploaded anatomy images */
+.cc-shell .cc-sess-look__arts > button.cc-sess-look__add { align-content: center; min-height: 96px !important; border-style: dashed; border-color: #f2a36f; background: #fff8f2; color: #e06a1f; }
+.cc-sess-look__add svg { width: 26px; height: 26px; }
+.cc-sess-look__add span { color: #e06a1f !important; }
+.cc-sess-look__upload { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; padding: 10px; border: 1px solid #f2d6c0; border-radius: 14px; background: #fffaf5; }
+.cc-sess-look__upload > img { width: 84px; height: 84px; object-fit: contain; border-radius: 10px; background: #fff; }
+.cc-sess-look__upload > .cc-sess-look__name { min-width: 0; }
+.cc-sess-look__upload-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.cc-sess-look__upload-actions .cc-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; white-space: nowrap; }
+.cc-sess-look__upload-actions svg { width: 14px; height: 14px; }
+.cc-shell .cc-sess-look__remove { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 0 !important; padding: 4px 2px; border: 0; background: none; font-size: 12px; font-weight: 800; color: #b42318; cursor: pointer; }
+.cc-sess-look__remove svg { width: 14px; height: 14px; }
+.cc-sess-look__hint { font-size: 11.5px; color: #8a7b6a; font-weight: 700; }

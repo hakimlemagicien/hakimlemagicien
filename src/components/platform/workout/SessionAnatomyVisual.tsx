@@ -11,7 +11,15 @@ const FEMALE_ART = import.meta.glob<string>("../../../assets/session-anatomy/fem
   import: "default",
 });
 
-export function sessionArtSrc(artKey: SessionAnatomyArtKey, gender: "male" | "female" | null | undefined) {
+/** Coach-uploaded image (art value `img:session-art/…`) — public file in the program-covers bucket. */
+export function sessionArtImageUrl(path: string) {
+  const base = String(import.meta.env.VITE_SUPABASE_URL ?? "").replace(/\/+$/, "");
+  return `${base}/storage/v1/object/public/program-covers/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/** artKey: a built-in illustration key, or `img:<path>` for an image the coach uploaded (2026-12-06). */
+export function sessionArtSrc(artKey: SessionAnatomyArtKey | string, gender: "male" | "female" | null | undefined) {
+  if (artKey.startsWith("img:")) return sessionArtImageUrl(artKey.slice(4));
   const female = FEMALE_ART[`../../../assets/session-anatomy/female/${artKey}.webp`];
   const male = MALE_ART[`../../../assets/session-anatomy/${artKey}.webp`];
   return gender === "female" ? (female ?? male) : (male ?? female);
@@ -23,7 +31,7 @@ export function SessionAnatomyVisual({
   isRestDay,
   className,
 }: {
-  artKey: SessionAnatomyArtKey;
+  artKey: SessionAnatomyArtKey | string;
   /** Client gender — female clients see the female figure. */
   gender?: "male" | "female" | null;
   isRestDay?: boolean;
