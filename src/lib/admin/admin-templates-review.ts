@@ -457,6 +457,10 @@ export function programSaveErrorAr(code: string): string {
       return "التكرارات غير صحيحة: أدخل مدى مثل 8-12 أو وقتاً مثل 40 ث.";
     case "invalid_rest":
       return "الراحة يجب أن تكون بين 0 و600 ثانية.";
+    case "invalid_day_title":
+      return "اسم الحصة طويل جداً (40 حرفاً كحد أقصى).";
+    case "invalid_art":
+      return "صورة العضلات غير معروفة.";
     case "forbidden":
     case "staff_permission_required":
       return "ليست لديك صلاحية تعديل البرامج.";
@@ -564,4 +568,47 @@ export async function publishProgramDraft(templateId: string): Promise<void> {
 export async function discardProgramDraft(templateId: string): Promise<void> {
   const { error } = await db.rpc("admin_program_discard_draft", { p_template_id: templateId });
   if (error) throw new Error("تعذر حذف المسودة.");
+}
+
+/** Anatomy illustrations a coach can pick for a session (same keys as the client's SessionAnatomyVisual). */
+export const SESSION_ART_OPTIONS: Array<{ key: string; label: string }> = [
+  { key: "chest", label: "صدر" },
+  { key: "chest-triceps", label: "صدر وترايسبس" },
+  { key: "back", label: "ظهر" },
+  { key: "back-biceps", label: "ظهر وبايسبس" },
+  { key: "shoulders", label: "أكتاف" },
+  { key: "arms", label: "ذراعين" },
+  { key: "legs", label: "أرجل" },
+  { key: "glutes", label: "أرداف" },
+  { key: "upper", label: "الجزء العلوي" },
+  { key: "full-body", label: "الجسم كامل" },
+  { key: "core", label: "بطن" },
+];
+
+export type SessionLook = { title: string | null; art: string | null };
+
+/** The coach's session name and anatomy image (null = automatic from the exercises). */
+export async function fetchSessionLook(templateId: string, day: number): Promise<SessionLook> {
+  const { data, error } = await db.rpc("admin_program_get_day_look", {
+    p_template_id: templateId,
+    p_day_number: day,
+  });
+  if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
+  const look = (data ?? {}) as Partial<SessionLook>;
+  return { title: look.title ?? null, art: look.art ?? null };
+}
+
+export async function saveSessionLook(input: {
+  templateId: string;
+  day: number;
+  title: string | null;
+  art: string | null;
+}): Promise<void> {
+  const { error } = await db.rpc("admin_program_set_day_look", {
+    p_template_id: input.templateId,
+    p_day_number: input.day,
+    p_title: input.title,
+    p_art: input.art,
+  });
+  if (error) throw new Error(programSaveErrorAr(error.message ?? ""));
 }

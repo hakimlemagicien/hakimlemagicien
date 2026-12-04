@@ -11,7 +11,7 @@ const FEMALE_ART = import.meta.glob<string>("../../../assets/session-anatomy/fem
   import: "default",
 });
 
-function artSrc(artKey: SessionAnatomyArtKey, gender: "male" | "female" | null | undefined) {
+export function sessionArtSrc(artKey: SessionAnatomyArtKey, gender: "male" | "female" | null | undefined) {
   const female = FEMALE_ART[`../../../assets/session-anatomy/female/${artKey}.webp`];
   const male = MALE_ART[`../../../assets/session-anatomy/${artKey}.webp`];
   return gender === "female" ? (female ?? male) : (male ?? female);
@@ -32,7 +32,7 @@ export function SessionAnatomyVisual({
   return (
     <div className={cn("relative h-full w-full overflow-hidden", className)}>
       <img
-        src={artSrc(isRestDay ? "rest" : artKey, gender)}
+        src={sessionArtSrc(isRestDay ? "rest" : artKey, gender)}
         alt={isRestDay ? "يوم راحة" : "العضلات المستهدفة في الحصة"}
         width={640}
         height={565}

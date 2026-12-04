@@ -14,6 +14,12 @@ import { ExerciseAddWizard } from "@/components/admin/libraries/exercise-library
 import { ExerciseDetailSheet } from "@/components/admin/libraries/exercise-library/ExerciseDetailSheet";
 import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import { ExerciseVideoPicker } from "@/components/admin/programs/ExerciseVideoPicker";
+import { sessionArtSrc } from "@/components/platform/workout/SessionAnatomyVisual";
+import {
+  resolveSessionAnatomyArtKey,
+  summarizeSessionMuscles,
+  type SessionAnatomyArtKey,
+} from "@/lib/platform/session-muscle-presentation";
 import {
   AlertTriangle,
   Eye,
@@ -30,10 +36,22 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import {
   fetchExerciseChoices,
+  fetchSessionLook,
   saveProgramDay,
+  saveSessionLook,
+  SESSION_ART_OPTIONS,
   type ExerciseChoice,
   type ReviewExercise,
 } from "@/lib/admin/admin-templates-review";
+
+/** Library muscle codes → the client's muscle regions (for the automatic name / image preview). */
+const ADMIN_MUSCLE_REGION: Record<string, string> = {
+  legs: "QUADRICEPS",
+  quads: "QUADRICEPS",
+  abs: "CORE",
+  core: "CORE",
+  back: "UPPER_BACK",
+};
 
 type Row = {
   key: string;
@@ -240,6 +258,9 @@ export function ProgramSessionEditor({
     null,
   );
   const [dismissedHints, setDismissedHints] = useState<string[]>([]);
+  // 2026-12-05: the session name and anatomy image the client sees (null = automatic from the exercises).
+  const [look, setLook] = useState<{ title: string; art: string | null } | null>(null);
+  const [savedLook, setSavedLook] = useState<{ title: string; art: string | null } | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -263,6 +284,23 @@ export function ProgramSessionEditor({
 
   useEffect(() => {
     let cancelled = false;
+    fetchSessionLook(templateId, day)
+      .then((l) => {
+        if (cancelled) return;
+        const v = { title: l.title ?? "", art: l.art };
+        setLook(v);
+        setSavedLook(v);
+      })
+      .catch(() => {
+        if (!cancelled) setLook({ title: "", art: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [templateId, day]);
+
+  useEffect(() => {
+    let cancelled = false;
     fetchExerciseChoices()
       .then((list) => {
         if (!cancelled) setChoices(list);
@@ -283,6 +321,22 @@ export function ProgramSessionEditor({
     const byId = new Map((choices ?? []).map((c) => [c.id, c]));
     return sessionHints(rows, byId).filter((h) => !dismissedHints.includes(h.id));
   }, [rows, choices, dismissedHints]);
+  // What the client would see without a coach choice (same rules as the client card).
+  const autoLook = useMemo(() => {
+    const byId = new Map((choices ?? []).map((c) => [c.id, c]));
+    const summary = summarizeSessionMuscles({
+      externalIds: rows.map((r) => r.external_id),
+      primaryMuscles: rows.map((r) => {
+        const code = (byId.get(r.exercise_id)?.muscle_code ?? "").toLowerCase();
+        return ADMIN_MUSCLE_REGION[code] ?? code;
+      }),
+    });
+    return { name: summary.displayNameAr, art: resolveSessionAnatomyArtKey(summary) };
+  }, [rows, choices]);
+  const lookDirty =
+    look != null &&
+    savedLook != null &&
+    (look.title.trim() !== savedLook.title.trim() || look.art !== savedLook.art);
   const blocking = issues.filter((i) => i.tone === "bad");
   const badKeys = new Set(blocking.map((i) => i.key).filter(Boolean));
   const dirty = useMemo(() => {
@@ -365,10 +419,9 @@ export function ProgramSessionEditor({
     setSaving(true);
     setError(null);
     try {
-      await saveProgramDay({
+      if (dirty) await saveProgramDay({
         templateId,
         day,
-        expectedUpdatedAt: templateUpdatedAt,
         rows: rows.map((r) => ({
           exercise_id: r.exercise_id,
           activity_role: r.role,
@@ -379,7 +432,13 @@ export function ProgramSessionEditor({
           rest_seconds: r.rest_seconds,
           notes_ar: r.notes_ar,
         })),
+        expectedUpdatedAt: templateUpdatedAt,
       });
+      // After the exercises (the day save checks the version was not changed elsewhere).
+      if (lookDirty && look) {
+        await saveSessionLook({ templateId, day, title: look.title.trim() || null, art: look.art });
+        setSavedLook(look);
+      }
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر حفظ الحصة.");
@@ -396,6 +455,53 @@ export function ProgramSessionEditor({
         تعديل «{sessionTitle ?? `الحصة ${day}`}». الحفظ يصل للعملاء الجدد فقط، والحاليون يبقون على
         نسختهم.
       </p>
+
+      <section className="cc-sess-look" aria-label="كيف تظهر الحصة للعميل">
+        <label className="cc-sess-look__name">
+          <span>اسم الحصة عند العميل</span>
+          <input
+            type="text"
+            maxLength={40}
+            value={look?.title ?? ""}
+            disabled={!look}
+            placeholder={rows.length && autoLook.name ? `تلقائي: ${autoLook.name}` : "مثال: قوة الأرداف"}
+            onChange={(e) => setLook((l) => ({ title: e.target.value, art: l?.art ?? null }))}
+          />
+          <small>اتركه فارغاً ليُسمّى تلقائياً حسب التمارين.</small>
+        </label>
+        <span className="cc-sess-look__label">صورة العضلات في البطاقة</span>
+        <div className="cc-sess-look__arts" role="radiogroup" aria-label="صورة العضلات">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={look?.art == null}
+            className={look?.art == null ? "is-on" : undefined}
+            disabled={!look}
+            onClick={() => setLook((l) => ({ title: l?.title ?? "", art: null }))}
+          >
+            <img src={sessionArtSrc(autoLook.art, preferFemale ? "female" : "male")} alt="" loading="lazy" />
+            <span>تلقائي</span>
+          </button>
+          {SESSION_ART_OPTIONS.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              role="radio"
+              aria-checked={look?.art === o.key}
+              className={look?.art === o.key ? "is-on" : undefined}
+              disabled={!look}
+              onClick={() => setLook((l) => ({ title: l?.title ?? "", art: o.key }))}
+            >
+              <img
+                src={sessionArtSrc(o.key as SessionAnatomyArtKey, preferFemale ? "female" : "male")}
+                alt=""
+                loading="lazy"
+              />
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <ul className="cc-sess-edit__list">
         {rows.map((r, i) => {
@@ -628,10 +734,10 @@ export function ProgramSessionEditor({
         <button
           type="button"
           className="cc-btn cc-btn--primary"
-          disabled={saving || !dirty || blocking.length > 0}
+          disabled={saving || !(dirty || lookDirty) || (dirty && blocking.length > 0)}
           onClick={() => void save()}
         >
-          {saving ? "جارٍ الحفظ…" : blocking.length ? "أصلح الأخطاء أولاً" : "حفظ الحصة"}
+          {saving ? "جارٍ الحفظ…" : dirty && blocking.length ? "أصلح الأخطاء أولاً" : "حفظ الحصة"}
         </button>
       </div>
 

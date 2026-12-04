@@ -32,6 +32,10 @@ export type WeekdayWorkoutPlan = {
   programDayId?: string;
   /** From template media_preference — FEMALE for Glute contracts. */
   preferredMediaVariant?: "FEMALE" | "STANDARD";
+  /** 2026-12-05: session name the coach set in «البرامج التدريبية» (replaces the automatic name). */
+  coachTitle?: string;
+  /** 2026-12-05: anatomy illustration key the coach picked (replaces the automatic image). */
+  coachArt?: string;
 };
 
 const WEEKDAY_IDS: WeekdayId[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
