@@ -19,7 +19,7 @@ import coachAvatar from "@/assets/coach-avatar.webp";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 
 const QuizPage = lazy(() =>
-  import("@/routes/quiz").then((module) => ({ default: module.QuizPage })),
+  import("@/components/quiz/QuizPage").then((module) => ({ default: module.QuizPage })),
 );
 
 /** Deferred until Apple Developer Program — keep OAuth handler + mark for re-enable. */
@@ -238,7 +238,7 @@ export function AuthExperience({ startOnLogin = false, postLoginRedirect }: Auth
   }
 
   function preloadQuiz() {
-    void import("@/routes/quiz");
+    void import("@/components/quiz/QuizPage");
   }
 
   function dismissLogin() {

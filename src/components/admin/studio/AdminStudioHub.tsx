@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const PlatformDesignStudioPanel = lazy(() =>
-  import("@/routes/_platform/app/studio").then((mod) => ({
+  import("@/components/design-lab/PlatformDesignStudio").then((mod) => ({
     default: mod.PlatformDesignStudioPanel,
   })),
 );

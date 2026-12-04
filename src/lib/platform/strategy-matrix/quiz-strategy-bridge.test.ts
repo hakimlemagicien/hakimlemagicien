@@ -34,7 +34,7 @@ const profileSource = readFileSync(
 assert(profileSource.includes("resolveClientTrainingDaysPerWeek"), "profile derives days");
 assert(profileSource.includes("sanitizeTrainingLocationHints"), "profile sanitizes location");
 
-const quiz = readFileSync(join(root, "src/routes/quiz.tsx"), "utf8");
+const quiz = readFileSync(join(root, "src/routes/quiz.tsx"), "utf8") + "\n" + readFileSync(join(root, "src/components/quiz/QuizPage.tsx"), "utf8");
 assert(
   quiz.includes("training_type: quizAnswers.trainingEnvironment"),
   "quiz draft persists training place",
