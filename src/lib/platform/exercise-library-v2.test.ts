@@ -165,11 +165,11 @@ const mediaPlaceholder = resolveExerciseMediaSource({
   path: null,
   kind: "exercise",
 });
-assert(mediaPlaceholder.useSharedPlaceholder, "missing/placeholder uses shared placeholder");
+// Owner library 2026-12-04: no shared placeholder clip — the UI shows its own "coming soon" card.
+assert(mediaPlaceholder.storagePath === null && !mediaPlaceholder.useSharedPlaceholder, "placeholder has no temporary clip");
 assert(
-  resolveExerciseMediaSource({ status: "missing", path: null, kind: "exercise" })
-    .useSharedPlaceholder,
-  "missing media does not change identity",
+  resolveExerciseMediaSource({ status: "missing", path: null, kind: "exercise" }).storagePath === null,
+  "missing media has no temporary clip",
 );
 
 const hipThrust = toV2Contract(byId.get("GL-001")!);
