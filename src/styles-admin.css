@@ -10544,3 +10544,65 @@ div.cc-ex-picker__empty p { margin: 0; }
 .cc-sess-hints p > span { flex: 1; min-width: 0; }
 .cc-shell .cc-sess-hints button { flex: none; min-height: 0 !important; padding: 3px 10px; border: 1px solid #ede3d6; border-radius: 999px; background: #fff; color: #f26b1d; font-size: 12px; font-weight: 900; }
 .cc-shell .cc-sess-hints .cc-sess-hints__x { padding: 0 6px; border: 0; background: none; color: #a39686; font-size: 16px; line-height: 1; }
+
+/* ── New template sheet: picture cards for phone (2026-12-05) ── */
+.cc-ct { gap: 6px; }
+.cc-ct-step { display: grid; gap: 10px; padding: 4px 0 14px; border-bottom: 1px solid #f0e7da; }
+.cc-ct-step:last-of-type { border-bottom: 0; }
+.cc-ct-step__t { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 16px; font-weight: 900; color: #211a14; }
+.cc-ct-step__t > span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: #211a14; color: #fff; font-size: 12.5px; }
+.cc-shell .cc-ct button { min-height: 0 !important; }
+.cc-ct-gender, .cc-ct-place, .cc-ct-start { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cc-ct-goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cc-ct-gender > button, .cc-ct-goals > button, .cc-ct-place > button {
+  position: relative; overflow: hidden; display: block; padding: 0; border: 2px solid transparent; border-radius: 18px;
+  background: #efe6da; aspect-ratio: 4 / 5; cursor: pointer; transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.cc-ct-goals > button { aspect-ratio: 3 / 4; border-radius: 14px; }
+.cc-ct-place > button { aspect-ratio: 16 / 10; }
+.cc-ct-gender > button:active, .cc-ct-goals > button:active, .cc-ct-place > button:active,
+.cc-ct-days > button:active, .cc-ct-start > button:active { transform: scale(.97); }
+.cc-ct-gender img, .cc-ct-goals img, .cc-ct-place img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.cc-ct-gender > button::after, .cc-ct-goals > button::after, .cc-ct-place > button::after {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(20, 14, 8, .78));
+}
+.cc-ct-gender > button > span, .cc-ct-goals > button > span, .cc-ct-place > button > span {
+  position: absolute; inset-inline: 8px; bottom: 8px; z-index: 1; color: #fff; font-weight: 900; text-align: center; line-height: 1.25;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .45);
+}
+.cc-ct-gender > button > span, .cc-ct-place > button > span { font-size: 17px; bottom: 12px; }
+.cc-ct-goals > button > span { font-size: 12.5px; }
+.cc-ct .is-on { border-color: #f26b1d !important; box-shadow: 0 6px 18px rgba(242, 107, 29, .22); }
+.cc-ct-gender > button:not(.is-on) img, .cc-ct-goals > button:not(.is-on) img, .cc-ct-place > button:not(.is-on) img { filter: saturate(.75); }
+.cc-ct-check { position: absolute; top: 8px; inset-inline-start: 8px; z-index: 2; width: 24px; height: 24px; color: #fff; fill: #f26b1d; }
+.cc-ct-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.cc-ct-days > button { display: grid; justify-items: center; gap: 1px; padding: 10px 0 8px; border: 2px solid #eee3d5; border-radius: 14px; background: #fff; color: #211a14; cursor: pointer; }
+.cc-ct-days > button b { font-size: 20px; font-weight: 900; line-height: 1; }
+.cc-ct-days > button small { font-size: 10.5px; color: #8a7b6a; font-weight: 700; }
+.cc-ct-days > button.is-on { background: #211a14; color: #fff; border-color: #211a14 !important; box-shadow: none; }
+.cc-ct-days > button.is-on small { color: #e9dccb; }
+.cc-ct-start > button { display: grid; justify-items: start; gap: 4px; padding: 12px 14px; border: 2px solid #eee3d5; border-radius: 16px; background: #fff; text-align: start; color: #211a14; cursor: pointer; }
+.cc-ct-start > button svg { width: 22px; height: 22px; color: #f26b1d; }
+.cc-ct-start > button b { font-size: 14.5px; font-weight: 900; }
+.cc-ct-start > button small { font-size: 12px; color: #8a7b6a; font-weight: 700; }
+.cc-ct-foot { display: grid; gap: 8px; }
+.cc-ct-foot__sum { margin: 0; font-size: 12.5px; font-weight: 800; color: #6b5d4d; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Session editor: name + anatomy image the client sees (2026-12-05) ── */
+.cc-sess-look { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px; border: 1px solid #efe5d8; border-radius: 16px; background: #fff; }
+.cc-sess-look__name { display: grid; gap: 6px; }
+.cc-sess-look__name > span, .cc-sess-look__label { font-size: 13px; font-weight: 900; color: #211a14; }
+.cc-sess-look__name input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #e7dccd; border-radius: 12px; background: #fbf8f3; font: inherit; font-size: 15px; font-weight: 800; color: #211a14; }
+.cc-sess-look__name small { font-size: 11.5px; color: #8a7b6a; font-weight: 700; }
+.cc-sess-look__arts { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.cc-sess-look__arts::-webkit-scrollbar { display: none; }
+.cc-shell .cc-sess-look__arts > button {
+  flex: none; display: grid; justify-items: center; gap: 4px; width: 86px; min-height: 0 !important; padding: 6px 4px 7px;
+  border: 2px solid #eee3d5; border-radius: 14px; background: #fbf8f3; scroll-snap-align: start; cursor: pointer;
+}
+.cc-sess-look__arts img { width: 74px; height: 66px; object-fit: contain; border-radius: 10px; background: #fff; }
+.cc-sess-look__arts span { font-size: 11px; font-weight: 800; color: #4b3f33; line-height: 1.2; text-align: center; }
+.cc-shell .cc-sess-look__arts > button.is-on { border-color: #f26b1d; background: #fff4ec; }
+.cc-xl-muscle-chips { margin: -2px 0 12px; }
+.cc-xl-muscle-chips .cc-xl-chip { padding-inline: 12px; }

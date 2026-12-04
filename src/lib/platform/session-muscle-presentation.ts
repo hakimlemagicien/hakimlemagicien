@@ -268,6 +268,41 @@ export type SessionAnatomyArtKey =
   | "core"
   | "rest";
 
+const ART_KEYS: SessionAnatomyArtKey[] = [
+  "chest",
+  "chest-triceps",
+  "back",
+  "back-biceps",
+  "shoulders",
+  "arms",
+  "legs",
+  "glutes",
+  "upper",
+  "full-body",
+  "core",
+  "rest",
+];
+
+/**
+ * Coach choices stored on a program day (2026-12-05): `muscle_focus = 'coach:<art|auto>'` marks a session the
+ * coach named in «البرامج التدريبية»; its `title_ar` is then the client-facing name unless it is the default
+ * «اليوم n». Older templates (no `coach:` marker) keep the automatic name and image.
+ */
+export function parseCoachSessionLook(
+  titleAr: string | null | undefined,
+  muscleFocus: string | null | undefined,
+): { coachTitle?: string; coachArt?: SessionAnatomyArtKey } {
+  const focus = (muscleFocus ?? "").trim();
+  if (!focus.startsWith("coach:")) return {};
+  const art = focus.slice(6) as SessionAnatomyArtKey;
+  const title = (titleAr ?? "").trim();
+  const isDefault = !title || /^(اليوم|الحصة)\s*\d+$/.test(title) || title === "راحة";
+  return {
+    ...(isDefault ? {} : { coachTitle: title }),
+    ...(ART_KEYS.includes(art) && art !== "rest" ? { coachArt: art } : {}),
+  };
+}
+
 export function resolveSessionAnatomyArtKey(summary: SessionMuscleSummary): SessionAnatomyArtKey {
   if (summary.visualKey === "REST") return "rest";
   const weights = summary.regionWeights;
@@ -327,6 +362,10 @@ export function resolveSessionPresentation(input: {
     primaryMuscles,
     muscleFocus: input.plan.targetMuscle || input.plan.muscleTitle,
   });
+
+  if (!input.plan.isRestDay && input.plan.coachTitle) {
+    return { ...summary, displayNameAr: input.plan.coachTitle };
+  }
 
   if (input.plan.isRestDay) {
     return {

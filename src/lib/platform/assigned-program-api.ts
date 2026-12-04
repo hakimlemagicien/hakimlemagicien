@@ -1,6 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { formatRepsLabel, ISO_DAY_TO_WEEKDAY } from "@/lib/platform/training-assignment";
-import { applySessionPresentationToPlan } from "@/lib/platform/session-muscle-presentation";
+import {
+  applySessionPresentationToPlan,
+  parseCoachSessionLook,
+} from "@/lib/platform/session-muscle-presentation";
 import { preferredMediaVariantFromAssignment } from "@/lib/platform/exercise-media-variants";
 import type { TodayWorkoutPrescription } from "@/lib/platform/today-workout";
 import type { WeekdayId, WeekdayWorkoutPlan } from "@/lib/platform/weekly-workout-schedule";
@@ -63,6 +66,8 @@ export type ClientTrainingPreview = {
     day_number: number;
     day_type: string;
     title_ar: string;
+    /** 2026-12-05: 'coach:<art>' when the coach set the session name / image. */
+    muscle_focus?: string | null;
     estimated_minutes: number | null;
     exercise_count: number;
   }>;
@@ -117,6 +122,7 @@ export function previewToWeekdayPlans(
     const isRestDay = day.day_type !== "workout" || day.exercise_count === 0;
     plans[id] = {
       id,
+      ...(isRestDay ? {} : parseCoachSessionLook(day.title_ar, day.muscle_focus)),
       muscleTitle: isRestDay ? "يوم راحة" : day.title_ar,
       targetMuscle: isRestDay ? "راحة" : day.title_ar,
       isRestDay,
@@ -215,10 +221,13 @@ export function runtimeToWeekdayPlans(
       notes_ar: exercise.notes_ar ?? undefined,
       activity_role: exercise.activity_role ?? null,
     }));
+    const coachLook = parseCoachSessionLook(day.title_ar, day.muscle_focus);
+    const focus = day.muscle_focus?.startsWith("coach:") ? null : day.muscle_focus;
     map[weekday] = applySessionPresentationToPlan({
       id: weekday,
-      muscleTitle: day.title_ar || day.muscle_focus || "",
-      targetMuscle: day.muscle_focus || day.title_ar || "",
+      ...coachLook,
+      muscleTitle: day.title_ar || focus || "",
+      targetMuscle: focus || day.title_ar || "",
       isRestDay: isRest,
       prescriptions,
       durationMin: day.estimated_minutes ?? 0,

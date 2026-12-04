@@ -182,7 +182,6 @@ export function ExerciseLibraryManager() {
 
   const openId = sheet && typeof sheet === "object" ? sheet.id : null;
   const openRow = openId ? (rows.find((r) => r.id === openId) ?? null) : null;
-  const genderWord = filters.gender === "female" ? "نسائي" : "رجالي";
 
   return (
     <div dir="rtl" className="cc-focus-clients cc-xl" style={{ gridColumn: "1 / -1" }}>
@@ -246,9 +245,23 @@ export function ExerciseLibraryManager() {
         <button type="button" className={`cc-xl-chip${filters.types.includes("warmup") && filters.types.length === 1 ? " is-on" : ""}`} onClick={() => update({ ...filters, types: filters.types.length === 1 && filters.types[0] === "warmup" ? [] : ["warmup"] })}>
           إحماء
         </button>
-        <button type="button" className={`cc-xl-chip${filters.missingVideo ? " is-on" : ""}`} onClick={() => update({ ...filters, missingVideo: !filters.missingVideo })}>
-          <VideoOff aria-hidden /> بلا فيديو {genderWord}
-        </button>
+      </div>
+
+      {/* 2026-12-05: every exercise now has a real video, so the «بلا فيديو» chip gave way to one chip per muscle. */}
+      <div className="cc-xl-chips cc-xl-muscle-chips" role="group" aria-label="العضلة">
+        {muscleOrder.filter((m) => m.code !== "warm_up").map((m) => {
+          const on = filters.muscles.length === 1 && filters.muscles[0] === m.code;
+          return (
+            <button
+              key={m.code}
+              type="button"
+              className={`cc-xl-chip${on ? " is-on" : ""}`}
+              onClick={() => update({ ...filters, muscles: on ? [] : [m.code] })}
+            >
+              {m.name_ar}
+            </button>
+          );
+        })}
       </div>
 
       {pills.length ? (

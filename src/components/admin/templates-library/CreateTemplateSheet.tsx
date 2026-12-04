@@ -1,7 +1,10 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Copy, FilePlus2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Chip, LibrarySheet } from "@/components/admin/libraries/exercise-library/LibrarySheet";
+import { LibrarySheet } from "@/components/admin/libraries/exercise-library/LibrarySheet";
 import { DAYS_LABEL_AR, ENV_LABEL_AR } from "@/lib/admin/admin-templates-review";
+import { goalCoverSrc } from "@/lib/admin/template-cover";
+import gymImg from "@/assets/training-env-gym.png";
+import homeImg from "@/assets/training-env-home.png";
 import {
   copySources,
   createLibraryTemplate,
@@ -90,6 +93,11 @@ export function CreateTemplateSheet({
           : `${days === 1 ? "تُنسخ الحصة الأولى فقط" : `تُنسخ أول ${days} حصص`} من القالب، والباقي لا يُنسخ.`
       : `${days === 1 ? "حصة واحدة فارغة" : emptySessionsAr(days)}، تضيف تمارينها بنفسك.`;
 
+  const pickPlace = (p: Place) => {
+    setPlace(p);
+    setSourceId((id) => (p === "HOME" && rows.find((t) => t.id === id)?.environment !== "HOME" ? null : id));
+  };
+
   return (
     <LibrarySheet
       label="قالب جديد"
@@ -97,91 +105,174 @@ export function CreateTemplateSheet({
       subtitle="لا يصل لأي عميل حتى تختاره لبرنامج في «البرامج التدريبية»."
       onClose={onClose}
       footer={
-        <div className="cc-xl-foot-row">
-          <button type="button" className="cc-btn cc-btn--ghost" onClick={onClose}>
-            إلغاء
-          </button>
-          <button type="button" className="cc-btn cc-btn--primary" disabled={saving} onClick={() => void create()}>
-            {saving ? "جارٍ الإنشاء…" : start === "blank" ? "إنشاء وإضافة التمارين" : "إنشاء النسخة"}
-          </button>
+        <div className="cc-ct-foot">
+          <p className="cc-ct-foot__sum">
+            <bdi>{name.trim() || autoName}</bdi>
+          </p>
+          <div className="cc-xl-foot-row">
+            <button type="button" className="cc-btn cc-btn--ghost" onClick={onClose}>
+              إلغاء
+            </button>
+            <button type="button" className="cc-btn cc-btn--primary" disabled={saving} onClick={() => void create()}>
+              {saving ? "جارٍ الإنشاء…" : start === "blank" ? "إنشاء وإضافة التمارين" : "إنشاء النسخة"}
+            </button>
+          </div>
         </div>
       }
     >
-      <div className="cc-xl-form">
-        <label className="cc-xl-field">
-          <span>اسم القالب</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={autoName} maxLength={90} />
-        </label>
-        <p className="cc-xl-hint">اتركه فارغاً ليُسمّى تلقائياً: {autoName}</p>
+      <div className="cc-xl-form cc-ct">
+        <section className="cc-ct-step">
+          <h3 className="cc-ct-step__t">
+            <span>1</span> لمن البرنامج؟
+          </h3>
+          <div className="cc-ct-gender" role="radiogroup" aria-label="الجنس">
+            {(["male", "female"] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                role="radio"
+                aria-checked={gender === g}
+                className={gender === g ? "is-on" : undefined}
+                onClick={() => changeGender(g)}
+              >
+                <img src={goalCoverSrc(g, g === "male" ? "muscle" : "glutes") ?? ""} alt="" loading="lazy" decoding="async" />
+                <span>{g === "male" ? "رجال" : "نساء"}</span>
+                {gender === g ? <CheckCircle2 className="cc-ct-check" aria-hidden /> : null}
+              </button>
+            ))}
+          </div>
+        </section>
 
-        <div className="cc-xl-label">لمن</div>
-        <div className="cc-xl-seg" role="group" aria-label="الجنس">
-          {(["male", "female"] as const).map((g) => (
-            <button key={g} type="button" className={gender === g ? "is-on" : ""} onClick={() => changeGender(g)}>
-              {g === "male" ? "رجال" : "نساء"}
+        <section className="cc-ct-step">
+          <h3 className="cc-ct-step__t">
+            <span>2</span> الهدف
+          </h3>
+          <div className="cc-ct-goals" role="radiogroup" aria-label="الهدف">
+            {goals.map((g) => {
+              const cover = goalCoverSrc(gender, g.goalId);
+              const on = goal.goalId === g.goalId;
+              return (
+                <button
+                  key={g.goalId}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={on ? "is-on" : undefined}
+                  onClick={() => setGoalId(g.goalId)}
+                >
+                  {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : null}
+                  <span>{g.label}</span>
+                  {on ? <CheckCircle2 className="cc-ct-check" aria-hidden /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="cc-ct-step">
+          <h3 className="cc-ct-step__t">
+            <span>3</span> أين يتدرّب؟
+          </h3>
+          <div className="cc-ct-place" role="radiogroup" aria-label="المكان">
+            {(["GYM", "HOME"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={place === p}
+                className={place === p ? "is-on" : undefined}
+                onClick={() => pickPlace(p)}
+              >
+                <img src={p === "GYM" ? gymImg : homeImg} alt="" loading="lazy" decoding="async" />
+                <span>{ENV_LABEL_AR[p]}</span>
+                {place === p ? <CheckCircle2 className="cc-ct-check" aria-hidden /> : null}
+              </button>
+            ))}
+          </div>
+          {place === "HOME" ? <p className="cc-xl-hint">في المنزل لا تُقبل إلا تمارين بدون معدات أو بدمبل أو شريط.</p> : null}
+        </section>
+
+        <section className="cc-ct-step">
+          <h3 className="cc-ct-step__t">
+            <span>4</span> كم يوماً في الأسبوع؟
+          </h3>
+          <div className="cc-ct-days" role="radiogroup" aria-label="أيام التمرين">
+            {[1, 2, 3, 4, 5, 6].map((d) => (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={days === d}
+                className={days === d ? "is-on" : undefined}
+                onClick={() => setDays(d)}
+              >
+                <b>{d}</b>
+                <small>{d === 1 ? "يوم" : d === 2 ? "يومان" : "أيام"}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="cc-ct-step">
+          <h3 className="cc-ct-step__t">
+            <span>5</span> من أين تبدأ؟
+          </h3>
+          <div className="cc-ct-start" role="radiogroup" aria-label="طريقة البدء">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={start === "blank"}
+              className={start === "blank" ? "is-on" : undefined}
+              onClick={() => setStart("blank")}
+            >
+              <FilePlus2 aria-hidden />
+              <b>قالب فارغ</b>
+              <small>تختار التمارين بنفسك</small>
             </button>
-          ))}
-        </div>
-
-        <div className="cc-xl-label">الهدف</div>
-        <div className="cc-xl-chips">
-          {goals.map((g) => (
-            <Chip key={g.goalId} on={goal.goalId === g.goalId} onClick={() => setGoalId(g.goalId)}>
-              {g.label}
-            </Chip>
-          ))}
-        </div>
-
-        <div className="cc-xl-label">المكان</div>
-        <div className="cc-xl-seg" role="group" aria-label="المكان">
-          {(["GYM", "HOME"] as const).map((p) => (
-            <button key={p} type="button" className={place === p ? "is-on" : ""} onClick={() => { setPlace(p); setSourceId((id) => (p === "HOME" && rows.find((t) => t.id === id)?.environment !== "HOME" ? null : id)); }}>
-              {ENV_LABEL_AR[p]}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={start === "copy"}
+              className={start === "copy" ? "is-on" : undefined}
+              onClick={() => setStart("copy")}
+            >
+              <Copy aria-hidden />
+              <b>نسخ قالب</b>
+              <small>تبدأ من برنامج جاهز</small>
             </button>
-          ))}
-        </div>
-        {place === "HOME" ? <p className="cc-xl-hint">في المنزل لا تُقبل إلا تمارين بدون معدات أو بدمبل أو شريط.</p> : null}
+          </div>
+          {start === "copy" ? (
+            sources.length ? (
+              <ul className="cc-tl-sources">
+                {sources.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className={t.id === sourceId ? "is-on" : ""} onClick={() => setSourceId(t.id)}>
+                      <span>
+                        <b>{t.name_ar}</b>
+                        <small>
+                          {ENV_LABEL_AR[t.environment] ?? t.environment} · {DAYS_LABEL_AR(t.days)}
+                        </small>
+                      </span>
+                      {t.id === sourceId ? <CheckCircle2 aria-hidden /> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="cc-xl-hint">لا يوجد قالب {ENV_LABEL_AR[place]} مكتمل للنسخ. ابدأ بقالب فارغ.</p>
+            )
+          ) : null}
+          <p className="cc-xl-derived is-home">{daysNote}</p>
+        </section>
 
-        <div className="cc-xl-label">أيام التمرين في الأسبوع</div>
-        <div className="cc-xl-seg" role="group" aria-label="أيام التمرين">
-          {[1, 2, 3, 4, 5, 6].map((d) => (
-            <button key={d} type="button" className={days === d ? "is-on" : ""} onClick={() => setDays(d)}>
-              {d}
-            </button>
-          ))}
-        </div>
+        <section className="cc-ct-step">
+          <label className="cc-xl-field">
+            <span>اسم القالب (اختياري)</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={autoName} maxLength={90} />
+          </label>
+          <p className="cc-xl-hint">اتركه فارغاً ليُسمّى تلقائياً.</p>
+        </section>
 
-        <div className="cc-xl-label">ابدأ من</div>
-        <div className="cc-xl-seg" role="group" aria-label="طريقة البدء">
-          <button type="button" className={start === "blank" ? "is-on" : ""} onClick={() => setStart("blank")}>
-            قالب فارغ
-          </button>
-          <button type="button" className={start === "copy" ? "is-on" : ""} onClick={() => setStart("copy")}>
-            نسخ قالب موجود
-          </button>
-        </div>
-        {start === "copy" ? (
-          sources.length ? (
-            <ul className="cc-tl-sources">
-              {sources.map((t) => (
-                <li key={t.id}>
-                  <button type="button" className={t.id === sourceId ? "is-on" : ""} onClick={() => setSourceId(t.id)}>
-                    <span>
-                      <b>{t.name_ar}</b>
-                      <small>
-                        {ENV_LABEL_AR[t.environment] ?? t.environment} · {DAYS_LABEL_AR(t.days)}
-                      </small>
-                    </span>
-                    {t.id === sourceId ? <CheckCircle2 aria-hidden /> : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="cc-xl-hint">لا يوجد قالب {ENV_LABEL_AR[place]} مكتمل للنسخ. ابدأ بقالب فارغ.</p>
-          )
-        ) : null}
-        <p className="cc-xl-derived is-home">{daysNote}</p>
         {error ? <p className="cc-xl-error" role="alert">{error}</p> : null}
       </div>
     </LibrarySheet>

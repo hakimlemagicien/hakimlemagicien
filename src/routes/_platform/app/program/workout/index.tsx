@@ -1293,7 +1293,9 @@ function WorkoutDayPage() {
     [selectedPlan, sessionExercises],
   );
   const sessionTitle = sessionPresentation.displayNameAr || selectedPlan.muscleTitle;
-  const anatomyArtKey = resolveSessionAnatomyArtKey(sessionPresentation);
+  const anatomyArtKey =
+    (!selectedPlan.isRestDay && (selectedPlan.coachArt as SessionAnatomyArtKey | undefined)) ||
+    resolveSessionAnatomyArtKey(sessionPresentation);
   const whyCopy =
     showMissingGoalFallback && !selectedPlan.isRestDay
       ? "هذه خطة بداية مؤقتة من 4 أيام في الجيم. حدّد هدفك لنستبدلها بالخطة الأنسب لك."
