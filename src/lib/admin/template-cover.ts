@@ -13,25 +13,59 @@ import femaleTone from "@/assets/content/home-goal-hero/بنات/تحسين-شك
 
 /**
  * Cover image for a training template (admin library + assignment picker), so the coach recognises a
- * program at a glance. Reuses the quiz-goal hero images clients already see: each template strategy
- * maps to the goal picture that best represents it. Imported directly (not via the content index)
- * so these images are bundled with the admin chunk only.
+ * program at a glance. Reuses the quiz-goal hero images clients already see.
+ *
+ * Gender rule (owner, 2026-12-06): a men's template shows ONLY men's pictures and a women's template ONLY
+ * women's pictures. A template with no known gender gets no picture. Never fall back across genders.
  */
-const STRATEGY_COVER: Record<string, string> = {
-  FAT_LOSS: femaleFat,
+const MALE_STRATEGY_COVER: Record<string, string> = {
+  FAT_LOSS: maleFat,
   MUSCLE_GAIN: maleMuscle,
-  GLUTE_FOCUS: femaleGlutes,
-  BODY_RECOMPOSITION: femaleBody,
   GENERAL_FITNESS: maleFitness,
   ATHLETIC_PERFORMANCE: maleAthletic,
+  BODY_RECOMPOSITION: maleShape,
   STRENGTH: maleShape,
-  ENDURANCE: femaleFit,
+  ENDURANCE: maleFitness,
   HEALTHY_AGING_ACTIVE_LIFE: maleGain,
+  MOBILITY_FUNCTIONAL: maleFitness,
+};
+const FEMALE_STRATEGY_COVER: Record<string, string> = {
+  FAT_LOSS: femaleFat,
+  GLUTE_FOCUS: femaleGlutes,
+  BODY_RECOMPOSITION: femaleBody,
+  MUSCLE_GAIN: femaleBody,
+  STRENGTH: femaleBody,
+  GENERAL_FITNESS: femaleFit,
+  ATHLETIC_PERFORMANCE: femaleFit,
+  ENDURANCE: femaleFit,
+  HEALTHY_AGING_ACTIVE_LIFE: femaleFit,
   MOBILITY_FUNCTIONAL: femaleWaist,
 };
 
-export function templateCoverSrc(strategy: string | null | undefined): string | null {
-  return STRATEGY_COVER[String(strategy ?? "").toUpperCase()] ?? null;
+export function templateCoverSrc(
+  strategy: string | null | undefined,
+  gender: string | null | undefined,
+): string | null {
+  const key = String(strategy ?? "").toUpperCase();
+  const g = String(gender ?? "").toLowerCase();
+  if (g === "male") return MALE_STRATEGY_COVER[key] ?? maleFitness;
+  if (g === "female") return FEMALE_STRATEGY_COVER[key] ?? femaleFit;
+  return null;
+}
+
+/** Reads the gender from a list row (projection column or metadata). */
+export function templateRowGender(row: {
+  gender?: string | null;
+  program_gender?: string | null;
+  metadata?: Record<string, unknown> | null;
+}): string | null {
+  return (
+    row.gender ??
+    row.program_gender ??
+    (row.metadata?.program_gender as string | undefined) ??
+    (row.metadata?.target_gender as string | undefined) ??
+    null
+  );
 }
 
 /** Reads the strategy from a list row (projection column, contract, or legacy metadata). */

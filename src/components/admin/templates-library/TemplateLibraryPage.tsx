@@ -186,7 +186,7 @@ export function TemplateLibraryPage() {
 
 function TemplateRow({ t, onOpen }: { t: LibraryTemplate; onOpen: () => void }) {
   const status = templateStatus(t);
-  const cover = templateCoverSrc(t.strategy);
+  const cover = templateCoverSrc(t.strategy, t.gender);
   return (
     <button type="button" className="cc-prog-row" onClick={onOpen}>
       <span className="cc-prog-row__cover">{cover ? <img src={cover} alt="" loading="lazy" /> : null}</span>

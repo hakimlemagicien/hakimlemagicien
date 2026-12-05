@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { AdminLibraryStatusBadge } from "@/components/admin/AdminLibraryKit";
 import type { TemplatePresentation } from "@/lib/admin/admin-template-ui";
 import type { AdminProgramListItem } from "@/lib/admin/admin-programs-api";
-import { templateCoverSrc, templateRowStrategy } from "@/lib/admin/template-cover";
+import { templateCoverSrc, templateRowGender, templateRowStrategy } from "@/lib/admin/template-cover";
 
 type Props = {
   row: AdminProgramListItem;
@@ -64,7 +64,7 @@ export function ProgramTemplateCard({
         aria-controls={menuId}
         onClick={() => setMenuOpen((open) => !open)}
       >
-        <TemplateCover strategy={presentation.primary_strategy ?? templateRowStrategy(row)} />
+        <TemplateCover strategy={presentation.primary_strategy ?? templateRowStrategy(row)} gender={templateRowGender(row as never)} />
         <span className="tpl-card__title-block">
           <strong className="tpl-card__title">{presentation.name}</strong>
           <AdminLibraryStatusBadge
@@ -125,8 +125,15 @@ export function ProgramTemplateCard({
 }
 
 /** Small cover picture: same goal imagery the client sees, so templates are recognisable at a glance. */
-export function TemplateCover({ strategy }: { strategy: string | null | undefined }) {
-  const src = templateCoverSrc(strategy);
+export function TemplateCover({
+  strategy,
+  gender,
+}: {
+  strategy: string | null | undefined;
+  /** Men's templates show men only, women's women only (2026-12-06). */
+  gender: string | null | undefined;
+}) {
+  const src = templateCoverSrc(strategy, gender);
   return (
     <span className="tpl-cover" aria-hidden="true">
       {src ? <img src={src} alt="" loading="lazy" decoding="async" width={56} height={56} /> : null}
