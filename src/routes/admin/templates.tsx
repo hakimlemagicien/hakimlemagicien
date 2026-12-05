@@ -654,8 +654,8 @@ function GoalSheet({
                     onClick={() => onOpenTemplate(t.id)}
                   >
                     <span className="cc-goal-cell__cover">
-                      {templateCoverSrc(t.strategy) ? (
-                        <img src={templateCoverSrc(t.strategy)!} alt="" />
+                      {templateCoverSrc(t.strategy, t.gender) ? (
+                        <img src={templateCoverSrc(t.strategy, t.gender)!} alt="" />
                       ) : null}
                     </span>
                     <span className="cc-goal-cell__body">
@@ -1083,8 +1083,8 @@ function TemplatePicker({
               onClick={() => onPick(t.id)}
             >
               <span className="cc-goal-cell__cover">
-                {templateCoverSrc(t.strategy) ? (
-                  <img src={templateCoverSrc(t.strategy)!} alt="" />
+                {templateCoverSrc(t.strategy, t.gender) ? (
+                  <img src={templateCoverSrc(t.strategy, t.gender)!} alt="" />
                 ) : null}
               </span>
               <span className="cc-goal-cell__body">
@@ -1129,8 +1129,8 @@ function ManualSheet({
               onClick={() => onOpenTemplate(t.id)}
             >
               <span className="cc-tpl-review__cover">
-                {templateCoverSrc(t.strategy) ? (
-                  <img src={templateCoverSrc(t.strategy)!} alt="" />
+                {templateCoverSrc(t.strategy, t.gender) ? (
+                  <img src={templateCoverSrc(t.strategy, t.gender)!} alt="" />
                 ) : (
                   <Dumbbell aria-hidden />
                 )}
@@ -1173,7 +1173,7 @@ function TemplateSheet({
   const [editing, setEditing] = useState(false);
   const [previewAt, setPreviewAt] = useState<number | null>(null);
   const session = workoutDays.find((s) => s.day === day) ?? workoutDays[0];
-  const cover = templateCoverSrc(template.strategy);
+  const cover = templateCoverSrc(template.strategy, template.gender);
   const cov = templateVideoCoverage(template);
   const [draftBusy, setDraftBusy] = useState<"approve" | "discard" | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
