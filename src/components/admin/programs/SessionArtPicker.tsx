@@ -1,7 +1,7 @@
 /**
- * Anatomy image for the client's session card (2026-12-05, uploads 2026-12-06): «تلقائي», the built-in
- * illustrations, then the coach's own uploaded images (a named gallery shared by every session), and a tile
- * to upload a new one.
+ * Anatomy image for the client's session card: only the coach's own uploaded character images (a named
+ * gallery shared by every session) and a tile to upload a new one. The old built-in illustrations and
+ * «تلقائي» were removed on 2026-12-06 (owner request).
  */
 import { ImagePlus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +9,6 @@ import { sessionArtSrc } from "@/components/platform/workout/SessionAnatomyVisua
 import {
   fetchSessionArtLibrary,
   removeSessionArt,
-  SESSION_ART_OPTIONS,
   sessionArtImageValue,
   uploadSessionArt,
   type SessionArtImage,
@@ -18,14 +17,14 @@ import type { SessionAnatomyArtKey } from "@/lib/platform/session-muscle-present
 
 export function SessionArtPicker({
   value,
-  autoArt,
   gender,
   disabled,
   onChange,
 }: {
-  /** null = automatic; a built-in key; or `img:<path>` for an uploaded image. */
+  /** `img:<path>` for an uploaded image; anything else = no image chosen yet. */
   value: string | null;
-  autoArt: SessionAnatomyArtKey;
+  /** Unused since 2026-12-06 (no automatic / built-in images). */
+  autoArt?: SessionAnatomyArtKey;
   gender: "male" | "female";
   disabled?: boolean;
   onChange: (art: string | null) => void;
@@ -109,14 +108,10 @@ export function SessionArtPicker({
     <>
       <span className="cc-sess-look__label">صورة العضلات في البطاقة</span>
       <div className="cc-sess-look__arts" role="radiogroup" aria-label="صورة العضلات">
-        {tile("auto", value == null, sessionArtSrc(autoArt, gender), "تلقائي", () => onChange(null))}
         {[...gallery, ...(orphan ? [orphan] : [])].map((img) =>
           tile(img.id, value === sessionArtImageValue(img.path), sessionArtSrc(sessionArtImageValue(img.path), gender), img.name, () =>
             onChange(sessionArtImageValue(img.path)),
           ),
-        )}
-        {SESSION_ART_OPTIONS.map((o) =>
-          tile(o.key, value === o.key, sessionArtSrc(o.key, gender), o.label, () => onChange(o.key)),
         )}
         <button
           type="button"
@@ -178,6 +173,9 @@ export function SessionArtPicker({
         >
           <Trash2 aria-hidden /> حذف «{selectedImage.name}» من المعرض
         </button>
+      ) : null}
+      {!value?.startsWith("img:") && !draft ? (
+        <small className="cc-sess-look__hint is-missing">لم تُختر صورة لهذه الحصة بعد. اختر صورة من المعرض أو ارفع صورة جديدة.</small>
       ) : null}
       <small className="cc-sess-look__hint">الصور التي ترفعها تبقى في المعرض لكل الحصص والقوالب.</small>
       {error ? (

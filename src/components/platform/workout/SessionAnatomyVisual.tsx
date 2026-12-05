@@ -1,11 +1,13 @@
 import { cn } from "@/lib/utils";
 import type { SessionAnatomyArtKey } from "@/lib/platform/session-muscle-presentation";
 
-/** Same body in every illustration (front + back); only the session's target muscles are red. */
-const MALE_ART = import.meta.glob<string>("../../../assets/session-anatomy/*.webp", {
-  eager: true,
-  import: "default",
-});
+import characterNeutral from "@/assets/session-anatomy/character-neutral.webp";
+
+/**
+ * Men: only the coach's own character images (2026-12-06). The old built-in illustrations were removed; rest
+ * days and sessions without an uploaded image show the same character with no target muscles.
+ * Women keep the earlier female illustrations until a female character is uploaded.
+ */
 const FEMALE_ART = import.meta.glob<string>("../../../assets/session-anatomy/female/*.webp", {
   eager: true,
   import: "default",
@@ -20,9 +22,10 @@ export function sessionArtImageUrl(path: string) {
 /** artKey: a built-in illustration key, or `img:<path>` for an image the coach uploaded (2026-12-06). */
 export function sessionArtSrc(artKey: SessionAnatomyArtKey | string, gender: "male" | "female" | null | undefined) {
   if (artKey.startsWith("img:")) return sessionArtImageUrl(artKey.slice(4));
-  const female = FEMALE_ART[`../../../assets/session-anatomy/female/${artKey}.webp`];
-  const male = MALE_ART[`../../../assets/session-anatomy/${artKey}.webp`];
-  return gender === "female" ? (female ?? male) : (male ?? female);
+  if (gender === "female") {
+    return FEMALE_ART[`../../../assets/session-anatomy/female/${artKey}.webp`] ?? characterNeutral;
+  }
+  return characterNeutral;
 }
 
 export function SessionAnatomyVisual({
