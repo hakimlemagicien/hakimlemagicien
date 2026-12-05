@@ -36,16 +36,16 @@ import {
   createProgramVersion,
   exerciseMediaState,
   fetchGoalMapping,
+  fetchProgramRequests,
   fetchTemplatesReview,
   discardProgramDraft,
   pickVersionForDays,
   publishProgramDraft,
   removeProgramVersion,
-  setGoalReview,
   setGoalTemplate,
   templateVideoCoverage,
   type GoalCell,
-  type GoalReview,
+  type ProgramRequest,
   type ReviewExercise,
   type ReviewTemplate,
   type summarizeAudience,
@@ -114,11 +114,12 @@ function audienceLinesFor(
 function TemplatesReviewPage() {
   const [templates, setTemplates] = useState<ReviewTemplate[]>([]);
   const [cells, setCells] = useState<GoalCell[]>([]);
-  const [reviews, setReviews] = useState<GoalReview[]>([]);
+  const [requests, setRequests] = useState<ProgramRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [gender, setGender] = useState<Goal["gender"]>("female");
   const [openGoal, setOpenGoal] = useState<Goal | null>(null);
+  const [openAt, setOpenAt] = useState<{ place: Place; days: number } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [openTemplateId, setOpenTemplateId] = useState<string | null>(null);
 
@@ -126,10 +127,14 @@ function TemplatesReviewPage() {
     setLoading(true);
     setError(null);
     try {
-      const [t, m] = await Promise.all([fetchTemplatesReview(), fetchGoalMapping()]);
+      const [t, m, req] = await Promise.all([
+        fetchTemplatesReview(),
+        fetchGoalMapping(),
+        fetchProgramRequests().catch(() => [] as ProgramRequest[]),
+      ]);
       setTemplates(t);
       setCells(m.cells);
-      setReviews(m.reviews);
+      setRequests(req);
     } catch (err) {
       console.error(err);
       setError("تعذر تحميل القوالب. أعد المحاولة.");
@@ -142,8 +147,6 @@ function TemplatesReviewPage() {
   }, [load]);
 
   const byId = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
-  const isClosed = (g: Goal) =>
-    reviews.some((r) => r.gender === g.gender && r.goal_id === g.goalId && r.closed);
   const usedIds = new Set(cells.map((c) => c.template_id));
   const manualTemplates = templates.filter((t) => !usedIds.has(t.id) && !t.draft);
   const draftsOf = (g: Goal) =>
@@ -168,7 +171,8 @@ function TemplatesReviewPage() {
     const st = goalStats(g);
     if (draftsOf(g).length) return { tone: "warn", label: "مسودة بانتظارك" };
     if (st.missing > 0) return { tone: "bad", label: `ناقص ${st.missing}` };
-    if (!isClosed(g)) return { tone: "warn", label: "يحتاج مراجعة" };
+    // 2026-12-06: no manual «إغلاق» any more — a goal with gym and home versions is ready; a client who picks
+    // other days gets the nearest version, and «طلبات العملاء» shows which days are worth adding.
     return { tone: "ok", label: "جاهز" };
   };
   const readyCount = QUIZ_GOALS.filter((g) => goalStatus(g).tone === "ok").length;
@@ -235,6 +239,18 @@ function TemplatesReviewPage() {
 
       {error ? <AdminErrorState message={error} onRetry={() => void load()} /> : null}
 
+      {!loading && requests.length ? (
+        <RequestsPanel
+          requests={requests}
+          cells={cells}
+          onOpen={(g, place, days) => {
+            setGender(g.gender);
+            setOpenAt({ place, days });
+            setOpenGoal(g);
+          }}
+        />
+      ) : null}
+
       <ul className="cc-prog-list" aria-label="البرامج">
         {QUIZ_GOALS.filter((g) => g.gender === gender).map((g, index) => {
           const st = goalStats(g);
@@ -247,7 +263,14 @@ function TemplatesReviewPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, delay: index * 0.03 }}
             >
-              <button type="button" className="cc-prog-row" onClick={() => setOpenGoal(g)}>
+              <button
+                type="button"
+                className="cc-prog-row"
+                onClick={() => {
+                  setOpenAt(null);
+                  setOpenGoal(g);
+                }}
+              >
                 <span className="cc-prog-row__cover">
                   {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : null}
                 </span>
@@ -298,7 +321,8 @@ function TemplatesReviewPage() {
             goal={openGoal}
             templates={templates}
             cells={cells}
-            closed={isClosed(openGoal)}
+            initialPlace={openAt?.place}
+            initialDays={openAt?.days}
             onClose={() => setOpenGoal(null)}
             onOpenTemplate={setOpenTemplateId}
             onChanged={() => void load()}
@@ -392,6 +416,120 @@ function SheetShell({
   );
 }
 
+/** «طلبات العملاء» (2026-12-06): what new clients chose, and the choices with no exact version yet. */
+function RequestsPanel({
+  requests,
+  cells,
+  onOpen,
+}: {
+  requests: ProgramRequest[];
+  cells: GoalCell[];
+  onOpen: (goal: Goal, place: Place, days: number) => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const goalOf = (r: ProgramRequest) =>
+    QUIZ_GOALS.find((g) => g.gender === r.gender && g.goalId === r.goal_id) ?? null;
+  const placeOf = (r: ProgramRequest): Place | null =>
+    r.environment === "HOME" || r.environment === "GYM" ? r.environment : null;
+  const versions = (r: ProgramRequest) =>
+    cells
+      .filter(
+        (c) =>
+          c.gender === r.gender && c.goal_id === r.goal_id && c.environment === placeOf(r) && c.level === "BEGINNER",
+      )
+      .sort((a, b) => a.days - b.days);
+  const rows = requests
+    .map((r) => {
+      const goal = goalOf(r);
+      const place = placeOf(r);
+      const vs = versions(r);
+      const exact = r.days != null && vs.some((v) => v.days === r.days);
+      const nearest = exact ? null : pickVersionForDays(vs, r.days);
+      return { r, goal, place, exact, nearest };
+    })
+    .filter((x) => x.goal && x.place && x.r.days);
+  const gaps = new Map<string, { goal: Goal; place: Place; days: number; count: number; nearest: number | null; last: string }>();
+  for (const x of rows) {
+    if (x.exact) continue;
+    const key = `${x.r.gender}|${x.r.goal_id}|${x.place}|${x.r.days}`;
+    const g = gaps.get(key);
+    if (g) {
+      g.count += 1;
+      if (x.r.created_at > g.last) g.last = x.r.created_at;
+    } else {
+      gaps.set(key, {
+        goal: x.goal!,
+        place: x.place!,
+        days: x.r.days!,
+        count: 1,
+        nearest: x.nearest?.days ?? null,
+        last: x.r.created_at,
+      });
+    }
+  }
+  const gapList = [...gaps.values()].sort((a, b) => b.count - a.count || b.last.localeCompare(a.last));
+  const recent = showAll ? rows : rows.slice(0, 5);
+  const dateAr = (iso: string) =>
+    new Date(iso).toLocaleDateString("ar", { day: "numeric", month: "short" });
+  const choice = (gender: string, label: string, place: Place, days: number) =>
+    `${gender === "female" ? "نساء" : "رجال"} · ${label} · ${ENV_LABEL_AR[place]} · ${DAYS_LABEL_AR(days)}`;
+
+  return (
+    <section className="cc-req" aria-label="طلبات العملاء">
+      <h2>
+        <Users aria-hidden /> طلبات العملاء
+      </h2>
+      <p className="cc-req__hint">
+        ما اختاره العملاء الجدد في الاختبار. إذا تكرر اختيار بدون نسخة مطابقة، أنشئ نسخته من هنا.
+      </p>
+
+      {gapList.length ? (
+        <ul className="cc-req__gaps">
+          {gapList.map((g) => (
+            <li key={`${g.goal.gender}-${g.goal.goalId}-${g.place}-${g.days}`} data-hot={g.count >= 2}>
+              <div>
+                <b>{choice(g.goal.gender, g.goal.label, g.place, g.days)}</b>
+                <small>
+                  {g.count} {g.count === 1 ? "عميل" : "عملاء"} ·{" "}
+                  {g.nearest ? `يحصلون الآن على نسخة ${DAYS_LABEL_AR(g.nearest)}` : "ينتظرون: لا توجد نسخة لهذا المكان"}
+                </small>
+              </div>
+              {g.count >= 2 ? <em>مطلوب</em> : null}
+              <button type="button" onClick={() => onOpen(g.goal, g.place, g.days)}>
+                <Plus aria-hidden /> إنشاء
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="cc-req__ok">
+          <CheckCircle2 aria-hidden /> كل اختيارات العملاء لها نسخة مطابقة.
+        </p>
+      )}
+
+      <h3>آخر العملاء</h3>
+      <ul className="cc-req__list">
+        {recent.map((x) => (
+          <li key={x.r.user_id}>
+            <span>
+              <b>{x.r.name ?? "عميل"}</b>
+              <small>
+                {choice(x.r.gender, x.goal!.label, x.place!, x.r.days!)} · {dateAr(x.r.created_at)}
+              </small>
+            </span>
+            <i data-ok={x.exact}>{x.exact ? "مطابق" : x.nearest ? `أقرب: ${DAYS_LABEL_AR(x.nearest.days)}` : "ينتظر"}</i>
+          </li>
+        ))}
+      </ul>
+      {rows.length > 5 ? (
+        <button type="button" className="cc-req__more" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "عرض أقل" : `عرض الكل (${rows.length})`}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
 type Place = GoalCell["environment"];
 type Level = GoalCell["level"];
 const PREVIEW_DAYS = [2, 3, 4, 5, 6] as const;
@@ -401,7 +539,8 @@ function GoalSheet({
   goal,
   templates,
   cells,
-  closed,
+  initialPlace,
+  initialDays,
   onClose,
   onOpenTemplate,
   onChanged,
@@ -409,17 +548,19 @@ function GoalSheet({
   goal: Goal;
   templates: ReviewTemplate[];
   cells: GoalCell[];
-  closed: boolean;
+  /** Opened from «طلبات العملاء»: start on the client's choice. */
+  initialPlace?: Place;
+  initialDays?: number;
   onClose: () => void;
   onOpenTemplate: (id: string) => void;
   onChanged: () => void;
 }) {
   // The answers chosen in «شاهد كما يراه العميل» drive the whole sheet (owner request 2026-12-01).
-  const [place, setPlace] = useState<Place>("GYM");
+  const [place, setPlace] = useState<Place>(initialPlace ?? "GYM");
   // No level choice since 2026-12-04: every link is mirrored to the three levels by the database, so the
   // beginner cells stand for all of them.
   const level: Level = "BEGINNER";
-  const [days, setDays] = useState<number>(3);
+  const [days, setDays] = useState<number>(initialDays ?? 3);
   const [picking, setPicking] = useState<(CellKey & { days: number; currentId: string }) | null>(
     null,
   );
@@ -561,24 +702,18 @@ function GoalSheet({
             <ChevronLeft aria-hidden />
           </button>
         ) : nearestT ? (
-          <div className="cc-prog-preview__gap">
-            <b>لا توجد نسخة {DAYS_IN_SENTENCE_AR(days)} لهذا الاختيار.</b>
-            <p>
-              العميل الذي يختار {DAYS_IN_SENTENCE_AR(days)} سيحصل الآن على النسخة الأقرب لاختياره:{" "}
-              <button type="button" onClick={() => onOpenTemplate(nearestT.id)}>
-                {nearestT.name_ar}
-              </button>
-            </p>
-            {draftNotice ?? (
-              <button
-                type="button"
-                className="cc-btn cc-btn--primary"
-                onClick={() => setAdding({ days, convert: false })}
-              >
-                <Plus aria-hidden /> إضافة نسخة {DAYS_IN_SENTENCE_AR(days)}
-              </button>
-            )}
-          </div>
+          // 2026-12-06: no warning — the client simply gets the nearest version (owner decision).
+          <button
+            type="button"
+            className="cc-prog-preview__result"
+            onClick={() => onOpenTemplate(nearestT.id)}
+          >
+            <span>
+              <small>يحصل على · أقرب نسخة</small>
+              <b>{nearestT.name_ar}</b>
+            </span>
+            <ChevronLeft aria-hidden />
+          </button>
         ) : (
           <div className="cc-prog-preview__gap is-missing">
             <b>
@@ -795,22 +930,6 @@ function GoalSheet({
         </div>
       </section>
 
-      <button
-        type="button"
-        className={closed ? "cc-goal-close is-closed" : "cc-goal-close"}
-        disabled={busy === "close"}
-        onClick={() => void run("close", () => setGoalReview(goal.gender, goal.goalId, !closed))}
-      >
-        {closed ? (
-          <>
-            <CheckCircle2 aria-hidden /> مغلق — إعادة الفتح
-          </>
-        ) : (
-          <>
-            <Lock aria-hidden /> إغلاق هذا الهدف بعد المراجعة
-          </>
-        )}
-      </button>
 
       <AnimatePresence>
         {picking ? (

@@ -350,6 +350,25 @@ export async function setGoalTemplate(
   }
 }
 
+/** What one new client chose in the quiz (2026-12-06) — «طلبات العملاء» on «البرامج التدريبية». */
+export type ProgramRequest = {
+  user_id: string;
+  name: string | null;
+  created_at: string;
+  gender: string;
+  goal_id: string;
+  environment: string;
+  days: number | null;
+  status: string | null;
+  template_name: string | null;
+};
+
+export async function fetchProgramRequests(): Promise<ProgramRequest[]> {
+  const { data, error } = await db.rpc("admin_program_requests");
+  if (error) throw new Error(error.message || "program_requests_failed");
+  return (data ?? []) as ProgramRequest[];
+}
+
 export async function setGoalReview(gender: string, goalId: string, closed: boolean) {
   const { error } = await db.rpc("admin_set_goal_review", {
     p_gender: gender,
