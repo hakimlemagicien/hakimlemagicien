@@ -46,6 +46,8 @@ export type StrategyAssignmentSlotPayload = {
   slot_label: string;
   time_label: string;
   sort_order: number;
+  /** Grams per ingredient_key of the scaled meal (per-ingredient portion scaling, 2026-12-07). */
+  ingredient_portions?: Record<string, number>;
   meal_snapshot?: {
     name_ar: string;
     calories: number;
@@ -162,6 +164,7 @@ function slotsToPersistPayload(day: ResolvedNutritionDay): StrategyAssignmentSlo
         slot_label: labels.ar,
         time_label: labels.time,
         sort_order: slot.display_order,
+        ...(meal?.ingredient_portions ? { ingredient_portions: meal.ingredient_portions } : {}),
         meal_snapshot: meal
           ? {
               name_ar: meal.meal.name_ar,

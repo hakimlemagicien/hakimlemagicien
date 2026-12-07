@@ -123,10 +123,13 @@ export type NutritionSlot = {
 export type AssignedMeal = {
   slot_key: NutritionSlotKey;
   external_id: string;
+  /** The meal as served: ingredient grams and totals already scaled for this client (servings = 1). */
   meal: MealLibraryRecord;
   servings: number;
   serving_policy: ServingPolicy;
   macros: MacroTotals;
+  /** Grams per ingredient_key of the served meal (persisted so the client sees the same amounts). */
+  ingredient_portions?: Record<string, number>;
 };
 
 export type MealAlternative = {
