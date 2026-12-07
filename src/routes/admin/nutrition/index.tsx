@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { NutritionLibraryManager } from "@/components/admin/libraries/NutritionLibraryManager";
+import { MealLibraryV2 } from "@/components/admin/libraries/MealLibraryV2";
 
 export const Route = createFileRoute("/admin/nutrition/")({
   ssr: false,
   head: () => ({ meta: [{ title: "التغذية | مركز التشغيل" }] }),
-  component: NutritionLibraryManager,
+  component: MealLibraryV2,
 });
