@@ -1,7 +1,10 @@
 import type { ClientTrainingRuntime } from "@/lib/platform/assigned-program-api";
 import { formatRepsLabel } from "@/lib/platform/training-assignment";
 import type { TodayWorkoutPrescription } from "@/lib/platform/today-workout";
-import { applySessionPresentationToPlan } from "@/lib/platform/session-muscle-presentation";
+import {
+  applySessionPresentationToPlan,
+  parseCoachSessionLook,
+} from "@/lib/platform/session-muscle-presentation";
 import { preferredMediaVariantFromAssignment } from "@/lib/platform/exercise-media-variants";
 import type { WeekdayId, WeekdayWorkoutPlan } from "@/lib/platform/weekly-workout-schedule";
 import { emptyRestPlan } from "@/lib/platform/weekly-workout-schedule";
@@ -93,10 +96,15 @@ export function runtimeDayToPlan(
     // Keep the template role so the player can log warm-ups as WARMUP (not working volume).
     activity_role: exercise.activity_role ?? null,
   }));
+  // Keep the coach's own session name + character image (2026-12-07 fix): today's card was
+  // rebuilt here without them, so it showed the automatic name and the generic grey figure.
+  const coachLook = parseCoachSessionLook(day.title_ar, day.muscle_focus);
+  const focus = day.muscle_focus?.startsWith("coach:") ? null : day.muscle_focus;
   return applySessionPresentationToPlan({
     id: displayWeekday,
-    muscleTitle: day.title_ar || day.muscle_focus || "",
-    targetMuscle: day.muscle_focus || day.title_ar || "",
+    ...coachLook,
+    muscleTitle: day.title_ar || focus || "",
+    targetMuscle: focus || day.title_ar || "",
     isRestDay: false,
     prescriptions,
     durationMin: day.estimated_minutes ?? 0,
