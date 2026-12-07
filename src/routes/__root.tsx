@@ -18,6 +18,7 @@ import { MotionProvider } from "../components/motion/MotionProvider";
 import { startVisualPropertiesEngine } from "../lib/design-lab/visual-editor";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { registerServiceWorker } from "../lib/pwa";
+import { installMediaProtection, shouldProtectMedia } from "../lib/media-protection";
 import { assertEnvironmentIsolation, PRODUCTION_APP_ORIGIN } from "../lib/env/assert-environment";
 
 assertEnvironmentIsolation();
@@ -190,6 +191,12 @@ function RootComponent() {
     if (isAdmin || isAuth) return;
     return startVisualPropertiesEngine(pathname);
   }, [pathname, isAdmin, isAuth]);
+
+  const protectMedia = shouldProtectMedia(pathname);
+  useEffect(() => {
+    if (!protectMedia) return;
+    return installMediaProtection();
+  }, [protectMedia]);
 
   return (
     <MotionProvider>

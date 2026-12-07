@@ -9207,3 +9207,14 @@ body.is-admin-nav-open {
 /* ═════ Session editor picker filters + preview (2026-12-01) ═════ */
 
 /* Role colours (2026-12-01): warm-up yellow, main green, cardio red */
+
+/* Media protection (2026-12-07): no iOS long-press "Save to Photos", no drag or selection of app photos/videos. Set by installMediaProtection(); admin excluded. */
+[data-media-protect] img,
+[data-media-protect] video,
+[data-media-protect] picture,
+[data-media-protect] [data-protect-media] {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

@@ -196,6 +196,9 @@ export function ExerciseMedia({
         loop={loop}
         preload="metadata"
         playsInline
+        controlsList="nodownload noremoteplayback"
+        disablePictureInPicture
+        onContextMenu={(e) => e.preventDefault()}
         className="absolute inset-0 h-full w-full bg-muted object-cover"
         aria-label={`${label}: ${title}`}
       >
