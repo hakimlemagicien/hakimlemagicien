@@ -1,3 +1,4 @@
+import { userScopedStorageKey } from "@/lib/platform/storage-owner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import {
@@ -31,7 +32,7 @@ type SavedTimer = {
   startedAt: number | null;
 };
 
-const timerStorageKey = (key: string) => `hakim:exercise-timer:v1:${key}`;
+const timerStorageKey = (key: string) => userScopedStorageKey(`hakim:exercise-timer:v1:${key}`);
 
 function readSavedTimer(key: string | undefined): SavedTimer | null {
   if (!key || typeof window === "undefined") return null;
@@ -77,7 +78,8 @@ export function useExerciseTimer(
       startedAtRef.current = saved.status === "running" ? saved.startedAt : null;
       spokenRef.current = new Set();
       setElapsedMs(
-        saved.accumulatedMs + (saved.status === "running" && saved.startedAt ? Date.now() - saved.startedAt : 0),
+        saved.accumulatedMs +
+          (saved.status === "running" && saved.startedAt ? Date.now() - saved.startedAt : 0),
       );
       setStatus(saved.status);
       return;

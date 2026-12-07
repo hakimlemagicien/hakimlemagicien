@@ -1,3 +1,4 @@
+import { userScopedStorageKey } from "@/lib/platform/storage-owner";
 import { isWarmUpActivityRole } from "@/lib/platform/training-templates/activity-roles";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -242,7 +243,8 @@ export function useWorkoutPlayer(
 
   // Phase 10: an open set report (and the rest that started with it) survives a refresh,
   // a closed app or a locked phone — the client finds the report as they left it.
-  const reportDraftKey = `hakim:workout-report-draft:v1:${sessionKey}`;
+  // Per account: two clients on one phone must never get each other's open report.
+  const reportDraftKey = userScopedStorageKey(`hakim:workout-report-draft:v1:${sessionKey}`);
   const reportRestoredRef = useRef(false);
   /** Set when a saved draft is restored, so the "new set" defaults don't overwrite it. */
   const keepRestoredDraftRef = useRef(false);

@@ -1,3 +1,4 @@
+import { userScopedStorageKey } from "@/lib/platform/storage-owner";
 /**
  * Workout mode (Training V2, 2026-12-07): while a session is open the bottom nav is
  * hidden so the exercise screen gets the full phone height. When the client minimizes
@@ -24,7 +25,8 @@ export type WorkoutModeState = {
   rest?: WorkoutRestInfo | null;
 };
 
-const REST_KEY = "hakim:workout-mode-rest:v1";
+const REST_KEY_BASE = "hakim:workout-mode-rest:v1";
+const restStorageKey = () => userScopedStorageKey(REST_KEY_BASE);
 /** A rest that ended more than this long ago is no longer shown after a reload. */
 const STALE_REST_MS = 15 * 60_000;
 
@@ -32,7 +34,7 @@ function loadRest(): WorkoutRestInfo | null {
   if (typeof window === "undefined") return null;
   try {
     const rest = JSON.parse(
-      window.localStorage.getItem(REST_KEY) ?? "null",
+      window.localStorage.getItem(restStorageKey()) ?? "null",
     ) as WorkoutRestInfo | null;
     if (!rest || Date.now() - Date.parse(rest.endsAt) > STALE_REST_MS) return null;
     return rest;
@@ -44,8 +46,8 @@ function loadRest(): WorkoutRestInfo | null {
 function saveRest(rest: WorkoutRestInfo | null | undefined) {
   if (typeof window === "undefined") return;
   try {
-    if (rest) window.localStorage.setItem(REST_KEY, JSON.stringify(rest));
-    else window.localStorage.removeItem(REST_KEY);
+    if (rest) window.localStorage.setItem(restStorageKey(), JSON.stringify(rest));
+    else window.localStorage.removeItem(restStorageKey());
   } catch {
     // storage unavailable
   }
@@ -93,4 +95,14 @@ export function useWorkoutMode(): WorkoutModeState {
 /** Bottom nav hidden only while the session is open and not minimized. */
 export function workoutModeHidesNav(mode: WorkoutModeState): boolean {
   return mode.active && !mode.minimized;
+}
+
+/** Re-read the saved rest once the signed-in account is known (keys are per account). */
+export function hydrateWorkoutRest() {
+  if (state.rest) return;
+  const rest = loadRest();
+  if (rest) {
+    state = { ...state, rest };
+    emit();
+  }
 }
