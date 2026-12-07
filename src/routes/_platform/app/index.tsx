@@ -36,6 +36,7 @@ import {
   listHomeDiscoverPreview,
   resolveHomeDiscoverPreview,
   setDiscoverViewerGender,
+  setDiscoverViewerGoal,
 } from "@/lib/platform/discover-content";
 
 export const Route = createFileRoute("/_platform/app/")({
@@ -130,12 +131,14 @@ function PlatformHomePage() {
     return { name: slot.name_ar, calories: slot.calories * slot.servings, slotLabel: slot.slot_label };
   }, [activity.mealsDone, entitlements, nutritionRuntimeQuery.data]);
 
+  const viewerGoal = trainingQuery.data?.answers.goalId ?? trainingQuery.data?.goal ?? null;
   useEffect(() => {
     setDiscoverViewerGender(viewerGender);
-  }, [viewerGender]);
+    setDiscoverViewerGoal(viewerGoal);
+  }, [viewerGender, viewerGoal]);
 
   const discoverQuery = useQuery({
-    queryKey: ["home", "discover-preview", viewerGender],
+    queryKey: ["home", "discover-preview", viewerGender, viewerGoal],
     queryFn: async () => {
       await hydrateDiscoverFromSupabase();
       return listHomeDiscoverPreview(viewerGender);

@@ -3,6 +3,8 @@ import type { DiscoverPreviewItem } from "@/lib/platform/home-hub";
 import {
   contentGalleryImages,
   contentVisibleToAudience,
+  contentVisibleToGoal,
+  normalizeQuizGoalId,
   type DiscoverAudience,
 } from "@/lib/platform/discover-audience";
 import homeNutritionHero from "@/assets/home-nutrition-hero.webp";
@@ -109,6 +111,8 @@ export type DiscoverContentItem = {
   badge?: string;
   sortPriority?: number;
   audience?: DiscoverAudience | null;
+  /** Quiz goals this post targets; empty = every goal (owner request 2026-12-07). */
+  goals?: string[];
   /** Extra images after cover (Instagram-style carousel). */
   galleryImages?: string[];
   source?: "cms";
@@ -717,6 +721,25 @@ export function setDiscoverViewerGender(gender: "male" | "female" | null) {
   discoverViewerGender = gender;
 }
 
+let discoverViewerGoal: string | null | undefined;
+
+export function setDiscoverViewerGoal(goal: string | null) {
+  discoverViewerGoal = normalizeQuizGoalId(goal);
+}
+
+export function resolveDiscoverViewerGoal(): string | null {
+  if (discoverViewerGoal) return discoverViewerGoal;
+  return normalizeQuizGoalId(readQuizProgress()?.goalId ?? null);
+}
+
+/** Gender and goal targeting together — the single rule every client surface uses. */
+export function contentVisibleToViewer(item: Pick<DiscoverContentItem, "audience" | "goals">): boolean {
+  return (
+    contentVisibleToAudience(item.audience, resolveDiscoverViewerGender()) &&
+    contentVisibleToGoal(item.goals, resolveDiscoverViewerGoal())
+  );
+}
+
 export function resolveDiscoverViewerGender(): "male" | "female" | null {
   if (discoverViewerGender === "male" || discoverViewerGender === "female") return discoverViewerGender;
   const quizGender = readQuizProgress()?.gender;
@@ -859,13 +882,14 @@ function publishedItems(gender: "male" | "female" | null = resolveDiscoverViewer
   return getDiscoverCatalog()
     .filter((item) => isDiscoverPublished(item))
     .filter((item) => contentVisibleToAudience(item.audience, gender))
+    .filter((item) => contentVisibleToGoal(item.goals, resolveDiscoverViewerGoal()))
     .sort((a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime());
 }
 
 export function getDiscoverContentBySlug(slug: string): DiscoverContentItem | undefined {
   const item = getDiscoverCatalog().find((c) => c.slug === slug);
   if (!item || !isDiscoverPublished(item)) return undefined;
-  if (!contentVisibleToAudience(item.audience, resolveDiscoverViewerGender())) return undefined;
+  if (!contentVisibleToViewer(item)) return undefined;
   if (item.type === "success_story" && !item.successStory?.consentApproved) return undefined;
   return item;
 }
@@ -873,7 +897,7 @@ export function getDiscoverContentBySlug(slug: string): DiscoverContentItem | un
 export function getDiscoverContentById(id: string): DiscoverContentItem | undefined {
   const item = getDiscoverCatalog().find((c) => c.id === id);
   if (!item || !isDiscoverPublished(item)) return undefined;
-  if (!contentVisibleToAudience(item.audience, resolveDiscoverViewerGender())) return undefined;
+  if (!contentVisibleToViewer(item)) return undefined;
   return item;
 }
 
