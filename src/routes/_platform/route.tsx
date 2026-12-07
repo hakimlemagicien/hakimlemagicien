@@ -1,3 +1,4 @@
+import { isChunkLoadError, reloadForNewBuild } from "@/lib/chunk-reload";
 import { createFileRoute, isRedirect, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { PlatformShell } from "@/components/platform/layout/PlatformShell";
@@ -40,7 +41,12 @@ function errorDetail(error: unknown) {
 
 function PlatformErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
-  const detail = errorDetail(error);
+  const newBuild = isChunkLoadError(error);
+  // A new version was published while the page was open: reload once by ourselves.
+  useEffect(() => {
+    if (newBuild) reloadForNewBuild();
+  }, [newBuild]);
+  const detail = newBuild ? "تم تحديث التطبيق. اضغط لإعادة التحميل." : errorDetail(error);
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4" dir="rtl">
@@ -53,6 +59,10 @@ function PlatformErrorComponent({ error, reset }: { error: Error; reset: () => v
           <button
             type="button"
             onClick={() => {
+              if (newBuild) {
+                window.location.replace(`${window.location.pathname}?v=${Date.now()}`);
+                return;
+              }
               reset();
               window.location.assign("/app");
             }}
