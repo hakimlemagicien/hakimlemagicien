@@ -21,6 +21,9 @@ export function FreeTrainingPromoVideo({ className }: FreeTrainingPromoVideoProp
             className="h-full w-full object-cover"
             controls
             playsInline
+            controlsList="nodownload noremoteplayback"
+            disablePictureInPicture
+            onContextMenu={(e) => e.preventDefault()}
             preload="metadata"
             poster={posterSrc}
           >
