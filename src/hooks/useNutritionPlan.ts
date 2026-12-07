@@ -269,6 +269,8 @@ export function useNutritionPlan(
                 : { status: "CONFIRMED_NONE", confirmed_at: new Date().toISOString() },
               dayContext: runtimeDayContext(runtime),
               sessionDate: dateKey,
+              previousSnapshot: runtime.assignment?.resolved_snapshot ?? null,
+              startsOn: runtime.assignment?.starts_on ?? null,
             });
             if (!swapResult.ok) {
               const err = new Error(swapResult.code);
