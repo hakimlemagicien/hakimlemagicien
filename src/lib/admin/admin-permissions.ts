@@ -135,6 +135,7 @@ export const ROUTE_REQUIRED_PERMISSION: Record<string, AdminPermission> = {
   "/admin/payments": "payments.read",
   "/admin/content": "content.manage",
   "/admin/studio": "content.manage",
+  "/admin/coach-messages": "content.manage",
   "/admin/support": "support.manage",
   "/admin/audit": "audit.read",
   "/admin/alerts": "clients.basic_read",

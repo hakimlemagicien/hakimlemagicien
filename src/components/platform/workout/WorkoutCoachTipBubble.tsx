@@ -15,6 +15,8 @@ type WorkoutCoachTipBubbleProps = {
   /** Show the message itself, not the «tap to read» chip (used for Hakim's reaction during rest). */
   defaultOpen?: boolean;
   delayMs?: number;
+  /** Appear collapsed, then open by itself after this delay (Messenger-style, Training V2). */
+  autoOpenAfterMs?: number;
 };
 
 /**
@@ -28,6 +30,7 @@ export function WorkoutCoachTipBubble({
   className,
   defaultOpen = false,
   delayMs = APPEAR_DELAY_MS,
+  autoOpenAfterMs,
 }: WorkoutCoachTipBubbleProps) {
   const [visible, setVisible] = useState(false);
   const [open, setOpen] = useState(false);
@@ -38,8 +41,15 @@ export function WorkoutCoachTipBubble({
     setOpen(defaultOpen);
     setVisible(false);
     const id = window.setTimeout(() => setVisible(true), delayMs);
-    return () => window.clearTimeout(id);
-  }, [tipKey, defaultOpen, delayMs]);
+    const openId =
+      autoOpenAfterMs != null
+        ? window.setTimeout(() => setOpen(true), delayMs + autoOpenAfterMs)
+        : undefined;
+    return () => {
+      window.clearTimeout(id);
+      if (openId) window.clearTimeout(openId);
+    };
+  }, [tipKey, defaultOpen, delayMs, autoOpenAfterMs]);
 
   return (
     <div

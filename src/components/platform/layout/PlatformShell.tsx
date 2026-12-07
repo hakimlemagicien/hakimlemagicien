@@ -17,6 +17,9 @@ import {
   useMenuDrawer,
 } from "@/components/platform/shared/HeaderMenu";
 import { cn } from "@/lib/utils";
+import { useWorkoutMode, workoutModeHidesNav } from "@/lib/platform/workout-runtime/workout-mode";
+import { WorkoutRestPill } from "@/components/platform/workout/WorkoutRestPill";
+import { applyAmbientAudioSession } from "@/lib/platform/audio-session";
 import { PlatformFrame } from "./PlatformLayout";
 import { PlatformMobileNav, PlatformSidebar } from "./PlatformNav";
 import { PlatformPageTransition } from "./PlatformPageTransition";
@@ -36,10 +39,17 @@ function PlatformShellFrame({ children }: PlatformShellProps) {
   const { open: upgradeOpen } = useUpgradeFlow();
   const isStudioRoute = location.pathname.startsWith("/app/studio");
   const isCoachChatRoute = location.pathname.startsWith("/app/support/chat");
+  const workoutMode = useWorkoutMode();
+  const hideNav = isCoachChatRoute || workoutModeHidesNav(workoutMode);
 
   useLayoutEffect(() => {
     if (upgradeOpen) drawer?.close();
   }, [upgradeOpen, drawer]);
+
+  // App sounds (countdown, water) mix with the client's music instead of pausing it.
+  useLayoutEffect(() => {
+    applyAmbientAudioSession();
+  }, []);
 
   return (
     <div
@@ -82,7 +92,7 @@ function PlatformShellFrame({ children }: PlatformShellProps) {
             </main>
           </div>
         </div>
-        {isCoachChatRoute ? null : <PlatformMobileNav />}
+        {hideNav ? null : <PlatformMobileNav />}
       </MenuStage>
       <div className="platform-shell__overlays">
         <MembershipUpgradeSheet />
@@ -93,6 +103,7 @@ function PlatformShellFrame({ children }: PlatformShellProps) {
           <TrainingReminderOverlay />
           <WaterUndoToast />
           <WaterGoalFeedback />
+          <WorkoutRestPill />
         </ShellErrorBoundary>
       </div>
     </div>

@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { CoachMomentNote } from "@/components/platform/shared/CoachMomentNote";
+import { progressCondition } from "@/lib/platform/coach-moments";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery as useCoachQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { PlatformStack } from "@/components/platform/layout/PlatformLayout";
 import {
@@ -128,6 +132,8 @@ function ProgressDashboardPage() {
         </p>
       ) : null}
 
+      <ProgressCoachNote />
+
       <ProgressMotionSection delay={0.02}>
         <ProgressHeroCard
           displayName={displayName}
@@ -233,4 +239,31 @@ function ProgressDashboardPage() {
       <ComparisonViewer pair={comparisonPair} onClose={() => setComparisonPair(null)} />
     </PlatformStack>
   );
+}
+
+/** Coach Hakim on the progress page, from the real session history (phase 07). */
+function ProgressCoachNote() {
+  const query = useCoachQuery({
+    queryKey: ["progress-coach-sessions"],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data: auth } = await supabase.auth.getSession();
+      const userId = auth.session?.user.id;
+      if (!userId) return null;
+      const { data, count, error } = await supabase
+        .from("workout_sessions")
+        .select("session_date", { count: "exact" })
+        .eq("user_id", userId)
+        .in("status", ["COMPLETED", "PARTIALLY_COMPLETED"])
+        .order("session_date", { ascending: false })
+        .limit(1);
+      if (error) return null;
+      const last = data?.[0]?.session_date as string | undefined;
+      const daysSinceLast = last
+        ? Math.floor((Date.now() - Date.parse(`${last}T12:00:00Z`)) / 86_400_000)
+        : null;
+      return progressCondition({ completedSessions: count ?? 0, daysSinceLast });
+    },
+  });
+  return <CoachMomentNote context="progress" condition={query.data ?? null} />;
 }

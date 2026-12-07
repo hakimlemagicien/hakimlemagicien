@@ -6467,3 +6467,36 @@ body.is-membership-pass-open {
   height: 18px;
   scale: -1 1;
 }
+
+/* Training V2 (2026-12-07): orange #EE7620 / dark #18181A inside the workout session,
+   flat buttons (no glow), page shrink + dark curtain when «ابدأ تمرين» is tapped. */
+.workout-v2 {
+  --primary: #ee7620;
+}
+.platform-main.is-entering-workout {
+  transform: scale(0.9);
+  opacity: 0;
+  transform-origin: 50% 40%;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease;
+}
+#workout-enter-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  background: #18181a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s ease;
+}
+#workout-enter-curtain.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-main.is-entering-workout,
+  #workout-enter-curtain {
+    transition: none;
+  }
+}

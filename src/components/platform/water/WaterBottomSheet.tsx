@@ -1,3 +1,5 @@
+import { CoachMomentNote } from "@/components/platform/shared/CoachMomentNote";
+import { waterCondition } from "@/lib/platform/coach-moments";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -114,6 +116,12 @@ export function WaterBottomSheet() {
                 <Droplets className="h-5 w-5 text-sky-500" />
                 <h2 className="text-base font-black text-sky-950">متابعة شرب الماء</h2>
               </div>
+
+              <CoachMomentNote
+                context="water"
+                condition={waterCondition(state.totalMl, state.goalMl)}
+                className="mt-3 flex items-start gap-2.5 rounded-2xl border border-sky-100 bg-white/80 p-2.5"
+              />
 
               <div className="mt-5 flex flex-col items-center">
                 <div className="relative grid h-[148px] w-[148px] place-items-center">

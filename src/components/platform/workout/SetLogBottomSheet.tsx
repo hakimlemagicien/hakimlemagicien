@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Droplets, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkoutPlayerState } from "@/hooks/useWorkoutPlayer";
 import { ExerciseThumbnail } from "@/components/platform/exercises/ExerciseThumbnail";
-import { useWaterOptional } from "@/components/platform/water/WaterContext";
-import { formatExerciseVolume, formatSetsCountAr, formatRestTime } from "@/lib/platform/workout-session";
+import {
+  formatExerciseVolume,
+  formatRestTime,
+  formatSetsCountAr,
+  localizeVolumeUnits,
+} from "@/lib/platform/workout-session";
 import { cn } from "@/lib/utils";
-import { AnimatedMetricValue, AnimatedRepRange } from "./AnimatedMetricValue";
 import { WorkoutCoachTipBubble } from "./WorkoutCoachTipBubble";
 import { useWorkoutCoachMessage } from "@/hooks/useWorkoutCoachMessage";
 import {
@@ -15,12 +18,34 @@ import {
   pendingRestCues,
   type RestCueId,
 } from "@/lib/platform/workout-runtime/wall-clock-rest";
-import { hapticPulse, playWorkoutCue, primeWorkoutAudio } from "@/lib/platform/workout-runtime/audio";
+import { playWorkoutCue, primeWorkoutAudio } from "@/lib/platform/workout-runtime/audio";
 import { V2_EFFORTS } from "@/lib/platform/workout-runtime/effort";
+import { setWorkoutMode, useWorkoutMode } from "@/lib/platform/workout-runtime/workout-mode";
+import { formatClock, formatDurationAr } from "@/lib/platform/workout-runtime/timed-exercise";
+import { reportCoachMessage } from "@/lib/platform/workout-runtime/set-report-coach";
+import { CountdownRing } from "./CountdownRing";
+import {
+  countdownHaptic,
+  speakCountdown,
+  wordForSecond,
+} from "@/lib/platform/workout-runtime/workout-voice";
+import { ordinalRoundAr, suggestNextSet } from "@/lib/platform/workout-runtime/next-set-suggestion";
+import { WaterCupHold } from "./WaterCupHold";
+import { useCoachPerformanceLibrary } from "@/hooks/useCoachPerformanceLibrary";
+import {
+  evaluateSetPerformance,
+  fillPerformanceMessage,
+  pickPerformanceMessage,
+  readPerformanceHistory,
+  rememberPerformanceMessage,
+} from "@/lib/platform/workout-runtime/performance-feedback";
 import type { TrainingV2Effort } from "@/lib/platform/training-v2-contracts";
+
+type SessionIdentity = { name: string | null; gender: "male" | "female" | null };
 
 type SetLogBottomSheetProps = {
   player: WorkoutPlayerState;
+  identity: SessionIdentity;
 };
 
 function StepperButton({
@@ -49,6 +74,91 @@ const WEIGHT_STEP_KG = 2;
 function snapEvenWeightKg(value: number) {
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.max(0, Math.round(value / WEIGHT_STEP_KG) * WEIGHT_STEP_KG);
+}
+
+/** Actual time done (from the timer), editable with ± or typed — less or more than asked. */
+function DurationField({
+  seconds,
+  targetLabel,
+  onChange,
+}: {
+  seconds: number;
+  targetLabel: string;
+  onChange: (value: number) => void;
+}) {
+  const step = seconds >= 120 ? 15 : 5;
+  const [text, setText] = useState(String(seconds));
+  useEffect(() => setText(String(seconds)), [seconds]);
+  const commit = () => {
+    const parsed = Math.round(Number(text.replace(",", ".")));
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setText(String(seconds));
+      return;
+    }
+    onChange(parsed);
+  };
+  return (
+    <div className="rounded-2xl border border-border/50 bg-background/35 p-3">
+      <p className="text-center text-xs font-bold text-muted-foreground">المدة الفعلية (ثانية)</p>
+      <p className="mt-1 text-center text-[11px] text-muted-foreground">
+        المطلوب: {targetLabel} · سجّلت {formatClock(seconds)}
+      </p>
+      <div className="mt-2 flex items-center justify-center gap-3">
+        <StepperButton label="تقليل المدة" onClick={() => onChange(Math.max(0, seconds - step))}>
+          <Minus className="h-4 w-4" />
+        </StepperButton>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          aria-label="المدة الفعلية بالثواني"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit();
+              (event.target as HTMLInputElement).blur();
+            }
+          }}
+          className="min-w-[72px] max-w-[96px] rounded-xl border border-border/50 bg-background/70 px-2 py-1.5 text-center text-2xl font-black tabular-nums text-foreground outline-none ring-primary/30 focus:ring-2"
+        />
+        <StepperButton label="زيادة المدة" onClick={() => onChange(seconds + step)}>
+          <Plus className="h-4 w-4" />
+        </StepperButton>
+      </div>
+    </div>
+  );
+}
+
+/** Rest already running while the report is open (starts at «أنهيت الجولة»). */
+function ReportRestChip({ player }: { player: WorkoutPlayerState }) {
+  const clock = player.reportRestClock;
+  const [left, setLeft] = useState(() => (clock ? remainingRestSeconds(clock) : 0));
+  useEffect(() => {
+    if (!clock) return undefined;
+    const tick = () => setLeft(remainingRestSeconds(clock));
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [clock]);
+  if (!clock) return null;
+  const total = clock.prescribed_rest_seconds || 1;
+  return (
+    <div className="mx-auto flex w-fit items-center gap-2 rounded-full bg-background/60 py-1 pe-3 ps-1">
+      <CountdownRing
+        progress={(total - left) / total}
+        size={34}
+        stroke={4}
+        trackClassName="text-muted"
+        smoothMs={250}
+      />
+      <p className="text-[12px] font-black tabular-nums text-foreground" aria-live="off">
+        {left > 0 ? `الراحة بدأت · ${formatClock(left)}` : "انتهت الراحة — احفظ لتبدأ"}
+      </p>
+    </div>
+  );
 }
 
 function ReportForm({ player }: { player: WorkoutPlayerState }) {
@@ -93,6 +203,7 @@ function ReportForm({ player }: { player: WorkoutPlayerState }) {
 
   return (
     <>
+      <ReportRestChip player={player} />
       <div className="text-center">
         <p className="text-xs font-bold text-muted-foreground">تقرير الجولة</p>
         <p className="mt-0.5 text-lg font-black text-foreground">
@@ -174,39 +285,14 @@ function ReportForm({ player }: { player: WorkoutPlayerState }) {
       ) : null}
 
       {isTimed ? (
-        <div className="rounded-2xl border border-border/50 bg-background/35 p-3">
-          <p className="text-center text-xs font-bold text-muted-foreground">المدة (ثانية)</p>
-          <p className="mt-1 text-center text-[11px] text-muted-foreground">
-            الهدف:{" "}
-            {formatTargetRange(
-              v2Targets.durationMin ?? currentExercise.durationSeconds,
-              v2Targets.durationMax ?? currentExercise.durationSeconds,
-            )}{" "}
-            ث
-          </p>
-          <div className="mt-2 flex items-center justify-center gap-3">
-            <StepperButton
-              label="تقليل المدة"
-              onClick={() =>
-                setSetDraft((draft) => ({
-                  ...draft,
-                  durationSeconds: Math.max(0, draft.durationSeconds - 5),
-                }))
-              }
-            >
-              <Minus className="h-4 w-4" />
-            </StepperButton>
-            <p className="min-w-[72px] text-center text-2xl font-black tabular-nums text-foreground">
-              {setDraft.durationSeconds}
-            </p>
-            <StepperButton
-              label="زيادة المدة"
-              onClick={() => setSetDraft((draft) => ({ ...draft, durationSeconds: draft.durationSeconds + 5 }))}
-            >
-              <Plus className="h-4 w-4" />
-            </StepperButton>
-          </div>
-        </div>
+        <DurationField
+          seconds={setDraft.durationSeconds}
+          targetLabel={formatDurationAr(
+            v2Targets.durationMin ?? currentExercise.durationSeconds ?? setDraft.durationSeconds,
+            v2Targets.durationMax ?? currentExercise.durationSeconds ?? setDraft.durationSeconds,
+          )}
+          onChange={(value) => setSetDraft((draft) => ({ ...draft, durationSeconds: value }))}
+        />
       ) : (
         <div className="rounded-2xl border border-border/50 bg-background/35 p-3">
           <p className="text-center text-xs font-bold text-muted-foreground">التكرارات المنفَّذة</p>
@@ -325,63 +411,43 @@ function ReportForm({ player }: { player: WorkoutPlayerState }) {
   );
 }
 
-function RestWaterCue() {
-  const water = useWaterOptional();
-
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <motion.button
-        type="button"
-        aria-label="شرب ماء"
-        onClick={() => {
-          if (water) void water.registerWater(250);
-        }}
-        className="grid h-12 w-12 place-items-center rounded-2xl bg-sky-500/15 text-sky-600 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] ring-1 ring-sky-500/25"
-      >
-        <Droplets className="h-6 w-6" strokeWidth={1.9} />
-      </motion.button>
-      <p className="text-[10px] font-bold text-muted-foreground">رشة ماء بين الجولات</p>
-    </div>
-  );
-}
-
-function RestTimer({ player }: { player: WorkoutPlayerState }) {
-  const {
-    restClock,
-    restTotalSeconds,
-    restUpcoming,
-    skipRest,
-    addRestTime,
-    finishRest,
-    runtimeMode,
-    hydrationVisible,
-    dismissHydration,
-    syncStatus,
-  } = player;
+/** Keeps the rest clock ticking (cues, auto-finish) even while the overlay is minimized. */
+function useRestTicker(player: WorkoutPlayerState) {
+  const { restClock, restEndedNaturally, phase } = player;
   const firedRef = useRef<Set<RestCueId>>(new Set());
+  const spokenRef = useRef<Set<number>>(new Set());
   const expiredRef = useRef(false);
   const [left, setLeft] = useState(() => (restClock ? remainingRestSeconds(restClock) : 0));
 
   useEffect(() => {
     firedRef.current = new Set();
+    spokenRef.current = new Set();
     expiredRef.current = false;
     primeWorkoutAudio();
   }, [restClock?.rest_started_at]);
 
   useEffect(() => {
-    if (!restClock) return undefined;
+    if (!restClock || phase !== "rest") return undefined;
     const tick = () => {
       const remaining = remainingRestSeconds(restClock);
       setLeft(remaining);
+      // 15-second warning beep, then «Three, Two, One, Go» in the last seconds of the rest.
       const pending = pendingRestCues(restClock, firedRef.current);
       pending.forEach((cue) => {
         firedRef.current.add(cue);
-        playWorkoutCue(cue);
-        if (cue === "start") hapticPulse();
+        if (cue === "t15") playWorkoutCue(cue);
       });
+      const word = wordForSecond(remaining);
+      if (word && !spokenRef.current.has(remaining)) {
+        spokenRef.current.add(remaining);
+        speakCountdown(word);
+        countdownHaptic();
+      }
       if (remaining <= 0 && !expiredRef.current) {
         expiredRef.current = true;
-        finishRest();
+        // Only say «Go» when the client was here for the countdown (not after a long absence).
+        if (spokenRef.current.size > 0) speakCountdown("go");
+        restEndedNaturally();
       }
     };
     tick();
@@ -394,48 +460,160 @@ function RestTimer({ player }: { player: WorkoutPlayerState }) {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("focus", onVis);
     };
-  }, [finishRest, restClock]);
+  }, [phase, restClock, restEndedNaturally]);
 
-  const progress = restTotalSeconds > 0 ? ((restTotalSeconds - left) / restTotalSeconds) * 100 : 0;
-  const isV2 = runtimeMode === "v2";
+  return left;
+}
+
+function SuggestionRow({ label, value, note }: { label: string; value: string; note?: string | null }) {
+  return (
+    <div className="flex items-center justify-between gap-2 text-[12px]">
+      <span className="font-medium text-muted-foreground">{label}</span>
+      <span className="font-black text-foreground">
+        {value}
+        {note ? <span className="ms-1.5 text-[10px] font-bold text-primary">{note}</span> : null}
+      </span>
+    </div>
+  );
+}
+
+function RestTimer({ player, left }: { player: WorkoutPlayerState; left: number }) {
+  const {
+    restTotalSeconds,
+    restUpcoming,
+    skipRest,
+    addRestTime,
+    hydrationVisible,
+    dismissHydration,
+    syncStatus,
+    setLogs,
+    exerciseKind,
+    v2Targets,
+    timedTargetSeconds,
+    setDraft,
+  } = player;
+  const progress = restTotalSeconds > 0 ? (restTotalSeconds - left) / restTotalSeconds : 0;
+  const almostDone = left > 0 && left <= 10;
+
+  // Phase 06: next set of the same exercise — suggestion from the set just logged.
+  const last = setLogs.at(-1) ?? null;
+  const suggestion =
+    restUpcoming?.kind === "set"
+      ? suggestNextSet({
+          kind: exerciseKind,
+          last,
+          repsMin: last?.prescribedRepsMin ?? v2Targets.repsMin,
+          repsMax: last?.prescribedRepsMax ?? v2Targets.repsMax,
+          durationTarget: timedTargetSeconds,
+          safetyFlag: setDraft.safetyFlag,
+        })
+      : null;
+  const changeNote =
+    suggestion?.weightChange === "up"
+      ? "زيادة خفيفة"
+      : suggestion?.weightChange === "down"
+        ? "خفّف قليلاً"
+        : suggestion?.weightChange === "same"
+          ? "نفس الوزن"
+          : null;
 
   return (
     <>
-      <div className="text-center">
+      <div className="flex flex-col items-center gap-2">
         <p className="text-xs font-bold text-muted-foreground">راحة بين الجولات</p>
-        {left <= 0 ? (
-          <p className="mt-1 text-sm font-black text-primary" aria-live="polite">
-            جاهز للبدء
+        <CountdownRing progress={progress} size={208} stroke={12} trackClassName="text-muted/40" smoothMs={300}>
+          <p className="text-[46px] font-black leading-none tracking-tight text-foreground tabular-nums" aria-live="polite">
+            {left > 0 ? formatRestTime(left) : "0:00"}
           </p>
-        ) : left <= 3 ? (
-          <p className="mt-1 text-lg font-black text-primary" aria-live="polite">
-            {left}
+          <p className="mt-1.5 text-[11px] font-bold text-muted-foreground">
+            {left > 0 ? "متبقٍ للراحة" : "جاهز للبدء"}
           </p>
-        ) : null}
+        </CountdownRing>
+        <AnimatePresence>
+          {almostDone ? (
+            <motion.p
+              key="almost"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="text-[13px] font-black text-primary"
+              aria-live="polite"
+            >
+              استعد! الجولة القادمة بعد لحظات
+            </motion.p>
+          ) : null}
+        </AnimatePresence>
       </div>
 
-      <div className="relative mx-auto grid h-28 w-28 place-items-center">
-        <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 120 120" aria-hidden>
-          <circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" className="text-muted/30" strokeWidth="8" />
-          <circle
-            cx="60"
-            cy="60"
-            r="52"
-            fill="none"
-            stroke="currentColor"
-            className="text-primary"
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeDasharray={`${2 * Math.PI * 52}`}
-            strokeDashoffset={`${2 * Math.PI * 52 * (1 - Math.min(progress, 100) / 100)}`}
-          />
-        </svg>
-        <p className="text-2xl font-black tracking-tight text-foreground" aria-live="polite">
-          {formatRestTime(left)}
+      {restUpcoming?.kind === "exercise" ? (
+        <p className="rounded-2xl bg-primary/10 px-3 py-2 text-center text-[12px] font-black text-primary">
+          استغل وقت راحتك لتجهيز مكان التمرين التالي
         </p>
-      </div>
+      ) : null}
 
-      <RestWaterCue />
+      {restUpcoming ? (
+        <div className="rounded-2xl border border-border/50 bg-background/35 p-3 text-right">
+          {restUpcoming.kind === "set" ? (
+            <>
+              <p className="text-[11px] font-black text-primary">
+                استعد لـ{ordinalRoundAr(restUpcoming.setNumber)} من {restUpcoming.totalSets}
+              </p>
+              <div className="mt-2 flex items-center gap-2.5">
+                <div className="aspect-square size-[64px] shrink-0 overflow-hidden rounded-xl border border-border/50">
+                  <ExerciseThumbnail
+                    signedUrl={restUpcoming.exercise.thumbnailUrl}
+                    status={restUpcoming.exercise.videoStatus}
+                    mediaPath={restUpcoming.exercise.videoPath}
+                    alt={restUpcoming.exercise.name}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate text-sm font-black text-foreground">{restUpcoming.exercise.name}</p>
+                  {suggestion?.weightKg != null ? (
+                    <SuggestionRow label="الوزن المقترح" value={`${suggestion.weightKg} كغ`} note={changeNote} />
+                  ) : null}
+                  {suggestion?.durationSeconds != null ? (
+                    <SuggestionRow label="المدة المقترحة" value={formatDurationAr(suggestion.durationSeconds)} />
+                  ) : suggestion?.reps != null ? (
+                    <SuggestionRow label="التكرارات المقترحة" value={`${suggestion.reps} تكراراً`} />
+                  ) : null}
+                </div>
+              </div>
+              <p className="mt-2 text-[10px] font-medium text-muted-foreground">
+                اقتراح من أدائك في الجولة السابقة — القرار لك
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-[11px] font-black text-primary">التمرين القادم</p>
+              <div className="mt-2 flex items-center gap-2.5">
+                <div className="aspect-square size-[72px] shrink-0 overflow-hidden rounded-xl border border-border/50">
+                  <ExerciseThumbnail
+                    signedUrl={restUpcoming.exercise.thumbnailUrl}
+                    status={restUpcoming.exercise.videoStatus}
+                    mediaPath={restUpcoming.exercise.videoPath}
+                    alt={restUpcoming.exercise.name}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate text-sm font-black text-foreground">{restUpcoming.exercise.name}</p>
+                  <SuggestionRow
+                    label={`${formatSetsCountAr(restUpcoming.exercise.sets)}`}
+                    value={localizeVolumeUnits(formatExerciseVolume(restUpcoming.exercise))}
+                  />
+                  {restUpcoming.exercise.suggestedWeightKg > 0 ? (
+                    <SuggestionRow label="الوزن المقترح" value={`${restUpcoming.exercise.suggestedWeightKg} كغ`} />
+                  ) : null}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      <WaterCupHold />
 
       {hydrationVisible ? (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-right">
@@ -448,74 +626,6 @@ function RestTimer({ player }: { player: WorkoutPlayerState }) {
 
       {syncStatus === "PENDING_SYNC" ? (
         <p className="text-center text-[10px] font-bold text-muted-foreground">سيتم حفظ النتيجة عند عودة الاتصال</p>
-      ) : null}
-
-      {restUpcoming ? (
-        <div className="rounded-2xl border border-border/50 bg-background/35 p-3 text-right">
-          {restUpcoming.kind === "set" ? (
-            <>
-              <p className="text-[10px] font-bold text-muted-foreground">الجولة التالية</p>
-              <div className="mt-2 flex items-center gap-2.5">
-                <div className="aspect-square size-[78px] shrink-0 overflow-hidden rounded-xl border border-border/50">
-                  <ExerciseThumbnail
-                    signedUrl={restUpcoming.exercise.thumbnailUrl}
-                    status={restUpcoming.exercise.videoStatus}
-                    mediaPath={restUpcoming.exercise.videoPath}
-                    alt={restUpcoming.exercise.name}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black text-foreground">
-                    الجولة {restUpcoming.setNumber} من {restUpcoming.totalSets}
-                  </p>
-                  <p className="truncate text-[11px] text-muted-foreground">{restUpcoming.exercise.name}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-black text-foreground">
-                    {restUpcoming.to.weightKg > 0 ? (
-                      <AnimatedMetricValue
-                        value={restUpcoming.to.weightKg}
-                        initial={restUpcoming.from.weightKg}
-                        decimals={restUpcoming.to.weightKg % 1 === 0 && restUpcoming.from.weightKg % 1 === 0 ? 0 : 1}
-                        suffix=" كجم"
-                      />
-                    ) : null}
-                    <AnimatedRepRange
-                      min={restUpcoming.to.repsMin}
-                      max={restUpcoming.to.repsMax}
-                      initialMin={restUpcoming.from.repsMin}
-                      initialMax={restUpcoming.from.repsMax}
-                    />
-                  </div>
-                  {!isV2 && restUpcoming.to.weightKg > 0 ? (
-                    <p className="mt-0.5 text-[10px] font-bold text-muted-foreground">الحمل السابق — عدّله حسب أدائك الفعلي</p>
-                  ) : null}
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-[10px] font-bold text-muted-foreground">التمرين القادم</p>
-              <div className="mt-2 flex items-center gap-2.5">
-                <div className="aspect-square size-[78px] shrink-0 overflow-hidden rounded-xl border border-border/50">
-                  <ExerciseThumbnail
-                    signedUrl={restUpcoming.exercise.thumbnailUrl}
-                    status={restUpcoming.exercise.videoStatus}
-                    mediaPath={restUpcoming.exercise.videoPath}
-                    alt={restUpcoming.exercise.name}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black text-foreground">{restUpcoming.exercise.name}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {formatSetsCountAr(restUpcoming.exercise.sets)} ×{" "}
-                    {formatExerciseVolume(restUpcoming.exercise)}
-                  </p>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
       ) : null}
 
       <div className="grid grid-cols-2 gap-2">
@@ -535,10 +645,12 @@ function RestTimer({ player }: { player: WorkoutPlayerState }) {
           إضافة 30 ثانية
         </button>
       </div>
+      <p className="text-center text-[10px] font-medium text-muted-foreground">
+        المس خارج البطاقة لتصغير الراحة ومتابعة التطبيق
+      </p>
     </>
   );
 }
-
 
 /** "30" when min === max, otherwise "10–12". */
 function formatTargetRange(min: number | null | undefined, max: number | null | undefined) {
@@ -547,22 +659,114 @@ function formatTargetRange(min: number | null | undefined, max: number | null | 
   return `${min}–${max}`;
 }
 
-export function SetLogBottomSheet({ player }: SetLogBottomSheetProps) {
-  const { phase, closeSetSheet } = player;
-  const open = phase === "set-sheet" || phase === "rest";
+function restNextLabel(player: WorkoutPlayerState): string {
+  const upcoming = player.restUpcoming;
+  if (!upcoming) return player.currentExercise?.name ?? "";
+  if (upcoming.kind === "exercise") return `التمرين القادم · ${upcoming.exercise.name}`;
+  return `الجولة ${upcoming.setNumber} من ${upcoming.totalSets} · ${upcoming.exercise.name}`;
+}
+
+export function SetLogBottomSheet({ player, identity }: SetLogBottomSheetProps) {
+  const { phase, closeSetSheet, setLogs, restClock } = player;
+  const mode = useWorkoutMode();
+  const restLeft = useRestTicker(player);
+  const minimized = phase === "rest" && mode.minimized;
+  const open = phase === "set-sheet" || (phase === "rest" && !minimized);
   const coach = useWorkoutCoachMessage(player);
-  // During rest Hakim reacts to the set just logged (reps vs target, effort).
-  const restReaction = phase === "rest" && coach && coach.moment.startsWith("rest") ? coach : null;
+  const nextLabel = restNextLabel(player);
+
+  // Publish the rest so the floating pill can show it on other pages.
+  useEffect(() => {
+    if (phase === "rest" && restClock) {
+      setWorkoutMode({
+        rest: {
+          endsAt: restClock.rest_target_end_at,
+          totalSeconds: restClock.prescribed_rest_seconds,
+          nextLabel,
+          day: null,
+        },
+      });
+    } else if (phase !== "rest") {
+      setWorkoutMode({ rest: null, minimized: false });
+    }
+  }, [nextLabel, phase, restClock]);
+
+  // Coach bubble on the report: first report explains; later only when there is a reason.
+  const reportCoach = (() => {
+    if (phase !== "set-sheet") return null;
+    return reportCoachMessage({
+      name: identity.name,
+      gender: identity.gender,
+      reportIndex: setLogs.length,
+      previousSkipped: Boolean(setLogs.at(-1)?.skipped),
+      // Praise/encouragement now comes after saving, from the real numbers (phase 5);
+      // the report bubble only explains (first report) or reminds (previous set skipped).
+      trend: "same",
+    });
+  })();
+
+  // Phase 5: during rest Hakim reacts to the set just saved, from the real numbers.
+  const perfLibrary = useCoachPerformanceLibrary();
+  const restKey = phase === "rest" ? (restClock?.rest_started_at ?? null) : null;
+  const performance = useMemo(() => {
+    if (!restKey || !perfLibrary.data?.length) return null;
+    const last = setLogs.at(-1);
+    if (!last || last.skipped) return null;
+    const previous =
+      [...setLogs.slice(0, -1)]
+        .reverse()
+        .find((log) => log.exerciseExternalId === last.exerciseExternalId && !log.skipped) ?? null;
+    const evaluation = evaluateSetPerformance({
+      kind: player.exerciseKind,
+      current: last,
+      previous,
+      repsMin: last.prescribedRepsMin ?? player.v2Targets.repsMin,
+      repsMax: last.prescribedRepsMax ?? player.v2Targets.repsMax,
+      durationMin: last.prescribedDurationSeconds ?? player.v2Targets.durationMin,
+      durationTarget: player.timedTargetSeconds,
+      safetyFlag: player.setDraft.safetyFlag,
+    });
+    const message = pickPerformanceMessage(perfLibrary.data, evaluation, {
+      gender: identity.gender,
+      requiresLoad: player.exerciseKind.requiresLoad,
+      recentIds: readPerformanceHistory(),
+    });
+    if (!message) return null;
+    return {
+      id: message.id,
+      key: `perf-${restKey}`,
+      text: fillPerformanceMessage(message.text, {
+        name: identity.name,
+        gender: identity.gender,
+        reps: last.reps ?? null,
+        weightKg: last.weightKg ?? null,
+        durationSeconds: last.durationSeconds ?? null,
+        requiresLoad: player.exerciseKind.requiresLoad,
+        delta: evaluation.delta,
+      }),
+    };
+    // Computed once per rest: later re-renders must not swap the message.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restKey, perfLibrary.data]);
+  useEffect(() => {
+    if (performance) rememberPerformanceMessage(performance.id);
+  }, [performance]);
+
+  const legacyReaction = phase === "rest" && coach && coach.moment.startsWith("rest") ? coach : null;
+  const restReaction = performance
+    ? { key: performance.key, text: performance.text }
+    : legacyReaction;
+  const showReportBubble = Boolean(reportCoach && reportCoach.kind !== "none");
   const tipKey = restReaction
     ? restReaction.key
     : phase === "rest"
       ? `rest-${player.currentExercise?.id ?? "x"}-${player.currentSetNumber}`
-      : `set-report-${player.currentExercise?.id ?? "x"}-${player.currentSetNumber}`;
+      : `set-report-${player.currentExercise?.id ?? "x"}-${player.currentSetNumber}-${reportCoach?.kind ?? "none"}`;
   const tipMessage = restReaction
     ? restReaction.text
     : phase === "rest"
       ? "وقت الراحة جزء من التمرين — التزم به لتؤدي المجموعة القادمة بقوة وتقترب أكثر من هدفك."
-      : "سجّل أداءك الحقيقي — كل جولة تساعدنا على تطوير تمرينك القادم بدقة.";
+      : (reportCoach?.text ?? "");
 
   return (
     <AnimatePresence>
@@ -576,26 +780,28 @@ export function SetLogBottomSheet({ player }: SetLogBottomSheetProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
         >
-          {phase === "set-sheet" ? (
-            <button
-              type="button"
-              aria-label="إغلاق"
-              className="absolute inset-0 bg-foreground/25 backdrop-blur-[8px]"
-              onClick={closeSetSheet}
-            />
-          ) : (
-            <div className="absolute inset-0 bg-foreground/25 backdrop-blur-[8px]" />
-          )}
+          <button
+            type="button"
+            aria-label={phase === "rest" ? "تصغير الراحة" : "إغلاق"}
+            className="absolute inset-0 bg-foreground/25 backdrop-blur-[8px]"
+            onClick={() => {
+              if (phase === "set-sheet") closeSetSheet();
+              else setWorkoutMode({ minimized: true });
+            }}
+          />
 
           {/* Sheet keeps original centered position; tip floats absolutely above it */}
           <div className="relative z-10 w-full max-w-[min(24rem,calc(var(--platform-frame-w)-2rem))]">
-            <WorkoutCoachTipBubble
-              tipKey={tipKey}
-              message={tipMessage}
-              collapsedLabel="رسالة من الكوتش"
-              defaultOpen={Boolean(restReaction)}
-              delayMs={restReaction ? 900 : undefined}
-            />
+            {phase === "rest" || showReportBubble ? (
+              <WorkoutCoachTipBubble
+                tipKey={tipKey}
+                message={tipMessage}
+                collapsedLabel="رسالة من الكوتش"
+                defaultOpen={Boolean(restReaction)}
+                delayMs={restReaction ? 900 : phase === "set-sheet" ? 0 : undefined}
+                autoOpenAfterMs={phase === "set-sheet" ? 1000 : undefined}
+              />
+            ) : null}
 
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 16 }}
@@ -604,7 +810,7 @@ export function SetLogBottomSheet({ player }: SetLogBottomSheetProps) {
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden rounded-[28px] border border-white/40 bg-card/70 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)] backdrop-blur-xl"
             >
-              <div className="max-h-[min(82dvh,640px)] space-y-4 overflow-y-auto px-4 py-4">
+              <div className="max-h-[min(84dvh,680px)] space-y-4 overflow-y-auto px-4 py-4">
                 <AnimatePresence mode="wait" initial={false}>
                   {phase === "set-sheet" ? (
                     <motion.div
@@ -620,13 +826,13 @@ export function SetLogBottomSheet({ player }: SetLogBottomSheetProps) {
                   ) : (
                     <motion.div
                       key="rest"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.22 }}
+                      transition={{ duration: 0.28 }}
                       className="space-y-4"
                     >
-                      <RestTimer player={player} />
+                      <RestTimer player={player} left={restLeft} />
                     </motion.div>
                   )}
                 </AnimatePresence>

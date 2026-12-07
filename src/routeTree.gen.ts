@@ -43,6 +43,7 @@ import { Route as AdminForbiddenRouteImport } from './routes/admin/forbidden'
 import { Route as AdminExercisesRouteImport } from './routes/admin/exercises'
 import { Route as AdminContentRouteImport } from './routes/admin/content'
 import { Route as AdminCommercialRouteImport } from './routes/admin/commercial'
+import { Route as AdminCoachMessagesRouteImport } from './routes/admin/coach-messages'
 import { Route as AdminAutomationRouteImport } from './routes/admin/automation'
 import { Route as AdminAuditRouteImport } from './routes/admin/audit'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin/analytics'
@@ -86,6 +87,7 @@ import { Route as PlatformAppDiscoverSearchRouteImport } from './routes/_platfor
 import { Route as PlatformAppDiscoverSavedRouteImport } from './routes/_platform/app/discover/saved'
 import { Route as PlatformAppDiscoverSlugRouteImport } from './routes/_platform/app/discover/$slug'
 import { Route as PlatformAppProgramWorkoutIndexRouteImport } from './routes/_platform/app/program/workout/index'
+import { Route as PlatformAppProgramWorkoutHistoryRouteImport } from './routes/_platform/app/program/workout/history'
 import { Route as PlatformAppProgramWorkoutExerciseRouteImport } from './routes/_platform/app/program/workout/exercise'
 import { Route as PlatformAppDiscoverCategorySlugRouteImport } from './routes/_platform/app/discover/category/$slug'
 
@@ -256,6 +258,11 @@ const AdminContentRoute = AdminContentRouteImport.update({
 const AdminCommercialRoute = AdminCommercialRouteImport.update({
   id: '/commercial',
   path: '/commercial',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminCoachMessagesRoute = AdminCoachMessagesRouteImport.update({
+  id: '/coach-messages',
+  path: '/coach-messages',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminAutomationRoute = AdminAutomationRouteImport.update({
@@ -488,6 +495,12 @@ const PlatformAppProgramWorkoutIndexRoute =
     path: '/app/program/workout/',
     getParentRoute: () => PlatformRouteRoute,
   } as any)
+const PlatformAppProgramWorkoutHistoryRoute =
+  PlatformAppProgramWorkoutHistoryRouteImport.update({
+    id: '/app/program/workout/history',
+    path: '/app/program/workout/history',
+    getParentRoute: () => PlatformRouteRoute,
+  } as any)
 const PlatformAppProgramWorkoutExerciseRoute =
   PlatformAppProgramWorkoutExerciseRouteImport.update({
     id: '/app/program/workout/exercise',
@@ -518,6 +531,7 @@ export interface FileRoutesByFullPath {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/automation': typeof AdminAutomationRoute
+  '/admin/coach-messages': typeof AdminCoachMessagesRoute
   '/admin/commercial': typeof AdminCommercialRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/exercises': typeof AdminExercisesRoute
@@ -578,6 +592,7 @@ export interface FileRoutesByFullPath {
   '/app/support/': typeof PlatformAppSupportIndexRoute
   '/app/discover/category/$slug': typeof PlatformAppDiscoverCategorySlugRoute
   '/app/program/workout/exercise': typeof PlatformAppProgramWorkoutExerciseRoute
+  '/app/program/workout/history': typeof PlatformAppProgramWorkoutHistoryRoute
   '/app/program/workout/': typeof PlatformAppProgramWorkoutIndexRoute
 }
 export interface FileRoutesByTo {
@@ -595,6 +610,7 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/automation': typeof AdminAutomationRoute
+  '/admin/coach-messages': typeof AdminCoachMessagesRoute
   '/admin/commercial': typeof AdminCommercialRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/exercises': typeof AdminExercisesRoute
@@ -653,6 +669,7 @@ export interface FileRoutesByTo {
   '/app/support': typeof PlatformAppSupportIndexRoute
   '/app/discover/category/$slug': typeof PlatformAppDiscoverCategorySlugRoute
   '/app/program/workout/exercise': typeof PlatformAppProgramWorkoutExerciseRoute
+  '/app/program/workout/history': typeof PlatformAppProgramWorkoutHistoryRoute
   '/app/program/workout': typeof PlatformAppProgramWorkoutIndexRoute
 }
 export interface FileRoutesById {
@@ -675,6 +692,7 @@ export interface FileRoutesById {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/automation': typeof AdminAutomationRoute
+  '/admin/coach-messages': typeof AdminCoachMessagesRoute
   '/admin/commercial': typeof AdminCommercialRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/exercises': typeof AdminExercisesRoute
@@ -735,6 +753,7 @@ export interface FileRoutesById {
   '/_platform/app/support/': typeof PlatformAppSupportIndexRoute
   '/_platform/app/discover/category/$slug': typeof PlatformAppDiscoverCategorySlugRoute
   '/_platform/app/program/workout/exercise': typeof PlatformAppProgramWorkoutExerciseRoute
+  '/_platform/app/program/workout/history': typeof PlatformAppProgramWorkoutHistoryRoute
   '/_platform/app/program/workout/': typeof PlatformAppProgramWorkoutIndexRoute
 }
 export interface FileRouteTypes {
@@ -756,6 +775,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/audit'
     | '/admin/automation'
+    | '/admin/coach-messages'
     | '/admin/commercial'
     | '/admin/content'
     | '/admin/exercises'
@@ -816,6 +836,7 @@ export interface FileRouteTypes {
     | '/app/support/'
     | '/app/discover/category/$slug'
     | '/app/program/workout/exercise'
+    | '/app/program/workout/history'
     | '/app/program/workout/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -833,6 +854,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/audit'
     | '/admin/automation'
+    | '/admin/coach-messages'
     | '/admin/commercial'
     | '/admin/content'
     | '/admin/exercises'
@@ -891,6 +913,7 @@ export interface FileRouteTypes {
     | '/app/support'
     | '/app/discover/category/$slug'
     | '/app/program/workout/exercise'
+    | '/app/program/workout/history'
     | '/app/program/workout'
   id:
     | '__root__'
@@ -912,6 +935,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/audit'
     | '/admin/automation'
+    | '/admin/coach-messages'
     | '/admin/commercial'
     | '/admin/content'
     | '/admin/exercises'
@@ -972,6 +996,7 @@ export interface FileRouteTypes {
     | '/_platform/app/support/'
     | '/_platform/app/discover/category/$slug'
     | '/_platform/app/program/workout/exercise'
+    | '/_platform/app/program/workout/history'
     | '/_platform/app/program/workout/'
   fileRoutesById: FileRoutesById
 }
@@ -1232,6 +1257,13 @@ declare module '@tanstack/react-router' {
       path: '/commercial'
       fullPath: '/admin/commercial'
       preLoaderRoute: typeof AdminCommercialRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/coach-messages': {
+      id: '/admin/coach-messages'
+      path: '/coach-messages'
+      fullPath: '/admin/coach-messages'
+      preLoaderRoute: typeof AdminCoachMessagesRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/automation': {
@@ -1535,6 +1567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformAppProgramWorkoutIndexRouteImport
       parentRoute: typeof PlatformRouteRoute
     }
+    '/_platform/app/program/workout/history': {
+      id: '/_platform/app/program/workout/history'
+      path: '/app/program/workout/history'
+      fullPath: '/app/program/workout/history'
+      preLoaderRoute: typeof PlatformAppProgramWorkoutHistoryRouteImport
+      parentRoute: typeof PlatformRouteRoute
+    }
     '/_platform/app/program/workout/exercise': {
       id: '/_platform/app/program/workout/exercise'
       path: '/app/program/workout/exercise'
@@ -1604,6 +1643,7 @@ interface PlatformRouteRouteChildren {
   PlatformAppProgramIndexRoute: typeof PlatformAppProgramIndexRoute
   PlatformAppSupportIndexRoute: typeof PlatformAppSupportIndexRoute
   PlatformAppProgramWorkoutExerciseRoute: typeof PlatformAppProgramWorkoutExerciseRoute
+  PlatformAppProgramWorkoutHistoryRoute: typeof PlatformAppProgramWorkoutHistoryRoute
   PlatformAppProgramWorkoutIndexRoute: typeof PlatformAppProgramWorkoutIndexRoute
 }
 
@@ -1630,6 +1670,7 @@ const PlatformRouteRouteChildren: PlatformRouteRouteChildren = {
   PlatformAppSupportIndexRoute: PlatformAppSupportIndexRoute,
   PlatformAppProgramWorkoutExerciseRoute:
     PlatformAppProgramWorkoutExerciseRoute,
+  PlatformAppProgramWorkoutHistoryRoute: PlatformAppProgramWorkoutHistoryRoute,
   PlatformAppProgramWorkoutIndexRoute: PlatformAppProgramWorkoutIndexRoute,
 }
 
@@ -1674,6 +1715,7 @@ interface AdminRouteRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAuditRoute: typeof AdminAuditRoute
   AdminAutomationRoute: typeof AdminAutomationRoute
+  AdminCoachMessagesRoute: typeof AdminCoachMessagesRoute
   AdminCommercialRoute: typeof AdminCommercialRoute
   AdminContentRoute: typeof AdminContentRoute
   AdminExercisesRoute: typeof AdminExercisesRoute
@@ -1706,6 +1748,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminAutomationRoute: AdminAutomationRoute,
+  AdminCoachMessagesRoute: AdminCoachMessagesRoute,
   AdminCommercialRoute: AdminCommercialRoute,
   AdminContentRoute: AdminContentRoute,
   AdminExercisesRoute: AdminExercisesRoute,

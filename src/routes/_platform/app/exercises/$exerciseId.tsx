@@ -1,3 +1,5 @@
+import { CoachMomentNote } from "@/components/platform/shared/CoachMomentNote";
+import { resolveExerciseKind } from "@/lib/platform/workout-runtime/exercise-kind";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -117,6 +119,21 @@ function ExerciseDetailsPage() {
         title={exercise.name_ar}
         subtitle={exercise.name_en}
         backTo="/app/exercises"
+      />
+
+      <CoachMomentNote
+        context="exercise_library"
+        condition={(() => {
+          const kind = resolveExerciseKind({
+            exerciseType: (exercise as { exercise_type?: string | null }).exercise_type ?? null,
+            isBodyweight: (exercise as { is_bodyweight?: boolean | null }).is_bodyweight ?? null,
+            durationSeconds: (exercise as { duration_seconds?: number | null }).duration_seconds ?? null,
+          });
+          if (kind.measure === "time") return "timed";
+          if (kind.kind === "weighted") return "weighted";
+          if (kind.kind === "bodyweight") return "bodyweight";
+          return "general";
+        })()}
       />
 
       <section className="platform-card overflow-hidden p-4">

@@ -172,6 +172,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         status: "live",
         requiredPermission: "content.manage",
       },
+      {
+        id: "coach-messages",
+        to: "/admin/coach-messages",
+        label: "رسائل الكوتش",
+        status: "live",
+        requiredPermission: "content.manage",
+      },
     ],
   },
   {
