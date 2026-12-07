@@ -389,7 +389,7 @@ export function NutritionLibraryManager() {
             <AdminSearchInput
               value={query}
               onChange={setQuery}
-              placeholder="MEAL-001 / اسم عربي / English"
+              placeholder="BF-001 / اسم عربي / English"
               label="بحث الوجبات"
             />
             <AdminFilterBar>

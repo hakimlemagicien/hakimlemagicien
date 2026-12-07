@@ -8,8 +8,8 @@ import {
   listMealLibrary,
   mealDeliveryPath,
   mealStorageObjectPath,
-  MEAL_LIBRARY_PILOT_START,
-  MEAL_LIBRARY_EXTENDED_END,
+  MEAL_LIBRARY_FIRST_ID,
+  mealMatchesType,
   listMealsByGoal,
   listMealsByType,
 } from "./meal-library";
@@ -36,17 +36,16 @@ export function runMealLibraryTests() {
 
   assert(dbMealCatalogIsV2(meals), "current seed is recognized as Nutrition V2");
   assert(
-    !dbMealCatalogIsV2([{ external_id: "MEAL-186", meal_type: "breakfast" }]),
-    "V1 type layout is not treated as V2",
+    !dbMealCatalogIsV2([{ external_id: "BF-001", meal_type: "lunch" }]),
+    "a wrong type layout is not treated as V2",
   );
-  assertEqual(ids[0], MEAL_LIBRARY_PILOT_START, "first external_id");
-  assertEqual(ids[ids.length - 1], MEAL_LIBRARY_EXTENDED_END, "last external_id");
-  assertEqual(new Set(ids).size, 320, "unique external_id");
-  assertEqual(
-    ids,
-    Array.from({ length: 320 }, (_, index) => `MEAL-${String(index + 1).padStart(3, "0")}`),
-    "continuous external_id sequence",
+  // Nutrition Library V2 (owner decision 2026-12-07): 100 meals, 20 per category, old MEAL-* catalog removed.
+  const expectedIds = ["BF", "LN", "PRE", "POST", "DN"].flatMap((prefix) =>
+    Array.from({ length: 20 }, (_, index) => `${prefix}-${String(index + 1).padStart(3, "0")}`),
   );
+  assertEqual(new Set(ids).size, 100, "unique external_id");
+  assertEqual([...ids].sort(), [...expectedIds].sort(), "complete V2 id set");
+  assert(!ids.some((id) => id.startsWith("MEAL-")), "old MEAL-* catalog is gone");
   assertEqual(audit.duplicateExternalIds, [], "no duplicate meals");
   assertEqual(audit.brokenImageRefs, [], "image refs match external_id");
   assertEqual(audit.duplicateImageRefs, [], "no duplicate image assignment");
@@ -90,56 +89,35 @@ export function runMealLibraryTests() {
     );
   }
 
-  const meal001 = getMealByExternalId("MEAL-001");
-  assert(meal001, "MEAL-001 exists");
-  const breakfastAlts = findContractAlternatives(meal001);
+  const breakfast = getMealByExternalId(MEAL_LIBRARY_FIRST_ID.breakfast);
+  assert(breakfast, "BF-001 exists");
+  const breakfastAlts = findContractAlternatives(breakfast);
+  assert(breakfastAlts.length > 0, "breakfast has library alternatives");
   assert(
     breakfastAlts.every((item) => item.meal_type === "breakfast"),
     "alternatives stay on the same meal_type",
   );
   assert(
-    breakfastAlts.every((item) => item.external_id !== "MEAL-001"),
+    breakfastAlts.every((item) => item.external_id !== breakfast.external_id),
     "alternatives exclude the source meal",
   );
-  assert(
-    breakfastAlts.every((item) => item.external_id.startsWith("MEAL-")),
-    "alternatives come from the library",
-  );
 
-  const snack = getMealByExternalId("MEAL-186");
-  assert(snack, "MEAL-186 exists");
-  assertEqual(snack.meal_type, "snack", "MEAL-186 is snack");
-  const snackAlts = findContractAlternatives(snack);
+  for (const [type, id] of Object.entries(MEAL_LIBRARY_FIRST_ID)) {
+    assertEqual(getMealByExternalId(id)?.meal_type, type, `${id} is ${type}`);
+  }
+  assertEqual(listMealsByType("breakfast").length, 20, "v2 breakfast count");
+  assertEqual(listMealsByType("lunch").length, 20, "v2 lunch count");
+  assertEqual(listMealsByType("dinner").length, 20, "v2 dinner count");
+  assertEqual(listMealsByType("pre_workout").length, 20, "v2 pre_workout count");
+  assertEqual(listMealsByType("post_workout").length, 20, "v2 post_workout count");
+  // Evening snack slot = the 10 light pre-workout snacks (owner decision 2026-12-07).
+  const snacks = listMealsByType("snack");
+  assertEqual(snacks.length, 10, "light snacks fill the snack slot");
   assert(
-    snackAlts.every((item) => item.meal_type === "snack"),
-    "snack alternatives stay on snack",
+    snacks.every((meal) => meal.meal_type === "pre_workout" && meal.subcategory === "LIGHT_SNACK"),
+    "snack slot uses light pre-workout snacks only",
   );
-
-  const meal021 = getMealByExternalId("MEAL-021");
-  assert(meal021, "MEAL-021 exists");
-  assertEqual(meal021.meal_type, "breakfast", "MEAL-021 is breakfast");
-  const meal056 = getMealByExternalId("MEAL-056");
-  assert(meal056, "MEAL-056 exists");
-  assertEqual(meal056.meal_type, "lunch", "MEAL-056 is lunch");
-  const meal061 = getMealByExternalId("MEAL-061");
-  assert(meal061, "MEAL-061 exists");
-  assertEqual(meal061.meal_type, "lunch", "MEAL-061 is lunch");
-  const meal126 = getMealByExternalId("MEAL-126");
-  assert(meal126, "MEAL-126 exists");
-  assertEqual(meal126.meal_type, "dinner", "MEAL-126 is dinner");
-  const meal281 = getMealByExternalId("MEAL-281");
-  assert(meal281, "MEAL-281 exists");
-  assertEqual(meal281.meal_type, "drinks", "MEAL-281 is drinks");
-  const meal300 = getMealByExternalId("MEAL-300");
-  assert(meal300, "MEAL-300 exists");
-  assertEqual(meal300.meal_type, "drinks", "MEAL-300 is drinks");
-  assertEqual(listMealsByType("breakfast").length, 61, "v2 breakfast count");
-  assertEqual(listMealsByType("lunch").length, 76, "v2 lunch count");
-  assertEqual(listMealsByType("dinner").length, 65, "v2 dinner count");
-  assertEqual(listMealsByType("snack").length, 42, "v2 snack count");
-  assertEqual(listMealsByType("pre_workout").length, 25, "v2 pre_workout count");
-  assertEqual(listMealsByType("post_workout").length, 31, "v2 post_workout count");
-  assertEqual(listMealsByType("drinks").length, 20, "v2 drinks count");
+  assert(snacks.every((meal) => mealMatchesType(meal, "snack")), "snack predicate agrees");
 
   const fatLossBreakfast = listMealsByType("breakfast").filter((meal) =>
     meal.suitable_goals.includes("fat_loss"),
@@ -158,30 +136,35 @@ export function runMealLibraryTests() {
     "fat_loss list is ordered by calories",
   );
 
-  const glutenMeal = getMealByExternalId("MEAL-019");
-  assert(glutenMeal, "MEAL-019 exists");
-  assert(glutenMeal.allergens.includes("gluten"), "wheat/gluten meals stay tagged gluten");
+  // Allergen keys use the app vocabulary; oats count as gluten (owner decision 2026-12-07).
+  const appAllergens = new Set(["egg", "fish", "gluten", "milk", "peanuts", "sesame", "shellfish", "soy", "tree_nuts"]);
+  for (const meal of meals) {
+    assert(meal.allergens.every((a) => appAllergens.has(a)), `${meal.external_id} allergens use app keys`);
+    if (meal.ingredients.some((i) => i.ingredient_key === "oats")) {
+      assert(meal.allergens.includes("gluten"), `${meal.external_id} with oats is tagged gluten`);
+    }
+  }
 
   assertEqual(NUTRITION_MEAL_SLOTS.length, 6, "dashboard composes six deterministic plan slots");
-  assertEqual(NUTRITION_MEAL_SLOTS[0]?.defaultMeal.id, "MEAL-001", "breakfast default");
+  assertEqual(NUTRITION_MEAL_SLOTS[0]?.defaultMeal.id.startsWith("BF-"), true, "breakfast default");
   assertEqual(
     NUTRITION_MEAL_SLOTS.map((slot) => slot.id),
     ["breakfast", "lunch", "pre_workout", "post_workout", "evening_meal", "dinner"],
     "default after-lunch ordering",
   );
   assertEqual(
-    NUTRITION_MEAL_SLOTS[2]?.defaultMeal.id.startsWith("MEAL-"),
+    NUTRITION_MEAL_SLOTS[2]?.defaultMeal.id.startsWith("PRE-"),
     true,
     "pre-workout meal is approved library content",
   );
   assertEqual(
-    NUTRITION_MEAL_SLOTS[3]?.defaultMeal.id.startsWith("MEAL-"),
+    NUTRITION_MEAL_SLOTS[3]?.defaultMeal.id.startsWith("POST-"),
     true,
     "post-workout meal is approved library content",
   );
   assertEqual(
     NUTRITION_MEAL_SLOTS[0]?.defaultMeal.calories,
-    meal001.calories,
+    getMealByExternalId(NUTRITION_MEAL_SLOTS[0]!.defaultMeal.id)?.calories,
     "slot calories follow V2",
   );
 

@@ -25,7 +25,7 @@ const profile = {
 };
 const allergy = { status: "CONFIRMED_NONE" as const, confirmed_at: "2026-09-17T00:00:00Z" };
 
-const auditedPreWorkout = getMealByExternalId("MEAL-226");
+const auditedPreWorkout = getMealByExternalId("PRE-001");
 assert.ok(auditedPreWorkout, "audited pre-workout fixture exists");
 if (auditedPreWorkout) {
   assert.ok(

@@ -105,15 +105,20 @@ for (const allergens of [["milk"], ["gluten"], ["egg", "sesame"]]) {
   }
 }
 
-// 7) Arab meals batch 1 (MEAL-301..320): published, macros = sum of ingredients, sane base portions.
-const arab = buildMealCandidatePool({ slot_key: "lunch", goal_profile: goal, allergy: NONE, restrictions: [] }).filter(
-  (m) => m.external_id >= "MEAL-301",
-);
-assert.ok(arab.length >= 6, "Arab lunches are in the lunch pool");
-for (const meal of arab) {
+// 7) Nutrition Library V2 (2026-12-07): every lunch is published, macros = sum of ingredients, and each
+// ingredient carries its adjustment range (the contract for per-client portion scaling).
+const lunches = buildMealCandidatePool({ slot_key: "lunch", goal_profile: goal, allergy: NONE, restrictions: [] });
+assert.ok(lunches.length >= 15, "V2 lunches are in the lunch pool");
+for (const meal of lunches) {
+  assert.ok(meal.external_id.startsWith("LN-"), `${meal.external_id} is a V2 lunch`);
   const sum = meal.ingredients.reduce((s, i) => s + i.kcal, 0);
-  assert.ok(Math.abs(meal.calories - sum) / sum < 0.03, `${meal.external_id} calories match ingredients`);
-  assert.ok(meal.calories >= 450 && meal.calories <= 600, `${meal.external_id} base lunch portion scales x0.75–x1.5`);
+  assert.ok(Math.abs(meal.calories - sum) / sum < 0.01, `${meal.external_id} calories match ingredients`);
+  for (const ing of meal.ingredients) {
+    assert.ok(
+      typeof ing.min_g === "number" && typeof ing.max_g === "number" && ing.min_g <= ing.quantity && ing.quantity <= ing.max_g,
+      `${meal.external_id} ${ing.ingredient_key} has a valid adjustment range`,
+    );
+  }
 }
 
 console.log("nutrition goal-menu: ok");

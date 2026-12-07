@@ -144,7 +144,7 @@ function slotsToPersistPayload(day: ResolvedNutritionDay): StrategyAssignmentSlo
         meal?.external_id ??
         satisfiedMeal?.external_id ??
         day.assigned_meals[0]?.external_id ??
-        "MEAL-001";
+        "BF-001";
       const servings = meal?.servings ?? 1;
       return {
         slot_key: slot.slot_key,

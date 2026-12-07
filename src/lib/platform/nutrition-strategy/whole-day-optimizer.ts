@@ -1,6 +1,7 @@
 import {
   findContractAlternatives,
   getMealLibraryCatalog,
+  mealMatchesType,
   type MealLibraryRecord,
 } from "../meal-library";
 import { allergenOverlap } from "../nutrition-assignment";
@@ -96,7 +97,7 @@ function buildFullMealCandidatePool(input: {
   const catalog = input.catalog ?? getMealLibraryCatalog();
   const mealType = SLOT_MEAL_TYPE[input.slot_key];
   return catalog
-    .filter((meal) => meal.meal_type === mealType)
+    .filter((meal) => mealMatchesType(meal, mealType))
     .filter((meal) => meal.image_status === "ready" && meal.status === "published")
     .filter((meal) => isMealSafeForNutritionSlot(input.slot_key, meal))
     .filter((meal) => allergenSafe(meal, input.allergy))

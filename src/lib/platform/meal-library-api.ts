@@ -11,6 +11,8 @@ export type MealLibrarySource = "supabase" | "json";
 
 type MealRow = {
   external_id: string;
+  subcategory?: string | null;
+  fiber_g?: number | string | null;
   name_ar: string;
   name_en: string;
   description_ar: string | null;
@@ -56,6 +58,11 @@ type IngredientRow = {
   fat_g: number | string | null;
   source: string | null;
   source_query_url: string | null;
+  fiber_g?: number | string | null;
+  weighing_state?: string | null;
+  min_g?: number | string | null;
+  max_g?: number | string | null;
+  step_g?: number | string | null;
 };
 
 function num(value: number | string | null | undefined): number {
@@ -77,6 +84,11 @@ function mapIngredient(row: IngredientRow): MealLibraryIngredient {
     fat_g: num(row.fat_g),
     source: row.source ?? "",
     source_query_url: row.source_query_url ?? "",
+    ...(row.fiber_g != null ? { fiber_g: num(row.fiber_g) } : {}),
+    ...(row.weighing_state ? { weighing_state: row.weighing_state } : {}),
+    ...(row.min_g != null ? { min_g: num(row.min_g) } : {}),
+    ...(row.max_g != null ? { max_g: num(row.max_g) } : {}),
+    ...(row.step_g != null ? { step_g: num(row.step_g) } : {}),
   };
 }
 
@@ -92,6 +104,8 @@ function mapMeal(row: MealRow, signedUrls: Record<string, string>): MealLibraryR
 
   return {
     external_id: row.external_id,
+    ...(row.subcategory ? { subcategory: row.subcategory } : {}),
+    ...(row.fiber_g != null ? { fiber_g: num(row.fiber_g) } : {}),
     name_ar: row.name_ar,
     name_en: row.name_en,
     description_ar: row.description_ar ?? "",
@@ -132,6 +146,8 @@ export async function fetchMealLibraryFromSupabase(): Promise<MealLibraryRecord[
     .select(
       `
       external_id,
+      subcategory,
+      fiber_g,
       name_ar,
       name_en,
       description_ar,
@@ -173,7 +189,12 @@ export async function fetchMealLibraryFromSupabase(): Promise<MealLibraryRecord[
         carbs_g,
         fat_g,
         source,
-        source_query_url
+        source_query_url,
+        fiber_g,
+        weighing_state,
+        min_g,
+        max_g,
+        step_g
       )
     `,
     )
@@ -186,7 +207,11 @@ export async function fetchMealLibraryFromSupabase(): Promise<MealLibraryRecord[
     ...new Set(
       rows
         .flatMap((row) => [row.image_master_path, row.image_path, row.image_thumb_path])
-        .filter((path): path is string => Boolean(path) && !/^https?:\/\//i.test(path!)),
+        // "/nutrition/..." are public app files, not Storage objects — nothing to sign.
+        .filter(
+          (path): path is string =>
+            Boolean(path) && !/^https?:\/\//i.test(path!) && !path!.startsWith("/"),
+        ),
     ),
   ];
   const signedUrls: Record<string, string> = {};
