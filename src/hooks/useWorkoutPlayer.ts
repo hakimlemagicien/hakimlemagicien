@@ -180,6 +180,8 @@ export function useWorkoutPlayer(
     return "exercise";
   });
   const [setInProgress, setSetInProgress] = useState(false);
+  const setInProgressRef = useRef(false);
+  setInProgressRef.current = setInProgress;
   const [currentSetNumber, setCurrentSetNumber] = useState(1);
   const [restClock, setRestClock] = useState<WallClockRest | null>(initialState.rest);
   /** Rest that started when the client tapped «أنهيت الجولة» (runs while the report is open). */
@@ -623,6 +625,20 @@ export function useWorkoutPlayer(
         );
         return [...withoutPending, ...keptPending];
       });
+      // Resume (2026-12-07): «استكمل التمرين» used to open the first exercise even when it was
+      // already done on the server; move to the first exercise that still has sets to do.
+      const loggedCount = (externalId: string) =>
+        relevant.filter((row) => row.exercise_external_id === externalId).length;
+      if (!setInProgressRef.current) {
+        setExerciseIndex((current) => {
+          const currentExercise = exercises[current];
+          if (!currentExercise || loggedCount(currentExercise.external_id) < currentExercise.sets) {
+            return current;
+          }
+          const next = exercises.findIndex((exercise) => loggedCount(exercise.external_id) < exercise.sets);
+          return next >= 0 ? next : current;
+        });
+      }
       setProgress((prev) =>
         exercises.map((exercise, index) => {
           const n = relevant.filter(
