@@ -21,6 +21,9 @@ export async function applyNutritionMealSwap(input: {
   allergy: AllergyState;
   dayContext: NutritionDayContext;
   sessionDate?: string;
+  /** Stored plan snapshot + start date, so the swap keeps the 7-day plan. */
+  previousSnapshot?: Record<string, unknown> | null;
+  startsOn?: string | null;
 }): Promise<ApplyNutritionSwapResult> {
   const payload = buildStrategySwapPayload({
     day: input.day,
@@ -29,6 +32,10 @@ export async function applyNutritionMealSwap(input: {
     to_external_id: input.toExternalId,
     allergy: input.allergy,
     day_context: input.dayContext,
+    previous_snapshot: input.previousSnapshot,
+    starts_on: input.startsOn,
+    // The plan screen always shows today's cycle day (selectNutritionCycleDay), so merge into that day.
+    session_date: new Date().toISOString().slice(0, 10),
   });
 
   if (isFailClosed(payload)) {

@@ -1,6 +1,7 @@
-import { getMealByExternalId } from "../meal-library";
+import { getMealByExternalId, type MealLibraryRecord } from "../meal-library";
 import { SWAP_MAX_CALORIE_DELTA_PCT, SWAP_MAX_PROTEIN_DELTA_G } from "./constants";
-import { scaleMealMacros } from "./serving-policy";
+import { isMealSafeForNutritionSlot } from "./nutrition-template-contract";
+import { mealMacros, portionsOf, scaleMealToTarget } from "./portion-scaling";
 import { validateNutritionPlan } from "./validate-nutrition-plan";
 import type {
   AllergyState,
@@ -12,10 +13,74 @@ import type {
   ResolvedNutritionDay,
 } from "./types";
 
+/** The rest of the day (other slots' totals) and its target, so a swap keeps the whole day valid. */
+export type SwapDayContext = { others: MacroTotals; target: NutritionTarget };
+
+function addMacros(a: MacroTotals, b: MacroTotals): MacroTotals {
+  return {
+    calories: a.calories + b.calories,
+    protein_g: a.protein_g + b.protein_g,
+    carbs_g: a.carbs_g + b.carbs_g,
+    fat_g: a.fat_g + b.fat_g,
+  };
+}
+
+/**
+ * The swapped-in meal, scaled per ingredient (within its ranges and the slot's safety contract) to the
+ * portion of the meal it replaces (owner request 2026-12-07). With a day context, versions that keep the
+ * whole day valid win, so an alternative shown to the client is one the swap will accept.
+ */
+export function scaledSwapMeal(
+  from: AssignedMeal,
+  toExternalId: string,
+  day?: SwapDayContext,
+): MealLibraryRecord | null {
+  const toMeal = getMealByExternalId(toExternalId);
+  if (!toMeal) return null;
+  const scaled = scaleMealToTarget(toMeal, from.macros, (meal) => swapAcceptable(from, meal, day));
+  if (isMealSafeForNutritionSlot(from.slot_key, scaled)) return scaled;
+  return isMealSafeForNutritionSlot(from.slot_key, toMeal) ? toMeal : null;
+}
+
+/** Slot safety + swap contract + (with a day context) the whole day stays valid. */
+function swapAcceptable(from: AssignedMeal, meal: MealLibraryRecord, day?: SwapDayContext): boolean {
+  return (
+    isMealSafeForNutritionSlot(from.slot_key, meal) &&
+    withinSwapContract(meal, from.macros) &&
+    (!day ||
+      validateNutritionPlan({
+        target: day.target,
+        planned_totals: addMacros(day.others, mealMacros(meal)),
+        allergy_safe: true,
+      }).status !== "INVALID")
+  );
+}
+
+/** Totals of every counted slot except `slotKey` — the fixed part of the day during a swap. */
+export function swapDayContext(
+  day: ResolvedNutritionDay,
+  slotKey: NutritionSlotKey,
+  target: NutritionTarget,
+): SwapDayContext {
+  return {
+    others: sumCountableTotals(
+      day,
+      day.assigned_meals.filter((meal) => meal.slot_key !== slotKey),
+    ),
+    target,
+  };
+}
+
+function withinSwapContract(meal: MealLibraryRecord, macros: MacroTotals): boolean {
+  const calDelta = (Math.abs(meal.calories - macros.calories) / Math.max(macros.calories, 1)) * 100;
+  return calDelta <= SWAP_MAX_CALORIE_DELTA_PCT && Math.abs(meal.protein_g - macros.protein_g) <= SWAP_MAX_PROTEIN_DELTA_G;
+}
+
 export function mealLevelSwapEligible(
   from: AssignedMeal,
   toExternalId: string,
   allergy: AllergyState,
+  day?: SwapDayContext,
 ): boolean {
   const toMeal = getMealByExternalId(toExternalId);
   if (!toMeal) return false;
@@ -24,11 +89,8 @@ export function mealLevelSwapEligible(
     const overlap = toMeal.allergens.filter((a) => allergy.allergens.includes(a));
     if (overlap.length > 0) return false;
   }
-  const calDelta = (Math.abs(toMeal.calories - from.meal.calories) / from.meal.calories) * 100;
-  if (calDelta > SWAP_MAX_CALORIE_DELTA_PCT) return false;
-  const proteinDelta = Math.abs(toMeal.protein_g - from.meal.protein_g);
-  if (proteinDelta > SWAP_MAX_PROTEIN_DELTA_G) return false;
-  return true;
+  const scaled = scaledSwapMeal(from, toExternalId, day);
+  return scaled !== null && swapAcceptable(from, scaled, day);
 }
 
 function sumCountableTotals(
@@ -65,15 +127,22 @@ export function applySwapWithWholeDayValidation(input: {
     return { code: "SWAP_NOT_ALLOWED", message: "Slot has no assigned meal" };
   }
 
-  if (!mealLevelSwapEligible(from, input.to_external_id, input.allergy)) {
+  const dayContext = swapDayContext(input.day, input.slot_key, input.target);
+  if (!mealLevelSwapEligible(from, input.to_external_id, input.allergy, dayContext)) {
     return { code: "SWAP_NOT_ALLOWED", message: "Meal-level swap contract failed" };
   }
 
-  const toMeal = getMealByExternalId(input.to_external_id)!;
-  const macros = scaleMealMacros(toMeal, from.servings);
+  const toMeal = scaledSwapMeal(from, input.to_external_id, dayContext)!;
   const swappedMeals = input.day.assigned_meals.map((m) =>
     m.slot_key === input.slot_key
-      ? { ...m, external_id: input.to_external_id, meal: toMeal, macros }
+      ? {
+          ...m,
+          external_id: input.to_external_id,
+          meal: toMeal,
+          servings: 1,
+          macros: mealMacros(toMeal),
+          ingredient_portions: portionsOf(toMeal),
+        }
       : m,
   );
 

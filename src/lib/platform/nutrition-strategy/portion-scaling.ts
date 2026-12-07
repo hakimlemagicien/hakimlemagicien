@@ -16,7 +16,7 @@ export type RoleFactors = { protein: number; carb: number; fat: number };
 /** Ingredient grams of a scaled meal, keyed by ingredient_key (persisted with the plan). */
 export type IngredientPortions = Record<string, number>;
 
-const PROTEIN_FACTORS = [0.75, 1, 1.25, 1.5, 1.75];
+const PROTEIN_FACTORS = [0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5, 1.75];
 const CARB_FACTORS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5];
 const FAT_FACTORS = [0.5, 1, 1.5];
 
@@ -173,14 +173,24 @@ export function macroDistance(actual: MacroTotals, target: MacroTotals): number 
   );
 }
 
-/** The version of a meal (within its ranges) closest to a slot target — used for swaps. */
-export function scaleMealToTarget(meal: MealLibraryRecord, target: MacroTotals): MealLibraryRecord {
+/**
+ * The version of a meal (within its ranges) closest to a slot target — used for swaps. When `accept` is
+ * given, versions that satisfy it (e.g. the swap contract) win over closer ones that do not.
+ */
+export function scaleMealToTarget(
+  meal: MealLibraryRecord,
+  target: MacroTotals,
+  accept?: (meal: MealLibraryRecord) => boolean,
+): MealLibraryRecord {
   let best = meal;
+  let bestOk = accept ? accept(meal) : true;
   let bestScore = macroDistance(mealMacros(meal), target);
   for (const variant of portionVariants(meal)) {
+    const ok = accept ? accept(variant) : true;
     const score = macroDistance(mealMacros(variant), target);
-    if (score < bestScore - 1e-9) {
+    if ((ok && !bestOk) || (ok === bestOk && score < bestScore - 1e-9)) {
       best = variant;
+      bestOk = ok;
       bestScore = score;
     }
   }

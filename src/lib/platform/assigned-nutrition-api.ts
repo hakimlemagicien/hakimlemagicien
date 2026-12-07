@@ -1,9 +1,19 @@
 import { supabase } from "@/integrations/supabase/client";
-import { findContractAlternatives, getMealByExternalId } from "@/lib/platform/meal-library";
+import {
+  getMealByExternalId,
+  listMealsByType,
+  type MealLibraryRecord,
+  type MealType,
+} from "@/lib/platform/meal-library";
 import { scaleMacros } from "@/lib/platform/nutrition-assignment";
 import {
   detectAssignmentSchema,
   legacyPlannedTotalsFromSlots,
+  mealLevelSwapEligible,
+  scaledSwapMeal,
+  swapDayContext,
+  type AllergyState,
+  type AssignedMeal,
   type NutritionAssignmentSchema,
   type NutritionDayContext,
   type NutritionSlotKey,
@@ -11,6 +21,7 @@ import {
   type ResolvedNutritionDay,
   type ServingPolicy,
 } from "@/lib/platform/nutrition-strategy";
+import { applyPortions } from "@/lib/platform/nutrition-strategy/portion-scaling";
 import type { MealAlternative, MealSlot, MacroTotals } from "@/lib/platform/nutrition-experience";
 import { formatMealAmount, mealDeliveryPath, mealImageSource } from "@/lib/platform/meal-library";
 
@@ -363,12 +374,15 @@ export function runtimeToResolvedNutritionDay(
       return state !== "NOT_REQUIRED" && state !== "SATISFIED_BY_OTHER_MEAL";
     })
     .map((slot) => {
-      const meal = getMealByExternalId(slot.source_external_id);
-      if (!meal) throw new Error(`meal_not_found:${slot.source_external_id}`);
+      const library = getMealByExternalId(slot.source_external_id);
+      if (!library) throw new Error(`meal_not_found:${slot.source_external_id}`);
+      // The meal as served to this client (scaled grams), so swaps and checks compare like with like.
+      const meal = slot.ingredient_portions ? applyPortions(library, slot.ingredient_portions) : library;
       return {
         slot_key: slot.slot_key as NutritionSlotKey,
         external_id: slot.source_external_id,
         meal,
+        ...(slot.ingredient_portions ? { ingredient_portions: slot.ingredient_portions } : {}),
         servings: slot.servings,
         serving_policy: "LIMITED_SCALING" as ServingPolicy,
         macros: {
@@ -498,38 +512,61 @@ export function runtimeToMealSlots(runtime: ClientNutritionRuntime): MealSlot[] 
   if (runtime.reason !== "ok") return [];
   return runtime.slots.map((slot) => {
     const library = getMealByExternalId(slot.source_external_id);
-    const alternatives = library
-      ? findContractAlternatives(library, undefined, runtime.assignment?.watch_allergens ?? []).map(
-          (meal) => {
-            const macros = scaleMacros({
-              calories: meal.calories,
-              protein_g: meal.protein_g,
-              carbs_g: meal.carbs_g,
-              fat_g: meal.fat_g,
-              servings: slot.servings,
-            });
-            return {
-              id: meal.external_id,
-              name: meal.name_ar,
-              image: mealImageSource(meal, "thumb"),
-              coverImage: mealImageSource(meal, "cover"),
-              calories: macros.calories,
-              protein: macros.protein,
-              carbs: macros.carbs,
-              fat: macros.fat,
-              ingredients: meal.ingredients.map((ingredient) => ({
-                id: `${meal.external_id}-${ingredient.ingredient_order}-${ingredient.ingredient_key}`,
-                name: ingredient.name_ar,
-                amount: `${ingredient.quantity * slot.servings} ${ingredient.unit}`,
-              })),
-              steps: meal.preparation_steps_ar,
-              allergens: meal.allergens,
-              servingSize: meal.serving_size,
-              servingUnit: meal.serving_unit,
-              description: meal.description_ar,
-            };
+    // Alternatives are shown exactly as a swap would serve them: same slot type, safe for the client's
+    // allergies, scaled per ingredient to this slot's portion (owner request 2026-12-07).
+    const watched = runtime.assignment?.watch_allergens ?? [];
+    const from: AssignedMeal | null = library
+      ? {
+          slot_key: slot.slot_key as NutritionSlotKey,
+          external_id: slot.source_external_id,
+          meal: slot.ingredient_portions ? applyPortions(library, slot.ingredient_portions) : library,
+          servings: 1,
+          serving_policy: "LIMITED_SCALING",
+          macros: {
+            calories: slot.calories * (slot.servings || 1),
+            protein_g: slot.protein_g * (slot.servings || 1),
+            carbs_g: slot.carbs_g * (slot.servings || 1),
+            fat_g: slot.fat_g * (slot.servings || 1),
           },
-        )
+        }
+      : null;
+    const allergy: AllergyState = watched.length
+      ? { status: "KNOWN_ALLERGIES", allergens: watched }
+      : { status: "CONFIRMED_NONE", confirmed_at: "" };
+    // Only alternatives the swap will accept for the whole day (same check as applying the swap).
+    const resolvedDay = runtimeToResolvedNutritionDay(runtime);
+    const target = runtimeToNutritionTarget(runtime);
+    const dayContext =
+      resolvedDay && target
+        ? swapDayContext(resolvedDay, slot.slot_key as NutritionSlotKey, target)
+        : undefined;
+    const alternatives = from
+      ? listMealsByType(slot.slot_key as MealType)
+          .filter((meal) => meal.external_id !== slot.source_external_id)
+          .filter((meal) => mealLevelSwapEligible(from, meal.external_id, allergy, dayContext))
+          .map((meal) => scaledSwapMeal(from, meal.external_id, dayContext))
+          .filter((meal): meal is MealLibraryRecord => meal !== null)
+          .slice(0, 8)
+          .map((meal) => ({
+            id: meal.external_id,
+            name: meal.name_ar,
+            image: mealImageSource(meal, "thumb"),
+            coverImage: mealImageSource(meal, "cover"),
+            calories: meal.calories,
+            protein: meal.protein_g,
+            carbs: meal.carbs_g,
+            fat: meal.fat_g,
+            ingredients: meal.ingredients.map((ingredient) => ({
+              id: `${meal.external_id}-${ingredient.ingredient_order}-${ingredient.ingredient_key}`,
+              name: ingredient.name_ar,
+              amount: formatMealAmount(ingredient.quantity, ingredient.unit),
+            })),
+            steps: meal.preparation_steps_ar,
+            allergens: meal.allergens,
+            servingSize: meal.serving_size,
+            servingUnit: meal.serving_unit,
+            description: meal.description_ar,
+          }))
       : [];
     return {
       id: slot.slot_key,

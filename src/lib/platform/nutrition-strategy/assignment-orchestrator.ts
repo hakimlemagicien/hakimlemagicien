@@ -349,6 +349,52 @@ function computeTargetFromDay(
   return target;
 }
 
+/** Index of the 7-day cycle day shown on `sessionDate` for a plan that starts on `startsOn`. */
+export function nutritionCycleDayIndex(
+  startsOn: string,
+  sessionDate: string,
+  cycleLength: number,
+): number | null {
+  const startMs = Date.parse(`${startsOn.slice(0, 10)}T00:00:00Z`);
+  const sessionMs = Date.parse(`${sessionDate.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(sessionMs) || cycleLength <= 0) return null;
+  const elapsedDays = Math.max(0, Math.floor((sessionMs - startMs) / 86_400_000));
+  return elapsedDays % cycleLength;
+}
+
+/**
+ * Keep the stored 7-day plan and replace only the swapped slot on the day being shown. Before 2026-12-07 a
+ * swap overwrote the whole snapshot with one day, which dropped the weekly rotation after the first swap.
+ */
+export function mergeSwapIntoSnapshot(input: {
+  previous_snapshot: Record<string, unknown> | null | undefined;
+  starts_on: string | null | undefined;
+  session_date: string;
+  day_snapshot: Record<string, unknown>;
+  swapped_slot: StrategyAssignmentSlotPayload | undefined;
+  planned_totals: MacroTotals;
+  validation_result: unknown;
+}): Record<string, unknown> {
+  const previous = input.previous_snapshot ?? null;
+  const cycle = previous?.seven_day_cycle as Array<Record<string, unknown>> | undefined;
+  if (!previous || !cycle?.length || !input.starts_on || !input.swapped_slot) return input.day_snapshot;
+  const index = nutritionCycleDayIndex(input.starts_on, input.session_date, cycle.length);
+  if (index === null) return input.day_snapshot;
+  const nextCycle = cycle.map((day, dayIndex) => {
+    if (dayIndex !== index) return day;
+    const slots = (day.slots as StrategyAssignmentSlotPayload[] | undefined) ?? [];
+    return {
+      ...day,
+      slots: slots.map((slot) =>
+        slot.slot_key === input.swapped_slot!.slot_key ? input.swapped_slot! : slot,
+      ),
+      planned_totals: input.planned_totals,
+      validation_result: input.validation_result,
+    };
+  });
+  return { ...previous, seven_day_cycle: nextCycle };
+}
+
 export function buildStrategySwapPayload(input: {
   day: ResolvedNutritionDay;
   target: NutritionTarget;
@@ -356,6 +402,10 @@ export function buildStrategySwapPayload(input: {
   to_external_id: string;
   allergy: AllergyState;
   day_context: NutritionDayContext;
+  /** Stored plan snapshot and start date: keep the 7-day plan, change only today's slot. */
+  previous_snapshot?: Record<string, unknown> | null;
+  starts_on?: string | null;
+  session_date?: string;
 }): StrategySwapPersistPayload | NutritionFailClosedOutcome {
   const swapped = applySwapWithWholeDayValidation({
     day: input.day,
@@ -366,23 +416,32 @@ export function buildStrategySwapPayload(input: {
   });
   if (isFailClosed(swapped)) return swapped;
 
+  const slots = slotsToPersistPayload(swapped);
   return {
     slot_key: input.slot_key,
     to_external_id: input.to_external_id,
-    servings: swapped.servings[input.slot_key] ?? 1,
+    servings: 1,
     validation_status: swapped.validation_result.status,
     planned_totals: swapped.planned_totals,
-    resolved_snapshot: buildResolvedSnapshot({
-      day: swapped,
-      target: input.target,
-      dayContext: input.day_context,
+    resolved_snapshot: mergeSwapIntoSnapshot({
+      previous_snapshot: input.previous_snapshot,
+      starts_on: input.starts_on,
+      session_date: input.session_date ?? new Date().toISOString().slice(0, 10),
+      day_snapshot: buildResolvedSnapshot({
+        day: swapped,
+        target: input.target,
+        dayContext: input.day_context,
+      }),
+      swapped_slot: slots.find((slot) => slot.slot_key === input.slot_key),
+      planned_totals: swapped.planned_totals,
+      validation_result: swapped.validation_result,
     }),
     decision_trace: {
       reason: "SWAP_REQUEST",
       summary: `Swap ${input.slot_key} → ${input.to_external_id}`,
       metadata: { validation_status: swapped.validation_result.status },
     },
-    slots: slotsToPersistPayload(swapped),
+    slots,
   };
 }
 
