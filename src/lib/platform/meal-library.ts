@@ -2,15 +2,24 @@ import nutritionLibraryV2 from "./data/nutrition-library-v2.json";
 
 /**
  * Meal Library V2 — managed catalog keyed by external_id.
- * Source of truth: Nutrition Library V2 packages (MEAL-001–MEAL-300) + Arab meals batch 1 (MEAL-301–MEAL-320).
- * V1 pilot/batch JSON must not be imported. User plan state must never live on these records.
+ * Source of truth (owner decision 2026-12-07): Nutrition Library V2 — one shared library for all goals,
+ * 100 simple meals BF/LN/PRE/POST/DN-001..020 built by scripts/nutrition-v2/build_library.py. The old
+ * MEAL-001..MEAL-320 catalog was deleted. The database is authoritative; this JSON is the offline fallback.
+ * User plan state must never live on these records.
  */
 export const MEAL_MEDIA_BUCKET = "meal-media";
 export const MEAL_LIBRARY_SCHEMA_VERSION = "2.0.0";
-export const MEAL_LIBRARY_PILOT_START = "MEAL-001";
-export const MEAL_LIBRARY_PILOT_END = "MEAL-020";
-export const MEAL_LIBRARY_EXTENDED_START = "MEAL-021";
-export const MEAL_LIBRARY_EXTENDED_END = "MEAL-320";
+export const MEAL_LIBRARY_SCHEMA = "2.1.0";
+/** First meal of each category in Nutrition Library V2 (used as safe fallbacks). */
+export const MEAL_LIBRARY_FIRST_ID = {
+  breakfast: "BF-001",
+  lunch: "LN-001",
+  dinner: "DN-001",
+  pre_workout: "PRE-001",
+  post_workout: "POST-001",
+} as const;
+/** Light pre-workout snacks also fill the evening snack slot (owner decision 2026-12-07). */
+export const LIGHT_SNACK_SUBCATEGORY = "LIGHT_SNACK";
 
 export type MealType =
   | "breakfast"
@@ -38,6 +47,11 @@ export type MealLibraryIngredient = {
   source_query_url: string;
   fiber_g?: number;
   fdc_id?: number | string;
+  /** Per-meal adjustment contract for portion scaling (grams). */
+  weighing_state?: string;
+  min_g?: number;
+  max_g?: number;
+  step_g?: number;
 };
 
 export type MealSubstitutionProfile = {
@@ -62,6 +76,9 @@ export type MealLibraryImage = {
 
 export type MealLibraryRecord = {
   external_id: string;
+  /** V2 subcategory, e.g. LIGHT_SNACK / PRE_EXERCISE_MEAL / QUICK_RECOVERY / STANDARD_MEAL. */
+  subcategory?: string;
+  fiber_g?: number;
   name_ar: string;
   name_en: string;
   description_ar: string;
@@ -167,21 +184,34 @@ export function getMealLibraryByExternalId(): Map<string, MealLibraryRecord> {
   return new Map(getMealLibraryCatalog().map((meal) => [meal.external_id, meal]));
 }
 
-/** True when a database catalog already carries Nutrition Library V2 type ranges. */
+/** True when a database catalog carries the Nutrition Library V2 (2.1.0) type layout. */
 export function dbMealCatalogIsV2(
   meals: Array<{ external_id: string; meal_type: string }>,
 ): boolean {
   const byId = new Map(meals.map((meal) => [meal.external_id, meal]));
   return (
-    byId.get("MEAL-186")?.meal_type === "snack" &&
-    byId.get("MEAL-056")?.meal_type === "lunch" &&
-    byId.get("MEAL-281")?.meal_type === "drinks"
+    byId.get(MEAL_LIBRARY_FIRST_ID.breakfast)?.meal_type === "breakfast" &&
+    byId.get(MEAL_LIBRARY_FIRST_ID.lunch)?.meal_type === "lunch" &&
+    byId.get(MEAL_LIBRARY_FIRST_ID.dinner)?.meal_type === "dinner"
+  );
+}
+
+/**
+ * Whether a meal can fill a slot of the given meal type. The library has no separate snack category:
+ * the light pre-workout snacks also serve as the evening snack (owner decision 2026-12-07).
+ */
+export function mealMatchesType(meal: MealLibraryRecord, mealType: MealType | string): boolean {
+  if (meal.meal_type === mealType) return true;
+  return (
+    mealType === "snack" &&
+    meal.meal_type === "pre_workout" &&
+    meal.subcategory === LIGHT_SNACK_SUBCATEGORY
   );
 }
 
 export function listMealsByType(mealType: MealType): MealLibraryRecord[] {
   return getMealLibraryCatalog()
-    .filter((meal) => meal.meal_type === mealType)
+    .filter((meal) => mealMatchesType(meal, mealType))
     .sort((a, b) => a.external_id.localeCompare(b.external_id));
 }
 

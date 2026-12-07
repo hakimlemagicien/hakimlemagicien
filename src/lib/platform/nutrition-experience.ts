@@ -28,7 +28,7 @@ export type MealIngredient = {
 };
 
 export type MealAlternative = {
-  /** Meal Library external_id (e.g. MEAL-001). */
+  /** Meal Library external_id (e.g. BF-001). */
   id: string;
   name: string;
   /** Delivery thumbnail — used on cards and alternative lists. */
@@ -272,12 +272,13 @@ export const NUTRITION_GOALS: MacroTotals = {
  * by meal_type; alternatives come only from the package substitution_profile.
  */
 const SLOT_CONTRACT = {
-  breakfast: { label: "الفطور", type: "breakfast", fallback: "MEAL-001" },
-  lunch: { label: "الغداء", type: "lunch", fallback: "MEAL-056" },
-  evening_meal: { label: "وجبة المساء", type: "snack", fallback: "MEAL-186" },
-  dinner: { label: "العشاء", type: "dinner", fallback: "MEAL-126" },
-  pre_workout: { label: "قبل التمرين", type: "pre_workout", fallback: "MEAL-186" },
-  post_workout: { label: "بعد التمرين", type: "post_workout", fallback: "MEAL-056" },
+  breakfast: { label: "الفطور", type: "breakfast", fallback: "BF-001" },
+  lunch: { label: "الغداء", type: "lunch", fallback: "LN-001" },
+  // No separate snack category in Library V2: light pre-workout snacks fill this slot.
+  evening_meal: { label: "وجبة المساء", type: "snack", fallback: "PRE-001" },
+  dinner: { label: "العشاء", type: "dinner", fallback: "DN-001" },
+  pre_workout: { label: "قبل التمرين", type: "pre_workout", fallback: "PRE-001" },
+  post_workout: { label: "بعد التمرين", type: "post_workout", fallback: "POST-001" },
 } as const;
 
 function pickMealExternalId(

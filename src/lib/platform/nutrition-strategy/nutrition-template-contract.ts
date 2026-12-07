@@ -1,4 +1,4 @@
-import type { MealLibraryRecord } from "../meal-library";
+import { mealMatchesType, type MealLibraryRecord } from "../meal-library";
 import type {
   ClientGoalId,
   NutritionDayContext,
@@ -66,7 +66,7 @@ export function isMealSafeForNutritionSlot(
   if (slot === "breakfast") return meal.meal_type === "breakfast";
   if (slot === "lunch") return meal.meal_type === "lunch";
   if (slot === "dinner") return meal.meal_type === "dinner";
-  if (slot === "snack") return meal.meal_type === "snack";
+  if (slot === "snack") return mealMatchesType(meal, "snack");
   if (slot === "pre_workout") return isConservativePreWorkoutMeal(meal);
   if (slot === "post_workout") return isConservativePostWorkoutMeal(meal);
   return false;

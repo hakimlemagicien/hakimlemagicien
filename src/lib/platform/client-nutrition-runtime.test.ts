@@ -36,7 +36,7 @@ const assigned: ClientNutritionRuntime = {
       time_label: "8:00 ص",
       hour: 8,
       minute: 0,
-      source_external_id: "MEAL-001",
+      source_external_id: "BF-001",
       name_ar: "فطور العميل",
       calories: 400,
       protein_g: 30,
@@ -94,13 +94,13 @@ const rotating = selectNutritionCycleDay(
       resolved_snapshot: {
         seven_day_cycle: [
           {
-            slots: [{ slot_key: "breakfast", source_external_id: "MEAL-001", planned_servings: 1 }],
+            slots: [{ slot_key: "breakfast", source_external_id: "BF-001", planned_servings: 1 }],
           },
           {
             slots: [
               {
                 slot_key: "breakfast",
-                source_external_id: "MEAL-002",
+                source_external_id: "BF-002",
                 planned_servings: 1,
                 meal_snapshot: {
                   name_ar: "فطور اليوم الثاني",
@@ -123,7 +123,7 @@ const rotating = selectNutritionCycleDay(
   "2026-09-18",
 );
 assert(
-  rotating.slots[0]?.source_external_id === "MEAL-002",
+  rotating.slots[0]?.source_external_id === "BF-002",
   "client runtime selects the persisted cycle day",
 );
 assert(
