@@ -1,3 +1,4 @@
+import { signedMedia } from "@/lib/storage/signed-media";
 import { supabase } from "@/integrations/supabase/client";
 import { signOutAndResetClient, uploadUserAvatar } from "@/lib/quiz-onboarding-api";
 import { normalizeHeroGender } from "@/lib/platform/hero-goal-slot";
@@ -5,7 +6,6 @@ import { normalizeHeroGender } from "@/lib/platform/hero-goal-slot";
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 /** Match platform signed-media guidance: ~50 min client use / 60 min server TTL. */
-const AVATAR_SIGNED_URL_TTL_SECONDS = 50 * 60;
 
 export type ProfileDetails = {
   id: string;
@@ -188,16 +188,10 @@ export async function resolveAvatarDisplayUrl(
 
   const objectPath = value.replace(/^\/+/, "").replace(/^avatars\//, "");
 
-  const { data, error } = await supabase.storage
-    .from("avatars")
-    .createSignedUrl(objectPath, AVATAR_SIGNED_URL_TTL_SECONDS);
-
-  if (error) {
-    console.error("[resolveAvatarDisplayUrl]", error.message);
-    return null;
-  }
-
-  return data.signedUrl;
+  // Stable URL so the photo is cached by the browser instead of downloaded on every page.
+  const url = await signedMedia.getOne("avatars", objectPath);
+  if (!url) console.error("[resolveAvatarDisplayUrl] sign failed");
+  return url;
 }
 
 /** @deprecated use resolveAvatarDisplayUrl — public URLs fail on private avatars bucket */

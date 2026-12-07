@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { signedMedia } from "@/lib/storage/signed-media";
 
 export const EXERCISE_MEDIA_BUCKET = "exercise-media";
 export const SIGNED_MEDIA_URL_TTL_SECONDS = 60 * 60;
@@ -88,12 +88,21 @@ export async function fetchExerciseMediaUrl(path: string | null): Promise<string
 
   const objectPath = normalizeStorageObjectPath(value);
 
-  const { data, error } = await supabase.storage
-    .from(EXERCISE_MEDIA_BUCKET)
-    .createSignedUrl(objectPath, SIGNED_MEDIA_URL_TTL_SECONDS);
+  // Stable URL (reused for days) so the browser cache serves repeat views — see stable-signed-url.ts.
+  const url = await signedMedia.getOne(EXERCISE_MEDIA_BUCKET, objectPath);
+  if (!url) throw new Error("exercise_media_sign_failed");
+  return url;
+}
 
-  if (error) throw error;
-  return data.signedUrl;
+/**
+ * Still picture for an uploaded standard exercise video: the upload flow stores a frame of the same clip as
+ * `exercises/<code>/thumbnail.webp`. Lists show it instead of loading the whole video (egress + speed,
+ * 2026-12-07). Female clips have no own thumbnail, so they return null and keep the video frame.
+ */
+export function exerciseVideoPosterPath(videoPath: string | null | undefined): string | null {
+  const value = videoPath ? normalizeStorageObjectPath(videoPath.trim()) : "";
+  const match = /^exercises\/([^/]+)\/exercise\.mp4$/.exec(value);
+  return match ? buildRealThumbnailPath(match[1]) : null;
 }
 
 export async function fetchResolvedExerciseMediaUrl(input: {

@@ -1,3 +1,4 @@
+import { signedMedia } from "@/lib/storage/signed-media";
 import { supabase } from "@/integrations/supabase/client";
 import { productionCanonicalUrl } from "@/lib/env/assert-environment";
 import type { Json } from "@/integrations/supabase/types";
@@ -259,15 +260,43 @@ function getFileExtension(file: File): string {
   return "jpg";
 }
 
+/**
+ * Profile photos are shown at most ~200px wide, but phone photos arrive at 2–4 MB. Downscale to 512px JPEG
+ * before upload (Supabase egress + speed, 2026-12-07). Falls back to the original file if the browser
+ * cannot decode it.
+ */
+async function compressAvatar(file: File): Promise<File> {
+  if (typeof document === "undefined" || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], "avatar.jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadUserAvatar(file: File, userId: string): Promise<string> {
-  const ext = getFileExtension(file);
+  const upload = await compressAvatar(file);
+  const ext = getFileExtension(upload);
   const path = `${userId}/avatar.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(AVATARS_BUCKET)
-    .upload(path, file, { upsert: true, contentType: file.type || undefined });
+    .upload(path, upload, { upsert: true, contentType: upload.type || undefined });
 
   if (uploadError) throw uploadError;
+  // Same path, new picture: drop the cached link so the new photo shows at once.
+  signedMedia.forget(AVATARS_BUCKET, path);
   return path;
 }
 
