@@ -1,9 +1,9 @@
+import { signedMedia } from "@/lib/storage/signed-media";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronRight, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExerciseChoice } from "@/lib/admin/admin-templates-review";
-import { supabase } from "@/integrations/supabase/client";
 import { EXERCISE_MEDIA_BUCKET } from "@/lib/platform/exercise-media";
 import { normalizeArabic, sortMusclesForLibrary } from "@/lib/admin/exercise-library-index";
 
@@ -27,7 +27,6 @@ const TYPE_AR: Record<string, string> = {
   mobility: "مرونة",
 };
 const NON_MUSCLE_CODES = new Set(["warm_up", "cardio", "mobility"]);
-const SIGN_TTL = 60 * 60;
 
 function homeSafe(places: string[] | null | undefined): boolean {
   if (!places || places.length === 0) return true;
@@ -60,14 +59,8 @@ function useSignedUrls(paths: string[]): Record<string, string> {
     if (missing.length === 0) return;
     let cancelled = false;
     void (async () => {
-      const out: Record<string, string> = {};
-      for (let i = 0; i < missing.length; i += 100) {
-        const chunk = missing.slice(i, i + 100);
-        const { data } = await supabase.storage
-          .from(EXERCISE_MEDIA_BUCKET)
-          .createSignedUrls(chunk, SIGN_TTL);
-        for (const row of data ?? []) if (row.path && row.signedUrl) out[row.path] = row.signedUrl;
-      }
+      // Stable URLs: the same clip keeps its URL for days, so the browser cache serves it again.
+      const out = await signedMedia.getMany(EXERCISE_MEDIA_BUCKET, missing);
       if (!cancelled) setUrls((prev) => ({ ...prev, ...out }));
     })();
     return () => {

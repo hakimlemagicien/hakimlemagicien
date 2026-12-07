@@ -1,3 +1,4 @@
+import { signedMedia } from "@/lib/storage/signed-media";
 import { supabase } from "@/integrations/supabase/client";
 import {
   EXERCISE_MEDIA_BUCKET,
@@ -71,15 +72,8 @@ export function resolveAdminExerciseListVideoSrc(input: {
 export async function fetchExerciseThumbnailUrls(
   paths: Array<string | null | undefined>,
 ): Promise<Record<string, string>> {
-  const unique = [...new Set(paths.map((path) => path?.trim()).filter((path): path is string => Boolean(path)))];
-  if (unique.length === 0) return {};
-  const { data, error } = await supabase.storage.from(EXERCISE_MEDIA_BUCKET).createSignedUrls(unique, 60 * 60);
-  if (error || !data) return {};
-  const map: Record<string, string> = {};
-  data.forEach((item, index) => {
-    if (item.signedUrl) map[unique[index]] = item.signedUrl;
-  });
-  return map;
+  // Stable URLs so the browser cache serves repeat views (egress, 2026-12-07).
+  return signedMedia.getMany(EXERCISE_MEDIA_BUCKET, paths);
 }
 
 export async function replaceAdminExerciseMedia(input: {
@@ -108,6 +102,8 @@ export async function replaceAdminExerciseMedia(input: {
   if (uploadError) {
     throw new Error("فشل الرفع. أعد المحاولة.");
   }
+  // Same path, new file: drop the cached link so the coach sees the new clip at once.
+  signedMedia.forget(EXERCISE_MEDIA_BUCKET, path);
 
   const { data, error } = await supabase.rpc("admin_replace_exercise_media", {
     p_id: input.exerciseId,

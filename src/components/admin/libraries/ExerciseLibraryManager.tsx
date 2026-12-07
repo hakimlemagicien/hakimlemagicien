@@ -1,3 +1,4 @@
+import { exerciseVideoPosterPath } from "@/lib/platform/exercise-media";
 import { AnimatePresence } from "framer-motion";
 import {
   ChevronLeft,
@@ -140,7 +141,8 @@ export function ExerciseLibraryManager() {
     // Uploaded videos are signed for every visible card (they win over the photo); thumbnails only when no still.
     const paths = visible
       .flatMap((ex) => [
-        stillFor(ex) ? null : ex.thumbnail_path,
+        // The thumbnail is a frame of the uploaded video: cards show it instead of loading the clip.
+        ex.thumbnail_path,
         ex.video_status === "ready" ? ex.video_path : null,
         ex.female_video_status === "READY" ? ex.female_video_path : null,
       ])
@@ -171,6 +173,12 @@ export function ExerciseLibraryManager() {
     const uploadedMale = ex.video_status === "ready" && ex.video_path ? signed[ex.video_path] : null;
     const uploadedFemale = ex.female_video_status === "READY" && ex.female_video_path ? signed[ex.female_video_path] : null;
     const uploaded = filters.gender === "female" ? uploadedFemale : uploadedMale;
+    // Uploaded standard clip: show its stored frame (thumbnail.webp) — same picture, no video download
+    // (Supabase egress + speed, 2026-12-07). Female clips have no own frame and keep the video.
+    // Only when the thumbnail is the canonical sibling of this exact video (never a frame of an older clip).
+    const frameMatches = Boolean(ex.thumbnail_path) && exerciseVideoPosterPath(ex.video_path) === ex.thumbnail_path;
+    const uploadedFrame = frameMatches && ex.thumbnail_path ? signed[ex.thumbnail_path] : null;
+    if (uploaded && uploaded === uploadedMale && uploadedFrame) return { still: uploadedFrame, video: null, otherGender: null };
     if (uploaded) return { still: null, video: uploaded, otherGender: null };
     const still = stillFor(ex) ?? (ex.thumbnail_path ? signed[ex.thumbnail_path] : null) ?? null;
     if (still) return { still, video: null, otherGender: null };

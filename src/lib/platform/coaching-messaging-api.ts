@@ -1,3 +1,4 @@
+import { signedMedia } from "@/lib/storage/signed-media";
 import { supabase } from "@/integrations/supabase/client";
 import {
   COACHING_CHAT_BUCKET,
@@ -215,8 +216,7 @@ export async function fetchCoachingInbox(input?: {
 }
 
 async function signedAvatarUrl(path: string) {
-  const { data } = await supabase.storage.from("avatars").createSignedUrl(path, COACHING_SIGNED_URL_TTL_SECONDS);
-  return data?.signedUrl ?? null;
+  return signedMedia.getOne("avatars", path);
 }
 
 export async function setCoachingConversationStatus(
