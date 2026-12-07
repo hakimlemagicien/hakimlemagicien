@@ -6,11 +6,13 @@ import {
 } from "../meal-library";
 import { allergenOverlap } from "../nutrition-assignment";
 import { BEAM_WIDTH_PER_SLOT } from "./constants";
+import { servingPolicyForMealType, servingStepsForMealType } from "./serving-policy";
 import {
-  scaleMealMacros,
-  servingPolicyForMealType,
-  servingStepsForMealType,
-} from "./serving-policy";
+  mealMacros,
+  portionsOf,
+  refineDayPortions,
+  scaleMealUniform,
+} from "./portion-scaling";
 import type {
   AllergyState,
   AssignedMeal,
@@ -193,13 +195,17 @@ export function optimizeWholeDay(input: {
     candidateCounts[slot.slot_key] = pool.length;
     return {
       slot,
+      // Stage 1 (meal choice): each meal at a few uniform sizes, scaled per ingredient within its ranges.
       options: pool.flatMap((meal) =>
-        servingStepsForMealType(meal.meal_type).map((servings) => ({
-          meal,
-          servings,
-          macros: scaleMealMacros(meal, servings),
-          variety: varietyPenalty(meal.meal_type, meal.external_id, input.history),
-        })),
+        servingStepsForMealType(meal.meal_type)
+          .map((factor) => scaleMealUniform(meal, factor))
+          .filter((scaled) => isMealSafeForNutritionSlot(slot.slot_key, scaled))
+          .map((scaled) => ({
+            meal: scaled,
+            servings: 1,
+            macros: mealMacros(scaled),
+            variety: varietyPenalty(meal.meal_type, meal.external_id, input.history),
+          })),
       ),
     };
   });
@@ -290,12 +296,41 @@ export function optimizeWholeDay(input: {
     if (beam.length === 0) return null;
   }
 
-  const best = beam[0];
-  if (!best) return null;
+  const referenceById = new Map(catalog.map((meal) => [meal.external_id, meal]));
+  // Stage 2 (grams): tune each chosen meal per ingredient — protein first, then carbs, fat — toward the
+  // daily target, staying inside every ingredient range and the slot's safety contract.
+  const refine = (meals: AssignedMeal[]): { meals: AssignedMeal[]; totals: MacroTotals } => {
+    const tuned = refineDayPortions(
+      meals.map((assigned) => ({
+        reference: referenceById.get(assigned.external_id) ?? assigned.meal,
+        current: assigned.meal,
+        allowed: (meal: MealLibraryRecord) => isMealSafeForNutritionSlot(assigned.slot_key, meal),
+      })),
+      (totals) => wholeDayScore(totals, input.target, 0),
+    );
+    const next = meals.map((assigned, index) => {
+      const meal = tuned[index]!;
+      return {
+        ...assigned,
+        meal,
+        servings: 1,
+        macros: mealMacros(meal),
+        ingredient_portions: portionsOf(meal),
+      };
+    });
+    return { meals: next, totals: next.reduce((sum, m) => addTotals(sum, m.macros), EMPTY_TOTALS) };
+  };
+
+  const top = beam[0];
+  if (!top) return null;
+  const refinedTop = refine(top.meals);
+  const best = { ...top, meals: refinedTop.meals, totals: refinedTop.totals };
   const planned_totals = best.totals;
   const diagnostics = {
     candidate_counts: candidateCounts,
-    serving_adjustment_used: best.meals.some((meal) => meal.servings !== 1),
+    serving_adjustment_used: best.meals.some(
+      (meal) => meal.meal.calories !== referenceById.get(meal.external_id)?.calories,
+    ),
     constrained_slots: activeSlots
       .filter((slot) => (candidateCounts[slot.slot_key] ?? 0) < 3)
       .map((slot) => slot.slot_key),
@@ -323,16 +358,13 @@ export function optimizeWholeDay(input: {
       );
     });
     if (!relaxed) return { assigned_meals: best.meals, planned_totals, score: best.score, diagnostics };
-    const totals = relaxed.meals.reduce(
-      (sum, m) => ({
-        calories: sum.calories + m.macros.calories,
-        protein_g: sum.protein_g + m.macros.protein_g,
-        carbs_g: sum.carbs_g + m.macros.carbs_g,
-        fat_g: sum.fat_g + m.macros.fat_g,
-      }),
-      { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
-    );
-    return { assigned_meals: relaxed.meals, planned_totals: totals, score: relaxed.score, diagnostics };
+    const refinedRelaxed = refine(relaxed.meals);
+    return {
+      assigned_meals: refinedRelaxed.meals,
+      planned_totals: refinedRelaxed.totals,
+      score: relaxed.score,
+      diagnostics,
+    };
   }
 
   return { assigned_meals: best.meals, planned_totals, score: best.score, diagnostics };

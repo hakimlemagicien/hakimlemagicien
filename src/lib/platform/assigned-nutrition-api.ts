@@ -12,7 +12,7 @@ import {
   type ServingPolicy,
 } from "@/lib/platform/nutrition-strategy";
 import type { MealAlternative, MealSlot, MacroTotals } from "@/lib/platform/nutrition-experience";
-import { mealDeliveryPath, mealImageSource } from "@/lib/platform/meal-library";
+import { formatMealAmount, mealDeliveryPath, mealImageSource } from "@/lib/platform/meal-library";
 
 export type NutritionTargetSnapshot = {
   calories: number;
@@ -66,6 +66,8 @@ export type ClientNutritionRuntime = {
     serving_unit: string | null;
     slot_state?: string | null;
     counts_toward_day_totals?: boolean | null;
+    /** Scaled grams per ingredient_key for source_external_id (from the 7-day plan snapshot). */
+    ingredient_portions?: Record<string, number> | null;
   }>;
   todayLogs: Array<{
     slot_key: string;
@@ -234,6 +236,7 @@ type SnapshotCycleSlot = {
   slot_state?: string;
   counts_toward_day_totals?: boolean;
   meal_snapshot?: Record<string, unknown>;
+  ingredient_portions?: Record<string, number>;
 };
 
 /** Resolve a persisted 7-day assignment without regenerating or mutating it. */
@@ -284,6 +287,7 @@ export function selectNutritionCycleDay(
       minute: num(slot.minute ?? base.minute),
       slot_state: slot.slot_state ?? base.slot_state,
       counts_toward_day_totals: slot.counts_toward_day_totals ?? base.counts_toward_day_totals,
+      ingredient_portions: slot.ingredient_portions ?? null,
     };
   });
   if (selectedSlots.some((slot) => slot === null)) return runtime;
@@ -472,11 +476,15 @@ function toAlternativeFromSnapshot(slot: ClientNutritionRuntime["slots"][number]
     protein: macros.protein,
     carbs: macros.carbs,
     fat: macros.fat,
+    // Scaled grams of this client's plan when present; otherwise the reference recipe × servings.
     ingredients:
       library?.ingredients.map((ingredient) => ({
         id: `${slot.source_external_id}-${ingredient.ingredient_order}-${ingredient.ingredient_key}`,
         name: ingredient.name_ar,
-        amount: `${ingredient.quantity * slot.servings} ${ingredient.unit}`,
+        amount: formatMealAmount(
+          slot.ingredient_portions?.[ingredient.ingredient_key] ?? ingredient.quantity * slot.servings,
+          ingredient.unit,
+        ),
       })) ?? [],
     steps: library?.preparation_steps_ar ?? [],
     allergens: slot.allergens,
