@@ -79,12 +79,18 @@ export function normalizeEntitlements(raw: unknown): EntitlementsSnapshot {
     tierRaw === "essential" || tierRaw === "premium" || tierRaw === "vip" ? tierRaw : "free";
 
   const dailySwapLimitRaw = nutrition.daily_swap_limit;
+  // null from the server = unlimited for every paid tier (VIP was read as 0 before
+  // 2026-12-07 and saw the payment sheet on each meal swap). Missing value: free = 0.
   const dailySwapLimit =
-    dailySwapLimitRaw === null || dailySwapLimitRaw === undefined
-      ? tier === "premium"
-        ? null
-        : readInt(dailySwapLimitRaw, 0)
-      : readInt(dailySwapLimitRaw, 0);
+    dailySwapLimitRaw === null
+      ? tier === "free"
+        ? 0
+        : null
+      : dailySwapLimitRaw === undefined
+        ? tier === "premium" || tier === "vip"
+          ? null
+          : 0
+        : readInt(dailySwapLimitRaw, 0);
 
   const swapsRemainingRaw = nutrition.swaps_remaining_today;
   const swapsRemainingToday =

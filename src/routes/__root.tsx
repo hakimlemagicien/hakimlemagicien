@@ -18,6 +18,7 @@ import { MotionProvider } from "../components/motion/MotionProvider";
 import { startVisualPropertiesEngine } from "../lib/design-lab/visual-editor";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { registerServiceWorker } from "../lib/pwa";
+import { isChunkLoadError, reloadForNewBuild } from "../lib/chunk-reload";
 import { assertEnvironmentIsolation, PRODUCTION_APP_ORIGIN } from "../lib/env/assert-environment";
 
 assertEnvironmentIsolation();
@@ -48,6 +49,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    if (isChunkLoadError(error) && reloadForNewBuild()) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -157,6 +159,12 @@ function RootShell({ children }: { children: ReactNode }) {
 function PwaRegistrar() {
   useEffect(() => {
     registerServiceWorker();
+    // Vite fires this when a lazy chunk of an older build can't be loaded after a deploy.
+    const onPreloadError = (event: Event) => {
+      if (reloadForNewBuild()) event.preventDefault();
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    return () => window.removeEventListener("vite:preloadError", onPreloadError);
   }, []);
 
   return null;
