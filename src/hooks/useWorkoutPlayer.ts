@@ -1,3 +1,4 @@
+import { userScopedStorageKey } from "@/lib/platform/storage-owner";
 import { isWarmUpActivityRole } from "@/lib/platform/training-templates/activity-roles";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -180,6 +181,8 @@ export function useWorkoutPlayer(
     return "exercise";
   });
   const [setInProgress, setSetInProgress] = useState(false);
+  const setInProgressRef = useRef(false);
+  setInProgressRef.current = setInProgress;
   const [currentSetNumber, setCurrentSetNumber] = useState(1);
   const [restClock, setRestClock] = useState<WallClockRest | null>(initialState.rest);
   /** Rest that started when the client tapped «أنهيت الجولة» (runs while the report is open). */
@@ -240,7 +243,8 @@ export function useWorkoutPlayer(
 
   // Phase 10: an open set report (and the rest that started with it) survives a refresh,
   // a closed app or a locked phone — the client finds the report as they left it.
-  const reportDraftKey = `hakim:workout-report-draft:v1:${sessionKey}`;
+  // Per account: two clients on one phone must never get each other's open report.
+  const reportDraftKey = userScopedStorageKey(`hakim:workout-report-draft:v1:${sessionKey}`);
   const reportRestoredRef = useRef(false);
   /** Set when a saved draft is restored, so the "new set" defaults don't overwrite it. */
   const keepRestoredDraftRef = useRef(false);
@@ -623,6 +627,20 @@ export function useWorkoutPlayer(
         );
         return [...withoutPending, ...keptPending];
       });
+      // Resume (2026-12-07): «استكمل التمرين» used to open the first exercise even when it was
+      // already done on the server; move to the first exercise that still has sets to do.
+      const loggedCount = (externalId: string) =>
+        relevant.filter((row) => row.exercise_external_id === externalId).length;
+      if (!setInProgressRef.current) {
+        setExerciseIndex((current) => {
+          const currentExercise = exercises[current];
+          if (!currentExercise || loggedCount(currentExercise.external_id) < currentExercise.sets) {
+            return current;
+          }
+          const next = exercises.findIndex((exercise) => loggedCount(exercise.external_id) < exercise.sets);
+          return next >= 0 ? next : current;
+        });
+      }
       setProgress((prev) =>
         exercises.map((exercise, index) => {
           const n = relevant.filter(

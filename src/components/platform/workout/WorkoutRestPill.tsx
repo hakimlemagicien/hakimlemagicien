@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { setWorkoutMode, useWorkoutMode } from "@/lib/platform/workout-runtime/workout-mode";
+import {
+  hydrateWorkoutRest,
+  setWorkoutMode,
+  useWorkoutMode,
+} from "@/lib/platform/workout-runtime/workout-mode";
 import { formatClock } from "@/lib/platform/workout-runtime/timed-exercise";
 import { countdownHaptic, speakCountdown } from "@/lib/platform/workout-runtime/workout-voice";
 import { TRAINING_DARK, TRAINING_ORANGE } from "./CountdownRing";
@@ -26,6 +30,13 @@ export function WorkoutRestPill() {
   const rest = mode.rest ?? null;
   const onPlayer = location.pathname.startsWith(PLAYER_PATH);
   const visible = Boolean(rest) && (mode.minimized || !onPlayer);
+
+  // After a reload the account id is known only once auth is restored.
+  useEffect(() => {
+    hydrateWorkoutRest();
+    const id = window.setTimeout(hydrateWorkoutRest, 1500);
+    return () => window.clearTimeout(id);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!visible) return undefined;

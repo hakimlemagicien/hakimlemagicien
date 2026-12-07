@@ -1,3 +1,4 @@
+import { userScopedStorageKey } from "@/lib/platform/storage-owner";
 /**
  * Coach Hakim's reaction after «حفظ المجموعة» (Training V2 phase 5, 2026-12-07).
  * The category comes only from what the client really logged (reps, load, time, effort,
@@ -193,13 +194,14 @@ export function pickPerformanceMessage(
   return [...pool].sort((a, b) => order(a.id) - order(b.id))[0];
 }
 
-const HISTORY_KEY = "hakim:coach-performance-history:v1";
+const HISTORY_KEY_BASE = "hakim:coach-performance-history:v1";
+const historyKey = () => userScopedStorageKey(HISTORY_KEY_BASE);
 const HISTORY_SIZE = 40;
 
 export function readPerformanceHistory(): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(HISTORY_KEY) ?? "[]");
+    const parsed = JSON.parse(window.localStorage.getItem(historyKey()) ?? "[]");
     return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
   } catch {
     return [];
@@ -210,7 +212,7 @@ export function rememberPerformanceMessage(id: string) {
   if (typeof window === "undefined") return;
   const next = [...readPerformanceHistory().filter((item) => item !== id), id].slice(-HISTORY_SIZE);
   try {
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    window.localStorage.setItem(historyKey(), JSON.stringify(next));
   } catch {
     // storage full / private mode — repeats are only less varied
   }

@@ -1,3 +1,4 @@
+import { userScopedStorageKey } from "@/lib/platform/storage-owner";
 /**
  * Coach Hakim's page messages (Training V2 phase 07, 2026-12-07). Pure selection logic:
  * the page tells its real state (condition), we pick one unseen message for it, keep the
@@ -13,8 +14,8 @@ export type CoachAppMessage = {
   condition: string;
 };
 
-const HISTORY_KEY = "hakim:coach-moments-history:v1";
-const DAY_KEY = "hakim:coach-moments-day:v1";
+const HISTORY_KEY_BASE = "hakim:coach-moments-history:v1";
+const DAY_KEY_BASE = "hakim:coach-moments-day:v1";
 const HISTORY_SIZE = 60;
 
 type DayChoices = Record<string, { id: string; dismissed?: boolean }>;
@@ -37,14 +38,14 @@ function readJson<T>(key: string, fallback: T): T {
 }
 
 export function readMomentHistory(): string[] {
-  const value = readJson<string[]>(HISTORY_KEY, []);
+  const value = readJson<string[]>(userScopedStorageKey(HISTORY_KEY_BASE), []);
   return Array.isArray(value) ? value : [];
 }
 
 export function rememberMoment(id: string, dayKey: string, dismissed = false) {
   if (typeof window === "undefined") return;
   const history = [...readMomentHistory().filter((item) => item !== id), id].slice(-HISTORY_SIZE);
-  const day = readJson<DayChoices>(DAY_KEY, {});
+  const day = readJson<DayChoices>(userScopedStorageKey(DAY_KEY_BASE), {});
   // Keep only today's choices.
   const fresh: DayChoices = {};
   Object.entries(day).forEach(([key, value]) => {
@@ -52,8 +53,8 @@ export function rememberMoment(id: string, dayKey: string, dismissed = false) {
   });
   fresh[dayKey] = { id, dismissed: dismissed || fresh[dayKey]?.dismissed };
   try {
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-    window.localStorage.setItem(DAY_KEY, JSON.stringify(fresh));
+    window.localStorage.setItem(userScopedStorageKey(HISTORY_KEY_BASE), JSON.stringify(history));
+    window.localStorage.setItem(userScopedStorageKey(DAY_KEY_BASE), JSON.stringify(fresh));
   } catch {
     // storage unavailable — only less variety
   }
@@ -89,7 +90,7 @@ export function pickCoachMoment(
       (message.audience === "all" || message.audience === (input.gender ?? "male")),
   );
   if (pool.length === 0) return null;
-  const day = input.dayChoices ?? readJson<DayChoices>(DAY_KEY, {});
+  const day = input.dayChoices ?? readJson<DayChoices>(userScopedStorageKey(DAY_KEY_BASE), {});
   const kept = day[input.dayKey];
   const keptMessage = kept ? pool.find((message) => message.id === kept.id) : undefined;
   if (keptMessage) {
