@@ -104,6 +104,7 @@ async function buildSessionExercise(
     activityRoleLabel: prescription.activity_role
       ? activityRoleLabelAr(prescription.activity_role)
       : null,
+    exerciseType: (details as { exercise_type?: string | null }).exercise_type ?? null,
   };
 }
 

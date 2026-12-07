@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type Ref } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { beginEnterWorkout, ENTER_WORKOUT_MS } from "@/lib/platform/workout-runtime/enter-workout";
 import { useMutationState } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -541,6 +542,20 @@ function WorkoutGoalHero({
   );
 }
 
+/** «ابدأ تمرين» (Training V2): shrink the page, then open the player with its intro. */
+function useEnterWorkout() {
+  const navigate = useNavigate();
+  return (search: { exerciseId?: string; index?: number; day: WeekdayId }) => {
+    beginEnterWorkout();
+    window.setTimeout(() => {
+      void navigate({
+        to: "/app/program/workout/exercise",
+        search: { ...search, start: true },
+      });
+    }, ENTER_WORKOUT_MS);
+  };
+}
+
 function TodayWorkoutBriefCard({
   dateLabel,
   muscleTitle,
@@ -581,6 +596,7 @@ function TodayWorkoutBriefCard({
   isToday?: boolean;
 }) {
   const fullyLocked = Boolean(lockedPreview);
+  const enterWorkout = useEnterWorkout();
   const startClassName =
     "workout-start-cta relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-primary text-sm font-black text-primary-foreground transition-transform duration-[120ms] active:scale-[0.97]";
 
@@ -698,6 +714,10 @@ function TodayWorkoutBriefCard({
               to="/app/program/workout/exercise"
               search={{ exerciseId: startExerciseId, index: startIndex, day: dayId }}
               className={startClassName}
+              onClick={(event) => {
+                event.preventDefault();
+                enterWorkout({ exerciseId: startExerciseId, index: startIndex, day: dayId });
+              }}
             >
               {startLabel}
             </Link>
@@ -980,6 +1000,7 @@ function SessionExercisesSection({
 }
 
 function WorkoutDayPage() {
+  const enterWorkout = useEnterWorkout();
   const queryClient = useQueryClient();
   const membership = useMembership();
   const { features, entitlements, tier } = membership;
@@ -1488,6 +1509,12 @@ function WorkoutDayPage() {
           >
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[13px] font-black text-foreground">هذا الأسبوع</h2>
+              <Link
+                to="/app/program/workout/history"
+                className="relative z-10 me-auto text-[11px] font-bold text-muted-foreground underline-offset-2 hover:underline"
+              >
+                سجل الحصص
+              </Link>
               <button
                 type="button"
                 onClick={(event) => {
@@ -1629,6 +1656,19 @@ function WorkoutDayPage() {
                   day: selectedDayId,
                 }}
                 className={STICKY_ACTION_CLASS}
+                onClick={(event) => {
+                  event.preventDefault();
+                  enterWorkout({
+                    exerciseId:
+                      sessionViews.find((item) => item.status === "active")?.id ??
+                      sessionViews[0]?.id,
+                    index: Math.max(
+                      sessionViews.findIndex((item) => item.status === "active"),
+                      0,
+                    ),
+                    day: selectedDayId,
+                  });
+                }}
               >
                 <Zap className="h-3.5 w-3.5 fill-current" strokeWidth={2.4} />
                 {isSelectedToday &&

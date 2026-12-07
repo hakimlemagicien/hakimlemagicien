@@ -69,6 +69,7 @@ assert(
       "/admin/support",
       "/admin/content",
       "/admin/studio",
+      "/admin/coach-messages",
       "/admin/settings",
       "/admin/videos",
       "/admin/templates",

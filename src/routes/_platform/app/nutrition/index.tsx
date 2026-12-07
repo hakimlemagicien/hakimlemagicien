@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { CoachMomentNote } from "@/components/platform/shared/CoachMomentNote";
+import { nutritionCondition } from "@/lib/platform/coach-moments";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -254,6 +256,15 @@ function NutritionDashboardPage() {
       <NutritionOfflineBanner online={online} />
       <NutritionHeader />
       <NutritionSafetySetup />
+      {isSelectedToday ? (
+        <CoachMomentNote
+          context="nutrition"
+          condition={nutritionCondition(
+            plan.meals.filter((item) => item.status === "completed").length,
+            plan.meals.length,
+          )}
+        />
+      ) : null}
       {missingGoal ? (
         <MissingGoalPrompt
           surface="nutrition"

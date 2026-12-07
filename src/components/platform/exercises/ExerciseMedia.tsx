@@ -105,6 +105,11 @@ export function ExerciseMedia({
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !mediaQuery.data) return;
+    // React sets the muted property but not the attribute; iOS needs both to play inline
+    // without interrupting the client's music.
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute("muted", "");
 
     if (paused) {
       video.pause();
@@ -188,14 +193,29 @@ export function ExerciseMedia({
         className,
       )}
     >
+      {/* Exercise videos are always silent (2026-12-07): muted + no controls, so they never
+          take the phone's audio away from the client's music (Spotify, Apple Music…).
+          Tap toggles play/pause. */}
       <video
         ref={videoRef}
         key={mediaQuery.data}
-        controls
+        muted
         autoPlay={autoPlay && !paused}
         loop={loop}
         preload="metadata"
         playsInline
+        disableRemotePlayback
+        disablePictureInPicture
+        controlsList="nodownload noremoteplayback noplaybackrate"
+        onVolumeChange={(event) => {
+          const video = event.currentTarget;
+          if (!video.muted) video.muted = true;
+        }}
+        onClick={(event) => {
+          const video = event.currentTarget;
+          if (video.paused) void video.play().catch(() => undefined);
+          else video.pause();
+        }}
         className="absolute inset-0 h-full w-full bg-muted object-cover"
         aria-label={`${label}: ${title}`}
       >

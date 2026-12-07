@@ -83,12 +83,30 @@ function toRow(userId: string, input: WorkoutSetLogInput, sessionDate: string) {
 }
 
 export async function upsertWorkoutSetLog(input: WorkoutSetLogInput): Promise<SetSaveResult> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { status: "PENDING_SYNC", error: "not_authenticated" };
-
   const sessionDate = input.sessionDate ?? new Date().toISOString().slice(0, 10);
+  // Local session (no network): offline, getUser() fails and the set used to be dropped
+  // before reaching the pending queue (2026-12-07 fix — never lose a logged set).
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const user = session?.user ?? null;
+  if (!user) {
+    const identity = setIdentity({
+      sessionDate,
+      exerciseExternalId: input.exerciseExternalId,
+      setNumber: input.setNumber,
+    });
+    writePendingQueue(
+      enqueuePending(readPendingQueue(), {
+        identity,
+        payload: { ...input, sessionDate },
+        queuedAt: new Date().toISOString(),
+        attempts: 1,
+      }),
+    );
+    return { status: "PENDING_SYNC", error: "not_authenticated" };
+  }
+
   const row = toRow(user.id, input, sessionDate);
   const identity = setIdentity({
     sessionDate,

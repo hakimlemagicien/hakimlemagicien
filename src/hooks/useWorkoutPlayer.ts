@@ -65,11 +65,14 @@ import { shouldShowHydrationReminder } from "@/lib/platform/workout-runtime/hydr
 import { loadForPersistence, validateSetWrite } from "@/lib/platform/workout-runtime/set-result";
 import { parseRepsLabel } from "@/lib/platform/workout-runtime/parse-reps";
 import { primeWorkoutAudio } from "@/lib/platform/workout-runtime/audio";
+import { parseTimedVolume, timedTargetSeconds } from "@/lib/platform/workout-runtime/timed-exercise";
+import { resolveExerciseKind } from "@/lib/platform/workout-runtime/exercise-kind";
 import { trackTrainingEvent } from "@/lib/platform/training-progress/analytics";
 import { runClientLoopAfterSession } from "@/lib/platform/client-loop";
 
 export type ExerciseRunStatus = "active" | "done" | "pending";
-export type PlayerPhase = "exercise" | "set-sheet" | "rest" | "complete";
+/** "go" = short 3-2-1 countdown before the next set (Training V2). */
+export type PlayerPhase = "exercise" | "set-sheet" | "rest" | "go" | "complete";
 export type WorkoutRuntimeMode = "v2" | "legacy_free";
 
 export type ExerciseRunState = {
@@ -179,6 +182,8 @@ export function useWorkoutPlayer(
   const [setInProgress, setSetInProgress] = useState(false);
   const [currentSetNumber, setCurrentSetNumber] = useState(1);
   const [restClock, setRestClock] = useState<WallClockRest | null>(initialState.rest);
+  /** Rest that started when the client tapped «أنهيت الجولة» (runs while the report is open). */
+  const [reportRestClock, setReportRestClock] = useState<WallClockRest | null>(null);
   const [restSecondsLeft, setRestSecondsLeft] = useState(
     initialState.rest ? remainingRestSeconds(initialState.rest) : 90,
   );
@@ -233,18 +238,36 @@ export function useWorkoutPlayer(
     setHydrationLastShownAt((value) => value ?? initialState.hydrationLastShownAt);
   }, [exercises.length, initialState, progress.length]);
 
+  // Phase 10: an open set report (and the rest that started with it) survives a refresh,
+  // a closed app or a locked phone — the client finds the report as they left it.
+  const reportDraftKey = `hakim:workout-report-draft:v1:${sessionKey}`;
+  const reportRestoredRef = useRef(false);
+  /** Set when a saved draft is restored, so the "new set" defaults don't overwrite it. */
+  const keepRestoredDraftRef = useRef(false);
+
   const currentExercise = exercises[exerciseIndex];
   const currentProgress = progress[exerciseIndex] ?? {
     completedSets: 0,
     status: "pending" as const,
   };
   const currentMeta = currentExercise ? v2ById[currentExercise.external_id] : undefined;
-  const isTimed = Boolean(
-    currentMeta?.prescription_mode === "DURATION" ||
-    currentMeta?.prescription_mode === "INTERVAL" ||
-    (currentExercise?.durationSeconds && !currentExercise?.reps),
-  );
-  const isBodyweight = currentMeta?.is_bodyweight === true;
+  // Programs keep time in the reps label ("5 min", "30-45 sec"); read it so the treadmill
+  // and warm-ups are timed even when the catalog row has no prescription_mode.
+  const timedVolume = parseTimedVolume(currentExercise?.reps);
+  // Training V2 phase 3: the kind (from the library's own fields) decides load / reps / time.
+  const exerciseKind = resolveExerciseKind({
+    exerciseType: currentExercise?.exerciseType ?? null,
+    activityRole: currentExercise?.activityRole ?? null,
+    prescriptionMode: currentMeta?.prescription_mode ?? null,
+    isBodyweight: currentMeta?.is_bodyweight ?? null,
+    loadingType: currentMeta?.loading_type ?? null,
+    conditioningClass: currentMeta?.conditioning_class ?? null,
+    reps: currentExercise?.reps ?? null,
+    durationSeconds: currentExercise?.durationSeconds ?? null,
+  });
+  const isTimed = exerciseKind.measure === "time";
+  /** No load is asked or stored when the kind does not use one. */
+  const isBodyweight = currentMeta?.is_bodyweight === true || !exerciseKind.requiresLoad;
 
   const prescription: CoreExercisePrescription | null = useMemo(() => {
     if (!isV2 || !currentExercise || !currentMeta) return null;
@@ -263,10 +286,11 @@ export function useWorkoutPlayer(
         requiredWorkingSets: currentExercise.sets,
         repMin: parsed?.min ?? 8,
         repMax: parsed?.max ?? 12,
-        durationMin: currentExercise.durationSeconds
-          ? Math.max(20, currentExercise.durationSeconds - 10)
-          : 20,
-        durationMax: currentExercise.durationSeconds ?? 40,
+        durationMin:
+          parseTimedVolume(currentExercise.reps)?.minSeconds ??
+          (currentExercise.durationSeconds ? Math.max(20, currentExercise.durationSeconds - 10) : 20),
+        durationMax:
+          parseTimedVolume(currentExercise.reps)?.maxSeconds ?? currentExercise.durationSeconds ?? 40,
         prescribedLoad: currentExercise.suggestedWeightKg || null,
         recoveryHold: options.recoveryHold ?? "NORMAL",
       });
@@ -318,6 +342,59 @@ export function useWorkoutPlayer(
     safetyFlag: false,
   });
 
+  useEffect(() => {
+    if (reportRestoredRef.current) return;
+    if (exercises.length === 0 || progress.length !== exercises.length) return;
+    reportRestoredRef.current = true;
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(reportDraftKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        exerciseIndex: number;
+        setNumber: number;
+        draft: SetLogDraft;
+        restClock: WallClockRest | null;
+      };
+      const done = progress[saved.exerciseIndex]?.completedSets ?? 0;
+      if (!exercises[saved.exerciseIndex] || saved.setNumber !== done + 1) {
+        window.localStorage.removeItem(reportDraftKey);
+        return;
+      }
+      // Back to the exercise whose report was open, whatever the link pointed at.
+      if (saved.exerciseIndex !== exerciseIndex) {
+        setExerciseIndex(saved.exerciseIndex);
+        setHeroKey((value) => value + 1);
+      }
+      setCurrentSetNumber(saved.setNumber);
+      keepRestoredDraftRef.current = true;
+      setSetDraft(saved.draft);
+      setReportRestClock(saved.restClock);
+      setSetInProgress(true);
+      setVideoOpen(true);
+      setPhase("set-sheet");
+    } catch {
+      window.localStorage.removeItem(reportDraftKey);
+    }
+  }, [exerciseIndex, exercises, progress, reportDraftKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !reportRestoredRef.current) return;
+    if (phase === "set-sheet" && !editingSet) {
+      window.localStorage.setItem(
+        reportDraftKey,
+        JSON.stringify({
+          exerciseIndex,
+          setNumber: currentSetNumber,
+          draft: setDraft,
+          restClock: reportRestClock,
+        }),
+      );
+    } else {
+      window.localStorage.removeItem(reportDraftKey);
+    }
+  }, [currentSetNumber, editingSet, exerciseIndex, phase, reportDraftKey, reportRestClock, setDraft]);
+
   const lastLogForCurrent = useMemo(() => {
     if (!currentExercise) return null;
     return (
@@ -356,8 +433,11 @@ export function useWorkoutPlayer(
       reps: prescription?.rep_max ?? fallbackMax,
       repsMin: prescription?.rep_min ?? fallbackMin,
       repsMax: prescription?.rep_max ?? fallbackMax,
-      durationMin: prescription?.duration_min ?? currentExercise?.durationSeconds ?? null,
-      durationMax: prescription?.duration_max ?? currentExercise?.durationSeconds ?? null,
+      // The program's own time label wins over generic progression defaults (20–40 s).
+      durationMin:
+        timedVolume?.minSeconds ?? prescription?.duration_min ?? currentExercise?.durationSeconds ?? null,
+      durationMax:
+        timedVolume?.maxSeconds ?? prescription?.duration_max ?? currentExercise?.durationSeconds ?? null,
       restSeconds: prescription?.recommended_rest_seconds ?? currentExercise?.restSeconds ?? 90,
       setType: isWarmUpActivityRole(currentExercise?.activityRole)
         ? ("WARMUP" as const)
@@ -370,6 +450,8 @@ export function useWorkoutPlayer(
     isBodyweight,
     lastLogForCurrent,
     prescription,
+    timedVolume?.minSeconds,
+    timedVolume?.maxSeconds,
   ]);
 
   const currentSetTargets = useMemo(() => {
@@ -392,6 +474,10 @@ export function useWorkoutPlayer(
 
   useEffect(() => {
     if (!currentExercise) return;
+    if (keepRestoredDraftRef.current) {
+      keepRestoredDraftRef.current = false;
+      return;
+    }
     if (phase === "rest" || phase === "set-sheet") return;
     const nextSetNumber = Math.min(
       Math.max(currentProgress.completedSets + 1, 1),
@@ -569,8 +655,17 @@ export function useWorkoutPlayer(
         if (count > 0) setSyncStatus("SAVED");
       });
     };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) onOnline();
+    };
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    // Sets queued in an earlier visit (offline, closed app) are sent as soon as we are back.
+    if (typeof navigator === "undefined" || navigator.onLine) onOnline();
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   const persistSession = useCallback(async () => {
@@ -699,14 +794,27 @@ export function useWorkoutPlayer(
     }
   }, [currentExercise, isV2, persistSession]);
 
+  const restSecondsForCurrent = isV2 ? v2Targets.restSeconds : (currentExercise?.restSeconds ?? 0);
+  const isFinalSetOfSession =
+    Boolean(currentExercise) &&
+    exerciseIndex >= exercises.length - 1 &&
+    currentProgress.completedSets + 1 >= (currentExercise?.sets ?? 0);
+
   const openSetSheet = useCallback(() => {
     setVideoAutoPlay(false);
+    // Training V2: the rest timer starts now, while the client fills the report.
+    setReportRestClock(
+      !isFinalSetOfSession && restSecondsForCurrent > 0
+        ? createWallClockRest(restSecondsForCurrent)
+        : null,
+    );
     setPhase("set-sheet");
-  }, []);
+  }, [isFinalSetOfSession, restSecondsForCurrent]);
 
   const closeSetSheet = useCallback(() => {
     setPhase("exercise");
     setEditingSet(false);
+    setReportRestClock(null);
     setVideoAutoPlay(true);
   }, []);
 
@@ -735,9 +843,30 @@ export function useWorkoutPlayer(
       }),
     );
     if (!isExerciseDone || exerciseIndex < exercises.length - 1) {
-      startRest(isV2 ? v2Targets.restSeconds : exercise.restSeconds);
+      const clock = reportRestClock;
+      setReportRestClock(null);
+      if (clock && remainingRestSeconds(clock) > 0) {
+        setRestClock(clock);
+        setRestTotalSeconds(clock.prescribed_rest_seconds);
+        setRestSecondsLeft(remainingRestSeconds(clock));
+        setPhase("rest");
+        setSetInProgress(false);
+        setVideoAutoPlay(false);
+        return;
+      }
+      const restSeconds = isV2 ? v2Targets.restSeconds : exercise.restSeconds;
+      if (!clock && restSeconds > 0) {
+        startRest(restSeconds);
+        return;
+      }
+      // No rest (warm-ups) or the rest ran out while the report was open: straight to 3-2-1.
+      setRestClock(null);
+      setSetInProgress(false);
+      setVideoAutoPlay(false);
+      setPhase("go");
       return;
     }
+    setReportRestClock(null);
     setPhase("complete");
     setSetInProgress(false);
     setVideoOpen(false);
@@ -756,6 +885,7 @@ export function useWorkoutPlayer(
     exercises,
     isV2,
     persistSession,
+    reportRestClock,
     startRest,
     v2Targets.restSeconds,
   ]);
@@ -783,7 +913,8 @@ export function useWorkoutPlayer(
             effortV2: setDraft.effortV2,
             skipped,
             setType: isWarmUpActivityRole(exercise.activityRole) ? "WARMUP" : "WORKING",
-            prescriptionMode: currentMeta?.prescription_mode ?? (isTimed ? "DURATION" : "REPS"),
+            // What the client really logs (program label wins over the catalog mode).
+            prescriptionMode: isTimed ? "DURATION" : "REPS",
             isBodyweight,
             requireEffort: effortRequired,
           })
@@ -958,11 +1089,18 @@ export function useWorkoutPlayer(
     [exercises, restClock, setLogs],
   );
 
+  /** «ابدأ مبكراً»: log the real rest, then the short 3-2-1 countdown. */
   const finishRest = useCallback(() => {
     const now = Date.now();
     if (restClock) {
       applyActualRestToLastSet(restElapsedSeconds(restClock, now), new Date(now).toISOString());
     }
+    setRestClock(null);
+    setPhase("go");
+  }, [applyActualRestToLastSet, restClock]);
+
+  /** After «انطلق»: move to the next set or the next exercise. */
+  const startAfterGo = useCallback(() => {
     const exercise = exercises[exerciseIndex];
     const completed = progress[exerciseIndex]?.completedSets ?? 0;
     const isExerciseDone = Boolean(exercise && completed >= exercise.sets);
@@ -973,15 +1111,27 @@ export function useWorkoutPlayer(
       setHeroKey((value) => value + 1);
       setCalibrationAction(null);
     }
-    setRestClock(null);
     setPhase("exercise");
     setSetInProgress(true);
     setVideoOpen(true);
     setVideoAutoPlay(true);
     setStartedAtRef.current = new Date().toISOString();
-  }, [applyActualRestToLastSet, exerciseIndex, exercises, progress, restClock]);
+  }, [exerciseIndex, exercises, progress]);
 
-  const skipRest = finishRest;
+  const skipRest = useCallback(() => finishRest(), [finishRest]);
+
+  /**
+   * Rest ran out (phase 06): the 3-2-1-Go was already spoken during the last seconds of
+   * the rest, so the next set opens directly without a second countdown.
+   */
+  const restEndedNaturally = useCallback(() => {
+    const now = Date.now();
+    if (restClock) {
+      applyActualRestToLastSet(restElapsedSeconds(restClock, now), new Date(now).toISOString());
+    }
+    setRestClock(null);
+    startAfterGo();
+  }, [applyActualRestToLastSet, restClock, startAfterGo]);
 
   const addRestTime = useCallback(() => {
     setRestClock((clock) => (clock ? extendWallClockRest(clock, 30) : clock));
@@ -1099,6 +1249,7 @@ export function useWorkoutPlayer(
     setVideoAutoPlay(false);
     setHeroKey((value) => value + 1);
     setRestClock(null);
+    setReportRestClock(null);
     setCalibrationAction(null);
   }, [exercises]);
 
@@ -1143,6 +1294,16 @@ export function useWorkoutPlayer(
     skipRest,
     addRestTime,
     finishRest,
+    startAfterGo,
+    restEndedNaturally,
+    reportRestClock,
+    sessionStartedAt,
+    historyById,
+    timedTargetSeconds: timedTargetSeconds({
+      reps: currentExercise?.reps ?? null,
+      durationSeconds: currentExercise?.durationSeconds ?? null,
+      prescribedMax: v2Targets.durationMax,
+    }),
     primaryActionLabel,
     handlePrimaryAction,
     jumpToExercise,
@@ -1152,6 +1313,7 @@ export function useWorkoutPlayer(
     calibrationAction,
     isTimed,
     isBodyweight,
+    exerciseKind,
     hydrationVisible,
     dismissHydration,
     syncStatus,

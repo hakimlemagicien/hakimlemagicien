@@ -38,6 +38,8 @@ export type WorkoutSessionExercise = {
   /** From program template / snapshot — used for Client role chips. */
   activityRole?: string | null;
   activityRoleLabel?: string | null;
+  /** exercises.exercise_type (strength / warmup / cardio / mobility) — Training V2 kind. */
+  exerciseType?: string | null;
 };
 
 export const EFFORT_LABELS: Record<EffortLevel, string> = {

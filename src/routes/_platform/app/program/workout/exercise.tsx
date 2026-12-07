@@ -19,13 +19,15 @@ import { canAccessExerciseLibrary } from "@/lib/platform/exercise-library-access
 import { TRAINING_PRODUCT_COPY } from "@/lib/platform/training-product-copy";
 import { ProgramPreparationHoldCard } from "@/components/platform/workout/ProgramPreparationHoldCard";
 import { useProgramPreparationHold } from "@/hooks/useProgramPreparationHold";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle, Lock } from "lucide-react";
 
 type ExercisePlayerSearch = {
   exerciseId?: string;
   index?: number;
   day?: WeekdayId;
+  /** Opened from «ابدأ تمرين»: play the Training V2 intro before the first set. */
+  start?: boolean;
   /** Dev only: open the real player on a sample session (no program needed, nothing saved to the DB). */
   coachPreview?: boolean;
 };
@@ -64,6 +66,7 @@ export const Route = createFileRoute("/_platform/app/program/workout/exercise")(
           ? Number.parseInt(search.index, 10) || 0
           : 0,
     day: parseDayId(search.day),
+    start: search.start === true || search.start === "1" || search.start === 1 ? true : undefined,
     coachPreview:
       import.meta.env.DEV &&
       (search.coachPreview === true || search.coachPreview === "1" || search.coachPreview === 1)
@@ -84,7 +87,16 @@ function ExercisePlayerPage() {
     index = 0,
     day = getWeekdayIdFromDate(),
     coachPreview: coachPreviewParam,
+    start: startParam,
   } = Route.useSearch();
+  const navigate = useNavigate();
+  // Drop ?start once the intro ran, so a refresh does not replay it.
+  const consumeIntro = () =>
+    void navigate({
+      to: "/app/program/workout/exercise",
+      search: (prev: ExercisePlayerSearch) => ({ ...prev, start: undefined }),
+      replace: true,
+    });
   const coachPreview = import.meta.env.DEV && Boolean(coachPreviewParam);
   const runtimeQuery = useAssignedTrainingRuntime(hasWorkoutProgram && !coachPreview);
   const assignedOk = hasWorkoutProgram && runtimeQuery.data?.reason === "ok";
@@ -143,7 +155,9 @@ function ExercisePlayerPage() {
         </div>
       );
     }
-    return exercises.length ? <ExercisePlayerView player={player} /> : null;
+    return exercises.length ? (
+      <ExercisePlayerView player={player} autoIntro={Boolean(startParam)} onIntroConsumed={consumeIntro} />
+    ) : null;
   }
 
   if (freePreview) {
@@ -262,5 +276,7 @@ function ExercisePlayerPage() {
     );
   }
 
-  return <ExercisePlayerView player={player} />;
+  return (
+    <ExercisePlayerView player={player} autoIntro={Boolean(startParam)} onIntroConsumed={consumeIntro} />
+  );
 }

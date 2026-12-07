@@ -27,8 +27,10 @@ assert(context.includes("waterReminderSound"), "sound preference is respected");
 assert(settings.includes("waterReminders: boolean"), "reminder on/off control remains available");
 assert(settings.includes("waterReminderSound: boolean"), "sound on/off control is available");
 assert(styles.includes("width: min(calc(100% - 24px), 430px)"), "banner is mobile width-safe");
-assert(audio.includes("WATER_POUR_DURATION_SECONDS = 1.1"), "pour duration is short and calm");
-assert(audio.includes("pourIntoGlass(ctx, ctx.currentTime)"), "reminder uses the glass-pour sound");
-assert(audio.includes("source.loop = false"), "pour sound never loops");
+// 2026-12-07 owner request: the noise "pour" was harsh — reminder is now two soft water drops.
+assert(audio.includes("gentleDrops(ctx, ctx.currentTime)"), "reminder uses the soft water-drop sound");
+assert(!audio.includes("createBufferSource"), "no noise buffer (the old harsh pour) remains");
+assert(!audio.includes(".loop = true"), "water sounds never loop");
+assert(/osc\.stop\(time \+ 0\.2\d?\)/.test(audio), "each drop is short (~0.2 s)");
 
 console.log("water-reminder-ux.test.ts: PASS");
