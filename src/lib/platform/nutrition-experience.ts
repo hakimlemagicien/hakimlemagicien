@@ -1,3 +1,4 @@
+import { allergenOverlap } from "./nutrition-assignment";
 import {
   findContractAlternatives,
   formatMealAmount,
@@ -173,9 +174,7 @@ function mealAllowedByPreferences(
   allergens: string[],
   dislikedFoods: string[],
 ) {
-  const allergenSet = new Set(allergens.map((value) => value.trim().toLocaleLowerCase("ar")));
-  if (meal.allergens.some((value) => allergenSet.has(value.trim().toLocaleLowerCase("ar"))))
-    return false;
+  if (allergenOverlap(allergens, meal.allergens).length > 0) return false;
   const searchable = [
     meal.name_ar,
     meal.name_en,
