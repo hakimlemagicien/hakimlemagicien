@@ -143,3 +143,11 @@ assert.deepEqual(
 );
 
 console.log("swap-scaling.test.ts: PASS");
+
+// Allergy names are matched whatever the spelling (client form used «peanut», meals use «peanuts»).
+import("../nutrition-assignment").then(({ allergenOverlap }) => {
+  assert.deepEqual(allergenOverlap(["peanut"], ["peanuts", "milk"]), ["peanuts"], "peanut matches peanuts");
+  assert.deepEqual(allergenOverlap(["wheat"], ["gluten"]), ["gluten"], "wheat matches gluten");
+  assert.deepEqual(allergenOverlap(["milk"], ["egg"]), [], "different allergens do not match");
+  console.log("allergen aliases: PASS");
+});

@@ -5,7 +5,7 @@ import { NutritionTrainingTimeQuestion } from "./NutritionTrainingTimeQuestion";
 import { RequiredJourneyModal } from "./RequiredJourneyModal";
 
 const COMMON_ALLERGENS = [
-  ["peanut", "الفول السوداني"],
+  ["peanuts", "الفول السوداني"],
   ["tree_nuts", "المكسرات"],
   ["milk", "الحليب"],
   ["egg", "البيض"],

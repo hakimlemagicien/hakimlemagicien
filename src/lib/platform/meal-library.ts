@@ -1,4 +1,5 @@
 import nutritionLibraryV2 from "./data/nutrition-library-v2.json";
+import { allergenOverlap } from "./nutrition-assignment";
 
 /**
  * Meal Library V2 — managed catalog keyed by external_id.
@@ -292,7 +293,7 @@ export function findContractAlternatives(
         return false;
       }
       if (profile.exclude_allergens && userAllergens.length > 0) {
-        if (candidate.allergens.some((item) => userAllergens.includes(item))) {
+        if (allergenOverlap(userAllergens, candidate.allergens).length > 0) {
           return false;
         }
       }

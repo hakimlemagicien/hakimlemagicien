@@ -28,9 +28,27 @@ export function scaleMacros(input: {
   };
 }
 
+/** One key per allergen whatever the spelling (same mapping as SQL public._allergen_key, 2026-12-07). */
+export function allergenKey(value: string): string {
+  const key = value.trim().toLowerCase();
+  const aliases: Record<string, string> = {
+    peanut: "peanuts",
+    tree_nut: "tree_nuts",
+    tree_nut_almond: "tree_nuts",
+    nuts: "tree_nuts",
+    almond: "tree_nuts",
+    wheat: "gluten",
+    oats_gluten_cross_contact: "gluten",
+    dairy: "milk",
+    lactose: "milk",
+    eggs: "egg",
+  };
+  return aliases[key] ?? key;
+}
+
 export function allergenOverlap(left: string[] | null | undefined, right: string[] | null | undefined): string[] {
-  const a = new Set((left ?? []).map((item) => item.trim().toLowerCase()).filter(Boolean));
-  return [...new Set((right ?? []).map((item) => item.trim()).filter((item) => a.has(item.toLowerCase())))];
+  const a = new Set((left ?? []).map(allergenKey).filter(Boolean));
+  return [...new Set((right ?? []).map((item) => item.trim()).filter((item) => a.has(allergenKey(item))))];
 }
 
 export type NutritionAttentionSignal =

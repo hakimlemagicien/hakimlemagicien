@@ -1,4 +1,5 @@
 import { getMealByExternalId, type MealLibraryRecord } from "../meal-library";
+import { allergenOverlap } from "../nutrition-assignment";
 import { SWAP_MAX_CALORIE_DELTA_PCT, SWAP_MAX_PROTEIN_DELTA_G } from "./constants";
 import { isMealSafeForNutritionSlot } from "./nutrition-template-contract";
 import { mealMacros, portionsOf, scaleMealToTarget } from "./portion-scaling";
@@ -86,7 +87,7 @@ export function mealLevelSwapEligible(
   if (!toMeal) return false;
   if (toMeal.meal_type !== from.meal.meal_type) return false;
   if (allergy.status === "KNOWN_ALLERGIES") {
-    const overlap = toMeal.allergens.filter((a) => allergy.allergens.includes(a));
+    const overlap = allergenOverlap(allergy.allergens, toMeal.allergens);
     if (overlap.length > 0) return false;
   }
   const scaled = scaledSwapMeal(from, toExternalId, day);
