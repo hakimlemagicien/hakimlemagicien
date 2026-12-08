@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Landmark, Loader2, ShieldCheck } from "lucide-react";
+import { Landmark, Loader2 } from "lucide-react";
 import { AgreementCheckbox } from "@/components/checkout/AgreementCheckbox";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { PaymentBrandLogo } from "@/components/payments/PaymentBrandLogos";
@@ -38,9 +38,26 @@ type ManualPaymentCheckoutProps = {
 };
 
 function MethodIcon({ method }: { method: CheckoutPaymentMethod }) {
-  if (method.key === "bank_transfer") return <Landmark className="h-5 w-5 text-primary" />;
-  if (method.key === "whatsapp") return <WhatsAppIcon className="h-5 w-5 text-[#25D366]" />;
-  return <PaymentBrandLogo methodKey={method.key} />;
+  if (method.key === "whatsapp") return <WhatsAppIcon className="h-5 w-5" />;
+  return <Landmark className="h-5 w-5" />;
+}
+
+/** Small brand marks + one quiet line. */
+function ComingSoonRow({ methods, note }: { methods: CheckoutPaymentMethod[]; note?: string }) {
+  if (methods.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {methods.map((m) => (
+          <PaymentBrandLogo key={m.key} methodKey={m.key} className="h-7 w-11 border-[#EFEAE4]" />
+        ))}
+        <span className="ms-1 font-[Tajawal] text-[11px] font-bold text-[#8C8173]">قريباً</span>
+      </div>
+      {note ? (
+        <p className="mt-1.5 font-[Tajawal] text-[11px] leading-relaxed text-[#8C8173]">{note}</p>
+      ) : null}
+    </div>
+  );
 }
 
 export function ManualPaymentCheckout({
@@ -84,7 +101,6 @@ export function ManualPaymentCheckout({
   const whatsappMethod = methods.find((m) => m.key === "whatsapp") ?? null;
   const openRequest: PaymentRequest | undefined = (requests.data ?? []).find(isOpenPaymentRequest);
 
-  // Default to the first available method / account.
   useEffect(() => {
     if (!methodKey && available.length > 0) setMethodKey(available[0].key);
   }, [available, methodKey]);
@@ -127,8 +143,8 @@ export function ManualPaymentCheckout({
   if (config.isLoading || requests.isLoading) {
     return (
       <div className="mt-3 space-y-2" aria-busy="true">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F1EEE9]" />
+        {[0, 1].map((i) => (
+          <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F4F1ED]" />
         ))}
       </div>
     );
@@ -136,39 +152,22 @@ export function ManualPaymentCheckout({
 
   if (config.isError) {
     return (
-      <p className="mt-3 rounded-xl bg-[#FDECEC] px-3 py-2 font-[Tajawal] text-[12px] font-bold text-[#B91C1C]">
+      <p className="mt-3 font-[Tajawal] text-[12px] text-[#B91C1C]">
         تعذر تحميل وسائل الدفع.{" "}
-        <button type="button" className="underline" onClick={() => void config.refetch()}>
+        <button type="button" className="font-bold underline" onClick={() => void config.refetch()}>
           إعادة المحاولة
         </button>
       </p>
     );
   }
 
-  const comingSoonBlock =
-    comingSoon.length > 0 ? (
-      <div className="mt-4 rounded-xl border border-[#EEEAE4] bg-[#FAF8F5] p-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {comingSoon.map((m) => (
-            <span key={m.key} className="relative opacity-90">
-              <PaymentBrandLogo methodKey={m.key} />
-            </span>
-          ))}
-          <span className="ms-auto rounded-full bg-[#0F172A]/[0.06] px-2 py-0.5 font-[Tajawal] text-[10px] font-extrabold text-[#475569]">
-            قريباً
-          </span>
-        </div>
-        <p className="mt-2 font-[Tajawal] text-[11px] leading-relaxed text-[#64748B]">
-          {config.data?.comingSoonNote}
-        </p>
-      </div>
-    ) : null;
+  const comingSoonRow = <ComingSoonRow methods={comingSoon} note={config.data?.comingSoonNote} />;
 
   if (!config.data?.acceptingPayments) {
     return (
       <>
         {notAcceptingFallback}
-        {comingSoonBlock}
+        {comingSoonRow}
       </>
     );
   }
@@ -177,8 +176,8 @@ export function ManualPaymentCheckout({
     return (
       <div className="mt-3 space-y-3">
         {openRequest.tier !== plan || openRequest.termMonths !== termMonths ? (
-          <p className="rounded-xl bg-[#FFF4E5] px-3 py-2 font-[Tajawal] text-[12px] font-bold leading-relaxed text-[#92400E]">
-            لديك طلب دفع مفتوح لباقة {tierDisplayName(openRequest.tier)} (
+          <p className="font-[Tajawal] text-[12px] leading-relaxed text-[#6B6259]">
+            لديك طلب مفتوح لباقة {tierDisplayName(openRequest.tier)} (
             {termLabel(openRequest.termMonths)}). أكمله أو ألغِه لإنشاء طلب جديد.
           </p>
         ) : null}
@@ -189,40 +188,38 @@ export function ManualPaymentCheckout({
           instructions={methods.find((m) => m.key === openRequest.methodKey)?.instructionsAr}
           clientName={profile.data?.fullName}
         />
-        {comingSoonBlock}
       </div>
     );
   }
 
   return (
-    <div className="mt-3">
-      <div className="flex items-center justify-between rounded-xl bg-[#FAF8F5] px-3 py-2.5">
-        <div>
-          <p className="font-[Tajawal] text-[11px] font-bold text-[#94A3B8]">السعر النهائي</p>
-          <p className="font-[Tajawal] text-[12px] font-bold text-[#475569]">
-            {tierDisplayName(plan)} · {termLabel(termMonths)}
-          </p>
-        </div>
-        <p className="font-[Tajawal] text-[22px] font-black text-[#0F172A]" dir="ltr">
+    <div className="mt-4">
+      <div className="flex items-baseline justify-between border-b border-[#F1ECE6] pb-3">
+        <span className="font-[Tajawal] text-[13px] text-[#6B6259]">المبلغ الإجمالي</span>
+        <span className="font-[Tajawal] text-[20px] font-extrabold text-[#1F1B18]" dir="ltr">
           {quote.isLoading ? (
-            <span className="inline-block h-6 w-16 animate-pulse rounded bg-[#E8E4DE]" />
+            <span className="inline-block h-5 w-14 animate-pulse rounded bg-[#ECE6DF]" />
           ) : quote.data ? (
             <>
-              {formatPaymentAmount(quote.data.amount, quote.data.currency)}
               {quote.data.welcomeOffer ? (
-                <s className="ms-1.5 text-[12px] font-bold text-[#94A3B8]">
+                <s className="me-1.5 text-[12px] font-bold text-[#A59B90]">
                   {formatPaymentAmount(quote.data.regularAmount, quote.data.currency)}
                 </s>
               ) : null}
+              {formatPaymentAmount(quote.data.amount, quote.data.currency)}
             </>
           ) : (
             "—"
           )}
-        </p>
+        </span>
       </div>
 
-      <p className="mt-4 font-[Tajawal] text-[13px] font-black text-[#0F172A]">اختر وسيلة الدفع</p>
-      <div className="mt-2 space-y-2" role="radiogroup" aria-label="وسيلة الدفع">
+      <p className="mt-4 font-[Tajawal] text-[13px] font-bold text-[#1F1B18]">وسيلة الدفع</p>
+      <div
+        className="mt-2 divide-y divide-[#F1ECE6] overflow-hidden rounded-xl border border-[#ECE6DF]"
+        role="radiogroup"
+        aria-label="وسيلة الدفع"
+      >
         {available.map((m) => {
           const selected = m.key === methodKey;
           return (
@@ -236,38 +233,36 @@ export function ManualPaymentCheckout({
                 setError(null);
               }}
               className={cn(
-                "flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-right transition",
-                selected
-                  ? "border-primary bg-primary/[0.06]"
-                  : "border-[#E8E4DE] bg-white hover:border-primary/40",
+                "flex w-full items-center gap-3 px-3 py-3 text-right transition",
+                selected ? "bg-amber-50" : "bg-white",
               )}
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#FAF8F5]">
+              <span className={cn("shrink-0", selected ? "text-primary" : "text-[#8C8173]")}>
                 <MethodIcon method={m} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-[Tajawal] text-[13px] font-extrabold text-[#0F172A]">
+                <span className="block font-[Tajawal] text-[13px] font-bold text-[#1F1B18]">
                   {m.labelAr}
                 </span>
                 {m.descriptionAr ? (
-                  <span className="block font-[Tajawal] text-[11px] text-[#64748B]">
+                  <span className="block font-[Tajawal] text-[11px] text-[#8C8173]">
                     {m.descriptionAr}
                   </span>
                 ) : null}
               </span>
               <span
                 className={cn(
-                  "grid h-5 w-5 shrink-0 place-items-center rounded-full border",
-                  selected ? "border-primary bg-primary text-white" : "border-[#D6D3CD]",
+                  "grid h-5 w-5 shrink-0 place-items-center rounded-full border-2",
+                  selected ? "border-primary" : "border-[#D9D2C9]",
                 )}
               >
-                {selected ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                {selected ? <span className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
               </span>
             </button>
           );
         })}
         {available.length === 0 ? (
-          <p className="font-[Tajawal] text-[12px] text-[#64748B]">
+          <p className="p-3 font-[Tajawal] text-[12px] text-[#8C8173]">
             لا توجد وسيلة دفع متاحة حالياً.
           </p>
         ) : null}
@@ -275,13 +270,11 @@ export function ManualPaymentCheckout({
 
       {selectedMethod?.key === "bank_transfer" && banks.length > 1 ? (
         <label className="mt-3 block">
-          <span className="font-[Tajawal] text-[12px] font-bold text-[#475569]">
-            الحساب البنكي (حسب بلدك وعملتك)
-          </span>
+          <span className="font-[Tajawal] text-[12px] text-[#6B6259]">الحساب حسب بلدك وعملتك</span>
           <select
             value={bankId ?? ""}
             onChange={(e) => setBankId(e.target.value)}
-            className="mt-1 min-h-11 w-full rounded-xl border border-[#E8E4DE] bg-white px-3 font-[Tajawal] text-[13px] font-bold"
+            className="mt-1 min-h-11 w-full rounded-xl border border-[#ECE6DF] bg-white px-3 font-[Tajawal] text-[13px]"
           >
             {banks.map((b) => (
               <option key={b.id} value={b.id}>
@@ -292,14 +285,14 @@ export function ManualPaymentCheckout({
         </label>
       ) : null}
       {bankUnavailable ? (
-        <p className="mt-2 font-[Tajawal] text-[12px] font-bold text-[#B45309]">
+        <p className="mt-2 font-[Tajawal] text-[12px] text-[#B45309]">
           لا يوجد حساب بنكي متاح حالياً. اختر الدفع عبر واتساب.
         </p>
       ) : null}
 
-      {comingSoonBlock}
+      {comingSoonRow}
 
-      <div className="mt-4">
+      <div className="mt-5">
         <AgreementCheckbox checked={legalAccepted} onChange={setLegalAccepted} />
       </div>
 
@@ -307,13 +300,12 @@ export function ManualPaymentCheckout({
         type="button"
         disabled={busy || !selectedMethod || !legalAccepted || bankUnavailable || !quote.data}
         onClick={() => void handleCreate()}
-        className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-[Tajawal] text-[14px] font-extrabold text-white disabled:opacity-50"
+        className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-[Tajawal] text-[14px] font-bold text-white disabled:opacity-40"
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {busy ? "جاري إنشاء الطلب…" : "إنشاء طلب الدفع"}
+        {busy ? "جاري إنشاء الطلب…" : "متابعة"}
       </button>
-      <p className="mt-2 flex items-center justify-center gap-1 font-[Tajawal] text-[11px] text-[#94A3B8]">
-        <ShieldCheck className="h-3.5 w-3.5" />
+      <p className="mt-2 text-center font-[Tajawal] text-[11px] text-[#A59B90]">
         تُفعَّل عضويتك تلقائياً بعد تأكيد استلام المبلغ.
       </p>
 

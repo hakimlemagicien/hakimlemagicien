@@ -1,6 +1,16 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Eye, Landmark, Loader2, RefreshCw, RotateCcw, Search, X } from "lucide-react";
+import {
+  Check,
+  Eye,
+  Landmark,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { AdminEmptyState, AdminErrorState } from "@/components/admin/AdminPage";
 import { useCanAdmin } from "@/components/admin/StaffPermissionsContext";
@@ -28,11 +38,11 @@ import {
 import { cn } from "@/lib/utils";
 
 const TONE: Record<StatusTone, string> = {
-  warning: "bg-amber-50 text-amber-700 border-amber-200",
-  info: "bg-blue-50 text-blue-700 border-blue-200",
-  success: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  danger: "bg-red-50 text-red-700 border-red-200",
-  neutral: "bg-slate-50 text-slate-600 border-slate-200",
+  warning: "text-[#B45309]",
+  info: "text-[#1D4ED8]",
+  success: "text-[#3F7D38]",
+  danger: "text-[#B91C1C]",
+  neutral: "text-neutral-500",
 };
 
 const STATUS_FILTERS = [
@@ -57,11 +67,11 @@ function fmtDate(value: string | null): string {
   );
 }
 
-function Kpi({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
+function Kpi({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-2xl border border-neutral-200 bg-white px-3 py-2.5 text-right">
-      <p className="text-[11px] font-bold text-neutral-500">{label}</p>
-      <p className={cn("mt-0.5 text-[18px] font-black text-neutral-900", tone)} dir="ltr">
+    <div className="px-3 py-2.5 text-right">
+      <p className="text-[11px] text-neutral-500">{label}</p>
+      <p className="mt-0.5 text-[17px] font-extrabold text-neutral-900" dir="ltr">
         {value}
       </p>
     </div>
@@ -79,7 +89,7 @@ export function AdminPaymentRequestsPanel() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showRevenue, setShowRevenue] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [proof, setProof] = useState<{ url: string; isPdf: boolean; reference: string } | null>(
     null,
   );
@@ -195,151 +205,160 @@ export function AdminPaymentRequestsPanel() {
   return (
     <section className="min-w-0 space-y-4" dir="rtl">
       {stats ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Kpi
-            label="إجمالي المدفوعات"
-            value={formatPaymentAmount(stats.totalRevenue)}
-            tone="text-emerald-700"
-          />
-          <Kpi
-            label="بانتظار المراجعة"
-            value={stats.reviewCount}
-            tone={stats.reviewCount ? "text-blue-700" : undefined}
-          />
+        <div className="grid grid-cols-2 divide-x divide-x-reverse divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white sm:grid-cols-4 sm:divide-y-0">
+          <Kpi label="بانتظار المراجعة" value={stats.reviewCount} />
           <Kpi label="طلبات جديدة" value={stats.newCount} />
           <Kpi label="مدفوعات مؤكدة" value={stats.confirmedCount} />
-          <Kpi label="مرفوضة" value={stats.rejectedCount} />
-          <Kpi label="ملغاة" value={stats.cancelledCount} />
-          <Kpi
-            label="مستردة"
-            value={`${stats.refundedCount} · ${formatPaymentAmount(stats.refundedTotal)}`}
-          />
-          <Kpi label="إيرادات هذا الشهر" value={formatPaymentAmount(stats.monthRevenue)} />
+          <Kpi label="إجمالي المدفوعات" value={formatPaymentAmount(stats.totalRevenue)} />
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="cc-btn cc-btn--compact"
-          onClick={() => setShowRevenue((v) => !v)}
-        >
-          سجل الإيرادات
-        </button>
-        <button
-          type="button"
-          className="cc-btn cc-btn--compact"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw className={cn("h-4 w-4", query.isFetching && "animate-spin")} />
-          تحديث
-        </button>
-        {canReview ? (
-          <button
-            type="button"
-            className="cc-btn cc-btn--compact cc-btn--ghost"
-            onClick={() =>
-              void adminExpireDueMemberships()
-                .then((n) =>
-                  setNotice(n ? `تم إنهاء ${n} عضوية منتهية المدة.` : "لا توجد عضويات منتهية."),
-                )
-                .catch((e) => setNotice(paymentErrorMessage(e)))
-            }
-          >
-            فحص العضويات المنتهية
-          </button>
-        ) : null}
-      </div>
-
-      {showRevenue ? (
-        <div className="rounded-2xl border border-neutral-200 bg-white p-3">
-          <p className="mb-2 text-[13px] font-black text-neutral-900">الإيرادات حسب الشهر</p>
-          {(query.data?.revenueByMonth ?? []).length === 0 ? (
-            <p className="text-[12px] text-neutral-500">لا توجد مدفوعات مؤكدة بعد.</p>
-          ) : (
-            <ul className="divide-y divide-neutral-100">
-              {query.data!.revenueByMonth.map((m) => (
-                <li key={m.month} className="flex items-center justify-between py-1.5 text-[13px]">
-                  <span className="font-bold text-neutral-700" dir="ltr">
-                    {m.month}
-                  </span>
-                  <span className="text-neutral-500">{m.count} دفعة</span>
-                  <span className="font-black text-neutral-900" dir="ltr">
-                    {formatPaymentAmount(m.amount)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
-
-      <div className="space-y-2 rounded-2xl border border-neutral-200 bg-white p-3">
+      <div className="flex items-center gap-2">
         <form
-          className="flex gap-2"
+          className="relative flex-1"
           onSubmit={(e) => {
             e.preventDefault();
             setFilter({ search: searchDraft.trim() || undefined });
           }}
         >
-          <label className="relative flex-1">
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-            <input
-              value={searchDraft}
-              onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder="الرقم المرجعي، الاسم أو البريد"
-              className="min-h-10 w-full rounded-xl border border-neutral-200 pr-9 pl-3 text-[13px]"
-            />
-          </label>
-          <button type="submit" className="cc-btn cc-btn--compact">
-            بحث
-          </button>
+          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <input
+            value={searchDraft}
+            onChange={(e) => setSearchDraft(e.target.value)}
+            onBlur={() => setFilter({ search: searchDraft.trim() || undefined })}
+            placeholder="بحث بالمرجع أو الاسم أو البريد"
+            className="min-h-10 w-full rounded-xl border border-neutral-200 bg-white pr-9 pl-3 text-[13px]"
+          />
         </form>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {STATUS_FILTERS.map(([value, label]) => (
+        <button
+          type="button"
+          aria-expanded={showMore}
+          className={cn("cc-btn cc-btn--compact", showMore && "is-active")}
+          onClick={() => setShowMore((v) => !v)}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          المزيد
+        </button>
+        <button
+          type="button"
+          aria-label="تحديث"
+          className="cc-btn cc-btn--compact"
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw className={cn("h-4 w-4", query.isFetching && "animate-spin")} />
+        </button>
+      </div>
+
+      <div className="flex gap-4 overflow-x-auto border-b border-neutral-200 text-[13px]">
+        {STATUS_FILTERS.map(([value, label]) => {
+          const active = (filters.status ?? "") === value;
+          return (
             <button
               key={value || "all"}
               type="button"
               onClick={() => setFilter({ status: value || undefined })}
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-bold",
-                (filters.status ?? "") === value
-                  ? "border-orange-500 bg-orange-50 text-orange-700"
-                  : "border-neutral-200 bg-white text-neutral-600",
+                "-mb-px shrink-0 border-b-2 pb-2 font-bold",
+                active
+                  ? "border-[var(--cc-orange)] text-neutral-900"
+                  : "border-transparent text-neutral-500",
               )}
             >
               {label}
             </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <select
-            value={filters.method ?? ""}
-            onChange={(e) => setFilter({ method: e.target.value || undefined })}
-            className="min-h-10 w-full min-w-0 rounded-xl border border-neutral-200 px-1.5 text-[12px]"
-            aria-label="وسيلة الدفع"
-          >
-            <option value="">كل الوسائل</option>
-            <option value="bank_transfer">تحويل بنكي</option>
-            <option value="whatsapp">واتساب</option>
-          </select>
-          <input
-            type="date"
-            value={filters.from ?? ""}
-            onChange={(e) => setFilter({ from: e.target.value || undefined })}
-            className="min-h-10 w-full min-w-0 rounded-xl border border-neutral-200 px-1.5 text-[12px]"
-            aria-label="من تاريخ"
-          />
-          <input
-            type="date"
-            value={filters.to ?? ""}
-            onChange={(e) => setFilter({ to: e.target.value || undefined })}
-            className="min-h-10 w-full min-w-0 rounded-xl border border-neutral-200 px-1.5 text-[12px]"
-            aria-label="إلى تاريخ"
-          />
-        </div>
+          );
+        })}
       </div>
+
+      {showMore && stats ? (
+        <div className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={filters.method ?? ""}
+              onChange={(e) => setFilter({ method: e.target.value || undefined })}
+              className="col-span-2 min-h-10 w-full min-w-0 rounded-xl border border-neutral-200 px-2 text-[12px]"
+              aria-label="وسيلة الدفع"
+            >
+              <option value="">كل وسائل الدفع</option>
+              <option value="bank_transfer">تحويل بنكي</option>
+              <option value="whatsapp">واتساب</option>
+            </select>
+            <label className="min-w-0 text-[11px] text-neutral-500">
+              من
+              <input
+                type="date"
+                value={filters.from ?? ""}
+                onChange={(e) => setFilter({ from: e.target.value || undefined })}
+                className="mt-0.5 min-h-10 w-full min-w-0 rounded-xl border border-neutral-200 px-1.5 text-[12px] text-neutral-900"
+              />
+            </label>
+            <label className="min-w-0 text-[11px] text-neutral-500">
+              إلى
+              <input
+                type="date"
+                value={filters.to ?? ""}
+                onChange={(e) => setFilter({ to: e.target.value || undefined })}
+                className="mt-0.5 min-h-10 w-full min-w-0 rounded-xl border border-neutral-200 px-1.5 text-[12px] text-neutral-900"
+              />
+            </label>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-neutral-100 pt-3 text-[12px]">
+            <dt className="text-neutral-500">إيرادات هذا الشهر</dt>
+            <dd className="font-bold text-neutral-900" dir="ltr">
+              {formatPaymentAmount(stats.monthRevenue)}
+            </dd>
+            <dt className="text-neutral-500">مرفوضة · ملغاة</dt>
+            <dd className="font-bold text-neutral-900">
+              {stats.rejectedCount} · {stats.cancelledCount}
+            </dd>
+            <dt className="text-neutral-500">مستردة</dt>
+            <dd className="font-bold text-neutral-900">
+              {stats.refundedCount} ·{" "}
+              <span dir="ltr">{formatPaymentAmount(stats.refundedTotal)}</span>
+            </dd>
+          </dl>
+
+          {(query.data?.revenueByMonth ?? []).length > 0 ? (
+            <div className="border-t border-neutral-100 pt-3">
+              <p className="mb-1 text-[12px] font-bold text-neutral-700">سجل الإيرادات</p>
+              <ul className="divide-y divide-neutral-100">
+                {query.data!.revenueByMonth.map((m) => (
+                  <li
+                    key={m.month}
+                    className="flex items-center justify-between py-1.5 text-[12px]"
+                  >
+                    <span className="text-neutral-700" dir="ltr">
+                      {m.month}
+                    </span>
+                    <span className="text-neutral-500">{m.count} دفعة</span>
+                    <span className="font-bold text-neutral-900" dir="ltr">
+                      {formatPaymentAmount(m.amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {canReview ? (
+            <button
+              type="button"
+              className="w-full border-t border-neutral-100 pt-3 text-right text-[12px] font-bold text-neutral-600"
+              onClick={() =>
+                void adminExpireDueMemberships()
+                  .then((n) =>
+                    setNotice(n ? `تم إنهاء ${n} عضوية منتهية المدة.` : "لا توجد عضويات منتهية."),
+                  )
+                  .catch((e) => setNotice(paymentErrorMessage(e)))
+              }
+            >
+              فحص العضويات المنتهية المدة
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {notice ? (
         <p className="cc-notice" role="status">
@@ -391,10 +410,11 @@ export function AdminPaymentRequestsPanel() {
                 </div>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-extrabold",
+                    "inline-flex shrink-0 items-center gap-1.5 text-[12px] font-bold",
                     TONE[PAYMENT_STATUS_TONE[r.displayStatus] ?? "neutral"],
                   )}
                 >
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
                   {paymentStatusLabel(r.displayStatus)}
                 </span>
               </div>
@@ -412,7 +432,7 @@ export function AdminPaymentRequestsPanel() {
                 <dd className="font-black text-neutral-900" dir="ltr">
                   {formatPaymentAmount(r.amount, r.currency)}
                   {r.welcomeOffer ? (
-                    <span className="ms-1 text-[10px] text-emerald-600">عرض ترحيبي</span>
+                    <span className="ms-1 text-[10px] text-neutral-500">عرض ترحيبي</span>
                   ) : null}
                 </dd>
                 <dt className="text-neutral-500">الوسيلة</dt>
@@ -461,7 +481,7 @@ export function AdminPaymentRequestsPanel() {
                   <>
                     <button
                       type="button"
-                      className="cc-btn cc-btn--compact cc-btn--success"
+                      className="cc-btn cc-btn--compact cc-btn--primary"
                       onClick={() => setAction({ kind: "approve", request: r })}
                     >
                       <Check className="h-4 w-4" />
@@ -469,7 +489,7 @@ export function AdminPaymentRequestsPanel() {
                     </button>
                     <button
                       type="button"
-                      className="cc-btn cc-btn--compact cc-btn--danger"
+                      className="cc-btn cc-btn--compact"
                       onClick={() => setAction({ kind: "reject", request: r })}
                     >
                       <X className="h-4 w-4" />

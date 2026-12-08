@@ -1,15 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  Check,
-  CheckCircle2,
-  Clock3,
-  Copy,
-  FileUp,
-  Landmark,
-  Loader2,
-  XCircle,
-} from "lucide-react";
+import { Check, Copy, Loader2, Paperclip } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
   buildWhatsAppPaymentMessage,
@@ -38,22 +29,24 @@ import {
 import { MEMBERSHIP_QUERY_KEY } from "@/lib/platform/membership";
 import { cn } from "@/lib/utils";
 
-const TONE_CLASS: Record<StatusTone, string> = {
-  warning: "bg-[#FFF4E5] text-[#B45309]",
-  info: "bg-[#EEF4FF] text-[#1D4ED8]",
-  success: "bg-[#ECF7EA] text-[#3F7D38]",
-  danger: "bg-[#FDECEC] text-[#B91C1C]",
-  neutral: "bg-[#F1F5F9] text-[#64748B]",
+/** Muted status text colors — no filled chips. */
+const TONE_TEXT: Record<StatusTone, string> = {
+  warning: "text-[#B45309]",
+  info: "text-[#1D4ED8]",
+  success: "text-[#3F7D38]",
+  danger: "text-[#B91C1C]",
+  neutral: "text-[#8C8173]",
 };
 
 export function PaymentStatusChip({ request }: { request: Pick<PaymentRequest, "displayStatus"> }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 font-[Tajawal] text-[11px] font-extrabold",
-        TONE_CLASS[PAYMENT_STATUS_TONE[request.displayStatus] ?? "neutral"],
+        "inline-flex items-center gap-1.5 font-[Tajawal] text-[12px] font-bold",
+        TONE_TEXT[PAYMENT_STATUS_TONE[request.displayStatus] ?? "neutral"],
       )}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
       {paymentStatusLabel(request.displayStatus)}
     </span>
   );
@@ -82,13 +75,10 @@ export function CopyField({
   const [copied, setCopied] = useState(false);
   if (!value) return null;
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-[#F1EEE9] py-2 last:border-0">
+    <div className="flex items-center justify-between gap-3 py-2.5">
       <div className="min-w-0 text-right">
-        <p className="font-[Tajawal] text-[11px] font-bold text-[#94A3B8]">{label}</p>
-        <p
-          className="break-all font-[Tajawal] text-[13px] font-extrabold text-[#0F172A]"
-          dir="auto"
-        >
+        <p className="font-[Tajawal] text-[11px] text-[#8C8173]">{label}</p>
+        <p className="break-all font-[Tajawal] text-[13px] font-bold text-[#1F1B18]" dir="auto">
           {display ?? value}
         </p>
       </div>
@@ -98,57 +88,41 @@ export function CopyField({
         onClick={() => {
           void navigator.clipboard?.writeText(value).then(() => {
             setCopied(true);
-            window.setTimeout(() => setCopied(false), 1600);
+            window.setTimeout(() => setCopied(false), 1500);
           });
         }}
         className={cn(
-          "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border px-2.5 font-[Tajawal] text-[11px] font-extrabold transition",
-          copied
-            ? "border-[#5C9E54] bg-[#ECF7EA] text-[#3F7D38]"
-            : "border-[#E8E4DE] bg-white text-[#475569]",
+          "grid h-9 w-9 shrink-0 place-items-center rounded-full transition",
+          copied ? "bg-[#ECF7EA] text-[#3F7D38]" : "bg-[#F4F1ED] text-[#6B6259]",
         )}
       >
-        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-        {copied ? "تم النسخ" : "نسخ"}
+        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
       </button>
     </div>
   );
 }
 
-function JourneyTimeline({ request }: { request: PaymentRequest }) {
+/** One thin bar split in four + the next step's name. */
+function JourneyBar({ request }: { request: PaymentRequest }) {
   const done = journeyProgress(request.displayStatus);
   if (done < 0) return null;
+  const next = PAYMENT_JOURNEY_STEPS[Math.min(done + 1, PAYMENT_JOURNEY_STEPS.length - 1)];
   return (
-    <ol className="mt-3 grid grid-cols-4 gap-1" aria-label="مراحل الطلب">
-      {PAYMENT_JOURNEY_STEPS.map((step, index) => {
-        const complete = index <= done;
-        const current = index === done + 1;
-        return (
-          <li key={step.key} className="flex flex-col items-center gap-1 text-center">
-            <span
-              className={cn(
-                "grid h-6 w-6 place-items-center rounded-full border text-[10px] font-black",
-                complete
-                  ? "border-[#5C9E54] bg-[#5C9E54] text-white"
-                  : current
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-[#E2E8F0] bg-white text-[#CBD5E1]",
-              )}
-            >
-              {complete ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
-            </span>
-            <span
-              className={cn(
-                "font-[Tajawal] text-[10px] font-bold leading-tight",
-                complete ? "text-[#3F7D38]" : current ? "text-primary" : "text-[#94A3B8]",
-              )}
-            >
-              {step.label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="mt-3" aria-label="مراحل الطلب">
+      <div className="flex gap-1">
+        {PAYMENT_JOURNEY_STEPS.map((step, i) => (
+          <span
+            key={step.key}
+            className={cn("h-1 flex-1 rounded-full", i <= done ? "bg-primary" : "bg-[#ECE6DF]")}
+          />
+        ))}
+      </div>
+      {done < PAYMENT_JOURNEY_STEPS.length - 1 ? (
+        <p className="mt-1.5 font-[Tajawal] text-[11px] text-[#8C8173]">
+          الخطوة التالية: {next.label}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -183,6 +157,7 @@ export function PaymentRequestCard({
     () => bankAccounts.find((b) => b.id === request.bankAccountId) ?? null,
     [bankAccounts, request.bankAccountId],
   );
+  const full = variant === "full";
   const awaiting = request.displayStatus === "awaiting_payment";
   const open = awaiting || request.displayStatus === "under_review";
   const isBank = request.methodKey === "bank_transfer";
@@ -210,164 +185,132 @@ export function PaymentRequestCard({
     ]);
   };
 
+  const run = async (kind: "upload" | "whatsapp" | "cancel", fn: () => Promise<PaymentRequest>) => {
+    setBusy(kind);
+    setError(null);
+    try {
+      await refresh(await fn());
+      return true;
+    } catch (err) {
+      setError(paymentErrorMessage(err));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const handleUpload = async () => {
-    if (!file) {
-      setError("اختر صورة أو ملف PDF لإثبات التحويل.");
-      return;
-    }
-    setBusy("upload");
-    setError(null);
-    try {
-      const path = await uploadPaymentProof(request.id, file);
-      await refresh(await submitPaymentRequest(request.id, path));
-      setFile(null);
-    } catch (err) {
-      setError(paymentErrorMessage(err));
-    } finally {
-      setBusy(null);
-    }
+    if (!file) return;
+    const ok = await run("upload", async () =>
+      submitPaymentRequest(request.id, await uploadPaymentProof(request.id, file)),
+    );
+    if (ok) setFile(null);
   };
 
-  const handleWhatsappSent = async () => {
-    setBusy("whatsapp");
-    setError(null);
-    try {
-      await refresh(await submitPaymentRequest(request.id, null));
-    } catch (err) {
-      setError(paymentErrorMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleCancel = async () => {
-    setBusy("cancel");
-    setError(null);
-    try {
-      await refresh(await cancelMyPaymentRequest(request.id));
-      setConfirmCancel(false);
-    } catch (err) {
-      setError(paymentErrorMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const statusNote =
+    request.displayStatus === "under_review"
+      ? isWhatsapp
+        ? "بعد إتمام الدفع والتحقق من وصول المبلغ نفعّل عضويتك ونرسل لك إشعاراً."
+        : "استلمنا إثبات التحويل. بعد التحقق من وصول المبلغ نفعّل عضويتك ونرسل لك إشعاراً."
+      : request.displayStatus === "activated"
+        ? `تم تفعيل عضويتك${request.activatedAt ? ` في ${formatDateTime(request.activatedAt)}` : ""}.`
+        : request.adminNote;
 
   return (
     <article
       className={cn(
-        "rounded-2xl border bg-white text-right",
-        variant === "full" ? "border-[#E8E4DE] p-4" : "border-[#EEEAE4] p-3",
+        "rounded-2xl bg-white text-right",
+        full ? "border border-[#ECE6DF] p-4" : "border border-[#F1ECE6] px-4 py-3",
       )}
       dir="rtl"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-[Tajawal] text-[14px] font-black text-[#0F172A]">
+          <p className="font-[Tajawal] text-[14px] font-extrabold text-[#1F1B18]">
             {tierDisplayName(request.tier)} · {termLabel(request.termMonths)}
           </p>
-          <p className="mt-0.5 font-[Tajawal] text-[11px] text-[#64748B]">
+          <p className="mt-0.5 font-[Tajawal] text-[11px] text-[#8C8173]">
             {paymentMethodLabel(request.methodKey)} · {formatDateTime(request.createdAt)}
           </p>
         </div>
+        <p className="shrink-0 font-[Tajawal] text-[16px] font-extrabold text-[#1F1B18]" dir="ltr">
+          {formatPaymentAmount(request.amount, request.currency)}
+        </p>
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-2">
         <PaymentStatusChip request={request} />
+        <span className="font-mono text-[12px] tracking-wide text-[#6B6259]" dir="ltr">
+          {request.referenceCode}
+        </span>
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-2 rounded-xl bg-[#FAF8F5] px-3 py-2.5">
-        <div>
-          <p className="font-[Tajawal] text-[10px] font-bold text-[#94A3B8]">الرقم المرجعي</p>
-          <p className="font-mono text-[14px] font-black tracking-wide text-[#0F172A]" dir="ltr">
-            {request.referenceCode}
-          </p>
-        </div>
-        <div className="text-left">
-          <p className="font-[Tajawal] text-[10px] font-bold text-[#94A3B8]">المبلغ</p>
-          <p className="font-[Tajawal] text-[18px] font-black text-[#0F172A]" dir="ltr">
-            {formatPaymentAmount(request.amount, request.currency)}
-            {request.welcomeOffer &&
-            request.regularAmount &&
-            request.regularAmount > request.amount ? (
-              <s className="ms-1.5 text-[12px] font-bold text-[#94A3B8]">
-                {formatPaymentAmount(request.regularAmount, request.currency)}
-              </s>
-            ) : null}
-          </p>
-        </div>
-      </div>
+      {full ? <JourneyBar request={request} /> : null}
 
-      {variant === "full" ? <JourneyTimeline request={request} /> : null}
-
-      {variant === "full" && awaiting && isBank ? (
-        <div className="mt-4 space-y-3">
+      {full && awaiting && isBank ? (
+        <div className="mt-4">
           {bank ? (
-            <div className="rounded-xl border border-[#E8E4DE] px-3 py-1">
-              <p className="flex items-center gap-1.5 py-2 font-[Tajawal] text-[12px] font-black text-[#0F172A]">
-                <Landmark className="h-4 w-4 text-primary" />
-                بيانات التحويل · {bank.country} · {bank.currency}
-              </p>
+            <div className="divide-y divide-[#F1ECE6] border-y border-[#F1ECE6]">
               <CopyField label="اسم المستفيد" value={bank.beneficiaryName} />
-              <CopyField label="اسم البنك" value={bank.bankName} />
+              <CopyField label="البنك" value={bank.bankName} />
               <CopyField label="رقم الحساب" value={bank.accountNumber} />
               <CopyField label="IBAN" value={bank.iban} display={formatIban(bank.iban)} />
               <CopyField label="SWIFT" value={bank.swift} />
               <CopyField
-                label="المبلغ والعملة"
+                label={`المبلغ (${request.currency})`}
                 value={String(request.amount)}
                 display={formatPaymentAmount(request.amount, request.currency)}
               />
               <CopyField
-                label="الرقم المرجعي (اكتبه في سبب التحويل)"
+                label="الرقم المرجعي — اكتبه في سبب التحويل"
                 value={request.referenceCode}
               />
             </div>
           ) : (
-            <p className="rounded-xl bg-[#FFF4E5] px-3 py-2 font-[Tajawal] text-[12px] font-bold text-[#B45309]">
+            <p className="font-[Tajawal] text-[12px] text-[#B45309]">
               الحساب البنكي لهذا الطلب لم يعد متاحاً. ألغِ الطلب وأنشئ طلباً جديداً.
             </p>
           )}
           {bank?.instructionsAr || instructions ? (
-            <p className="font-[Tajawal] text-[12px] leading-relaxed text-[#475569]">
+            <p className="mt-3 font-[Tajawal] text-[12px] leading-relaxed text-[#6B6259]">
               {bank?.instructionsAr || instructions}
             </p>
           ) : null}
 
-          <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-[#FAF8F5] p-3">
-            <p className="font-[Tajawal] text-[12px] font-black text-[#0F172A]">إثبات التحويل</p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
-              className="hidden"
-              onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
-                setError(null);
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E8E4DE] bg-white font-[Tajawal] text-[13px] font-bold text-[#475569]"
-            >
-              <FileUp className="h-4 w-4" />
-              {file ? file.name : "اختر صورة الإيصال أو ملف PDF"}
-            </button>
-            <button
-              type="button"
-              disabled={!file || busy !== null}
-              onClick={() => void handleUpload()}
-              className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-[Tajawal] text-[14px] font-extrabold text-white disabled:opacity-50"
-            >
-              {busy === "upload" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {busy === "upload" ? "جاري الإرسال…" : "إرسال الطلب للمراجعة"}
-            </button>
-          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
+            className="hidden"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              setError(null);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E7E1D9] font-[Tajawal] text-[13px] font-bold text-[#4A423B]"
+          >
+            <Paperclip className="h-4 w-4" />
+            <span className="truncate">{file ? file.name : "إرفاق إثبات التحويل"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={!file || busy !== null}
+            onClick={() => void handleUpload()}
+            className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-[Tajawal] text-[14px] font-bold text-white disabled:opacity-40"
+          >
+            {busy === "upload" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {busy === "upload" ? "جاري الإرسال…" : "إرسال للمراجعة"}
+          </button>
         </div>
       ) : null}
 
-      {variant === "full" && awaiting && isWhatsapp ? (
-        <div className="mt-4 space-y-2">
+      {full && awaiting && isWhatsapp ? (
+        <div className="mt-4">
           {instructions ? (
-            <p className="font-[Tajawal] text-[12px] leading-relaxed text-[#475569]">
+            <p className="font-[Tajawal] text-[12px] leading-relaxed text-[#6B6259]">
               {instructions}
             </p>
           ) : null}
@@ -376,49 +319,27 @@ export function PaymentRequestCard({
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => void handleWhatsappSent()}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] font-[Tajawal] text-[14px] font-extrabold text-white"
+              onClick={() => void run("whatsapp", () => submitPaymentRequest(request.id, null))}
+              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] font-[Tajawal] text-[14px] font-bold text-white"
             >
               {busy === "whatsapp" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <WhatsAppIcon className="h-5 w-5" />
               )}
-              أكمل الدفع عبر واتساب
+              متابعة عبر واتساب
             </a>
           ) : (
-            <p className="rounded-xl bg-[#FFF4E5] px-3 py-2 font-[Tajawal] text-[12px] font-bold text-[#B45309]">
+            <p className="mt-2 font-[Tajawal] text-[12px] text-[#B45309]">
               رقم واتساب غير مضبوط بعد. تواصل مع الدعم.
             </p>
           )}
-          <p className="text-center font-[Tajawal] text-[11px] text-[#94A3B8]">
-            ستُرسل رسالة جاهزة بالرقم المرجعي وتفاصيل اشتراكك.
-          </p>
         </div>
       ) : null}
 
-      {request.displayStatus === "under_review" ? (
-        <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#EEF4FF] px-3 py-2.5 font-[Tajawal] text-[12px] leading-relaxed text-[#1E3A8A]">
-          <Clock3 className="mt-0.5 h-4 w-4 shrink-0" />
-          {isWhatsapp
-            ? "أرسلت طلبك عبر واتساب. بعد إتمام الدفع والتحقق من وصول المبلغ سنفعّل عضويتك ونرسل لك إشعاراً."
-            : "استلمنا إثبات التحويل. نتحقق من وصول المبلغ ثم نفعّل عضويتك ونرسل لك إشعاراً."}
-        </p>
-      ) : null}
-      {request.displayStatus === "activated" ? (
-        <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#ECF7EA] px-3 py-2.5 font-[Tajawal] text-[12px] font-bold leading-relaxed text-[#2F5F2A]">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          تم تأكيد الدفع وتفعيل عضويتك{" "}
-          {request.activatedAt ? `في ${formatDateTime(request.activatedAt)}` : ""}.
-        </p>
-      ) : null}
-      {(request.displayStatus === "rejected" ||
-        request.displayStatus === "cancelled" ||
-        request.displayStatus === "refunded") &&
-      request.adminNote ? (
-        <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2.5 font-[Tajawal] text-[12px] leading-relaxed text-[#475569]">
-          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#94A3B8]" />
-          {request.adminNote}
+      {statusNote && (full || request.displayStatus === "rejected") ? (
+        <p className="mt-3 font-[Tajawal] text-[12px] leading-relaxed text-[#6B6259]">
+          {statusNote}
         </p>
       ) : null}
 
@@ -428,27 +349,29 @@ export function PaymentRequestCard({
         </p>
       ) : null}
 
-      {variant === "full" && open ? (
+      {full && open ? (
         confirmCancel ? (
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#FDECEC] px-3 py-2">
-            <span className="font-[Tajawal] text-[12px] font-bold text-[#991B1B]">
-              إلغاء هذا الطلب؟
-            </span>
-            <div className="flex gap-2">
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="font-[Tajawal] text-[12px] text-[#6B6259]">إلغاء هذا الطلب؟</span>
+            <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmCancel(false)}
-                className="min-h-9 rounded-lg border border-[#E8E4DE] bg-white px-3 font-[Tajawal] text-[12px] font-bold text-[#475569]"
+                className="min-h-9 font-[Tajawal] text-[12px] font-bold text-[#6B6259]"
               >
                 تراجع
               </button>
               <button
                 type="button"
                 disabled={busy !== null}
-                onClick={() => void handleCancel()}
-                className="min-h-9 rounded-lg bg-[#B91C1C] px-3 font-[Tajawal] text-[12px] font-bold text-white disabled:opacity-60"
+                onClick={() =>
+                  void run("cancel", () => cancelMyPaymentRequest(request.id)).then(() =>
+                    setConfirmCancel(false),
+                  )
+                }
+                className="min-h-9 font-[Tajawal] text-[12px] font-bold text-[#B91C1C] disabled:opacity-50"
               >
-                {busy === "cancel" ? "جاري الإلغاء…" : "نعم، ألغِ الطلب"}
+                {busy === "cancel" ? "جاري الإلغاء…" : "نعم، ألغِ"}
               </button>
             </div>
           </div>
@@ -456,7 +379,7 @@ export function PaymentRequestCard({
           <button
             type="button"
             onClick={() => setConfirmCancel(true)}
-            className="mt-3 w-full text-center font-[Tajawal] text-[12px] font-bold text-[#94A3B8] underline-offset-2 hover:underline"
+            className="mt-3 min-h-9 w-full text-center font-[Tajawal] text-[12px] text-[#8C8173]"
           >
             إلغاء الطلب أو تغيير وسيلة الدفع
           </button>
