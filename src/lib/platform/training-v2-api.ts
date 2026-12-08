@@ -247,6 +247,35 @@ export async function hasOwnLoggedSetsForSession(input: {
   return (count ?? 0) > 0;
 }
 
+/**
+ * Completed working sets the client logged on a day (warm-ups and skipped sets excluded). Used for
+ * the "did they really train it?" rule on a session left open (session-completion.ts).
+ * Returns null when it cannot be read, so callers stay quiet instead of guessing.
+ */
+export async function countOwnCompletedWorkingSets(input: {
+  sessionDate: string;
+  assignmentId: string | null;
+}): Promise<number | null> {
+  const { data: auth } = await supabase.auth.getUser();
+  const userId = auth.user?.id;
+  if (!userId || !input.sessionDate) return null;
+  let query = supabase
+    .from("workout_set_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("session_date", input.sessionDate)
+    .eq("skipped", false)
+    .eq("set_completed", true)
+    .or("set_type.is.null,set_type.neq.WARMUP");
+  if (input.assignmentId) query = query.eq("assignment_id", input.assignmentId);
+  const { count, error } = await query;
+  if (error) {
+    console.warn("[training-v2] countOwnCompletedWorkingSets failed", error.message);
+    return null;
+  }
+  return count ?? 0;
+}
+
 export async function listOwnRecentWorkingSetSummaries(limit = 80) {
   const { data: auth } = await supabase.auth.getUser();
   const userId = auth.user?.id;

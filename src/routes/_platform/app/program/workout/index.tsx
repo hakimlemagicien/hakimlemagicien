@@ -1307,10 +1307,19 @@ function WorkoutDayPage() {
     storedSession?.sessionKey ===
       getTodayWorkoutSessionKey(sessionExercises.map((exercise) => exercise.external_id)) &&
     isStoredWorkoutInterrupted(storedSession);
+  const previousUnfinished = applyStoredProgress ? continuity.previousUnfinished : null;
+  const previousWeekday = previousUnfinished
+    ? new Intl.DateTimeFormat("ar", { weekday: "long" }).format(
+        new Date(`${previousUnfinished.sessionDate}T12:00:00`),
+      )
+    : null;
   const resumeNotice =
     interrupted || continuity.resumeHasProgress
-      ? "جلسة سابقة غير مكتملة — يمكنك الاستكمال من حيث توقفت."
-      : undefined;
+      ? "حصة اليوم لم تكتمل بعد — يمكنك الاستكمال من حيث توقفت."
+      : previousUnfinished
+        ? // Informative only (<50% done): today's planned session stays as it is — never train both.
+          `لم تكتمل حصة ${previousWeekday}${previousUnfinished.title ? ` (${previousUnfinished.title})` : ""}. تابع اليوم بحصتك المخططة فقط.`
+        : undefined;
   const sessionPresentation = useMemo(
     () =>
       resolveSessionPresentation({
