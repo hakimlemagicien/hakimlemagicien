@@ -18,10 +18,18 @@ import {
 } from "@/lib/platform/strategy-matrix";
 import { buildWeekdayPlansForAssignedRuntime } from "@/lib/platform/strategy-matrix/calendar-runtime";
 import {
+  countOwnCompletedWorkingSets,
   hasOwnLoggedSetsForSession,
   listOwnRecentWorkoutSessions,
   updateWorkoutSessionStatus,
 } from "@/lib/platform/training-v2-api";
+import {
+  isResumableToday,
+  pickPreviousOpenSession,
+  previousSessionVerdict,
+  sessionCompletionRatio,
+  type PreviousSessionVerdict,
+} from "@/lib/platform/continuity/session-completion";
 import { readPendingQueue } from "@/lib/platform/workout-runtime/pending-sync";
 import {
   getWeekdayIdFromDate,
@@ -74,20 +82,61 @@ export function useProgramContinuity(runtime: ClientTrainingRuntime | undefined,
     });
   }, [enabled, runtime, sessionsQuery.data]);
 
+  const todayKey = getLocalDateKey();
+  const todayId = getWeekdayIdFromDate();
+  const assignedPlans = useMemo(() => {
+    if (!runtime || runtime.reason !== "ok") return null;
+    const base = enforceUniqueWeeklySessions(
+      buildWeekdayPlansForAssignedRuntime(runtime, resolvedStrategy),
+    );
+    if (!decision) return base;
+    return enforceUniqueWeeklySessions(
+      overlayTodayPlan({ assignedPlans: base, todayId, runtime, decision }),
+    );
+  }, [runtime, decision, todayId, resolvedStrategy]);
+  const todayPlan = assignedPlans?.[todayId] ?? null;
+  const todayProgramDayId =
+    todayPlan && !todayPlan.isRestDay ? (todayPlan.programDayId ?? null) : null;
+  const sessions = sessionsQuery.data ?? [];
+
+  // Close stale open rows from EARLIER days only — never today's own session.
   useEffect(() => {
     const nextStatus = decision?.recommended_session_status;
     if (nextStatus !== "INTERRUPTED" && nextStatus !== "PARTIALLY_COMPLETED") return;
-    const staleRow = (sessionsQuery.data ?? []).find((item) => item.status === "IN_PROGRESS");
+    const staleRow = sessions.find(
+      (item) => item.status === "IN_PROGRESS" && item.sessionDate < todayKey,
+    );
     if (staleRow) void updateWorkoutSessionStatus(staleRow.id, nextStatus);
-  }, [decision?.recommended_session_status, sessionsQuery.data]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decision?.recommended_session_status, sessionsQuery.data, todayKey]);
+
+  // A row dated today that belongs to ANOTHER program day (opened while an older build showed the wrong
+  // session) is closed, so it can never be resumed or counted as today's training.
+  useEffect(() => {
+    if (!todayProgramDayId) return;
+    const wrongDay = sessions.filter(
+      (item) =>
+        item.sessionDate === todayKey &&
+        (item.status === "IN_PROGRESS" || item.status === "READY") &&
+        item.assignmentDayId &&
+        item.assignmentDayId !== todayProgramDayId,
+    );
+    wrongDay.forEach((item) => void updateWorkoutSessionStatus(item.id, "CANCELLED"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionsQuery.data, todayProgramDayId, todayKey]);
 
   const resumeCandidate =
     decision?.action === "RESUME_SESSION" && decision.resume_session_id
-      ? ((sessionsQuery.data ?? []).find((item) => item.id === decision.resume_session_id) ?? null)
-      : null;
+      ? (sessions.find((item) => item.id === decision.resume_session_id) ?? null)
+      : // Today's own open session (the engine may point elsewhere after the strict weekly rule).
+        (sessions.find(
+          (item) =>
+            item.status === "IN_PROGRESS" &&
+            isResumableToday(item, { todayKey, todayProgramDayId }),
+        ) ?? null);
   // A stale open row is not "unfinished" when that day's session was already completed.
   const completedSameDay = resumeCandidate
-    ? (sessionsQuery.data ?? []).some(
+    ? sessions.some(
         (item) =>
           item.id !== resumeCandidate.id &&
           item.status === "COMPLETED" &&
@@ -95,10 +144,12 @@ export function useProgramContinuity(runtime: ClientTrainingRuntime | undefined,
           item.assignmentId === resumeCandidate.assignmentId,
       )
     : false;
-  // Only today's own session can be resumed: an unfinished Monday stays "unfinished" on Monday and is
-  // never offered again on Tuesday (owner report 2026-12-08 — same muscles two days in a row).
-  const resumeIsToday = resumeCandidate?.sessionDate === getLocalDateKey();
-  const resumeSession = completedSameDay || !resumeIsToday ? null : resumeCandidate;
+  // Only today's own planned session can be resumed (owner rule 2026-12-08): never yesterday's, and
+  // never a row of another program day — the client must not train two sessions back to back.
+  const resumeSession =
+    completedSameDay || !isResumableToday(resumeCandidate, { todayKey, todayProgramDayId })
+      ? null
+      : resumeCandidate;
   const resumeProgressQuery = useQuery({
     queryKey: ["workout-session-has-sets", resumeSession?.id ?? "none"],
     queryFn: () =>
@@ -113,24 +164,56 @@ export function useProgramContinuity(runtime: ClientTrainingRuntime | undefined,
   /** Show "resume" UI only when the client actually logged sets — opening the player is not progress. */
   const resumeHasProgress = Boolean(resumeSession) && resumeProgressQuery.data === true;
 
-  const todayId = getWeekdayIdFromDate();
-  const assignedPlans = useMemo(() => {
-    if (!runtime || runtime.reason !== "ok") return null;
-    const base = enforceUniqueWeeklySessions(
-      buildWeekdayPlansForAssignedRuntime(runtime, resolvedStrategy),
-    );
-    if (!decision) return base;
-    return enforceUniqueWeeklySessions(
-      overlayTodayPlan({ assignedPlans: base, todayId, runtime, decision }),
-    );
-  }, [runtime, decision, todayId, resolvedStrategy]);
+  // Previous session left open: ≥75% → count it as completed; <50% → short note; otherwise quiet.
+  const previousOpen = pickPreviousOpenSession(sessions, {
+    todayKey,
+    assignmentId: runtime?.reason === "ok" ? runtime.assignment?.id : null,
+  });
+  const previousDoneQuery = useQuery({
+    queryKey: ["workout-previous-working-sets", previousOpen?.id ?? "none"],
+    queryFn: () =>
+      countOwnCompletedWorkingSets({
+        sessionDate: previousOpen!.sessionDate,
+        assignmentId: previousOpen!.assignmentId,
+      }),
+    enabled: Boolean(previousOpen),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+  const previousVerdict: PreviousSessionVerdict =
+    previousOpen && previousDoneQuery.data != null
+      ? previousSessionVerdict(
+          sessionCompletionRatio(
+            previousDoneQuery.data,
+            previousOpen.prescribedWorkingSets ?? null,
+          ),
+        )
+      : "quiet";
+  useEffect(() => {
+    if (previousVerdict === "auto_complete" && previousOpen) {
+      void updateWorkoutSessionStatus(previousOpen.id, "COMPLETED");
+    }
+  }, [previousVerdict, previousOpen?.id]);
+  const previousUnfinished =
+    previousVerdict === "remind" && previousOpen
+      ? {
+          sessionDate: previousOpen.sessionDate,
+          title:
+            runtime?.reason === "ok"
+              ? (runtime.days.find((day) => day.day_id === previousOpen.assignmentDayId)
+                  ?.title_ar ?? null)
+              : null,
+        }
+      : null;
 
   return {
     decision,
     resumeHasProgress,
     assignedPlans,
     todayId,
-    todayKey: getLocalDateKey(),
+    todayKey,
+    /** Informative only (<50% done yesterday). Never changes today's session. */
+    previousUnfinished,
     sessionsLoading: sessionsQuery.isLoading,
     strategyLoading: trainingQuery.isLoading,
   };
