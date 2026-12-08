@@ -127,7 +127,7 @@ export function WorkoutCompleteScreen({
       }),
     [exercises, historyById, setLogs, workoutSessionId],
   );
-  const exercisesDone = progress.filter((item) => item.status === "done").length;
+  const exercisesDone = progress.filter((item) => item.status === "done" && !item.skipped).length;
   const waterMl = open ? sessionWaterMl(sessionStartedAt ?? null) : 0;
   const countQuery = useCompletedSessionsCount(
     open && runtimeMode === "v2",

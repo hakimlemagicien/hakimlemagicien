@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Droplets, X } from "lucide-react";
 import { useWaterOptional } from "@/components/platform/water/WaterContext";
 import { WATER_SEED } from "@/lib/platform/seed-content";
+import { useWorkoutMode } from "@/lib/platform/workout-runtime/workout-mode";
 
 const AUTO_DISMISS_MS = 4_000;
 
@@ -11,7 +12,9 @@ const AUTO_DISMISS_MS = 4_000;
 export function WaterReminderOverlay() {
   const water = useWaterOptional();
   const reduceMotion = useReducedMotion();
-  const reminderOpen = water?.reminderOpen ?? false;
+  const workout = useWorkoutMode();
+  // During a session the bottle in the rest card handles hydration nudges.
+  const reminderOpen = (water?.reminderOpen ?? false) && !workout.active;
   const dismiss = water?.skipWaterReminder;
 
   useEffect(() => {

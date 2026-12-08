@@ -33,3 +33,11 @@ export function sessionWaterMl(startedAt: string | null): number {
   if (!current || !startedAt || current.startedAt !== startedAt) return 0;
   return current.ml;
 }
+
+/** «تصحيح»: take back water counted in this session (never below zero). */
+export function subtractSessionWater(ml: number) {
+  if (typeof window === "undefined") return;
+  const current = read();
+  if (!current) return;
+  window.localStorage.setItem(key(), JSON.stringify({ ...current, ml: Math.max(0, current.ml - ml) }));
+}

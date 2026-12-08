@@ -2,10 +2,13 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Droplets } from "lucide-react";
 import { useWaterOptional } from "@/components/platform/water/WaterContext";
+import { useWorkoutMode } from "@/lib/platform/workout-runtime/workout-mode";
 
 export function WaterUndoToast() {
   const water = useWaterOptional();
-  if (!water) return null;
+  const workout = useWorkoutMode();
+  // In a session the bottle confirms the glass itself (2026-12-09): no bottom toast.
+  if (!water || workout.active) return null;
   const { pendingUndo, undoLastEntry } = water;
 
   if (typeof document === "undefined") return null;

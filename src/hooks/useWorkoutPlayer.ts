@@ -62,7 +62,6 @@ import {
   nextLoadAfterCalibration,
   DEFAULT_LOADED_INCREMENT_KG,
 } from "@/lib/platform/workout-runtime/calibration-runtime";
-import { shouldShowHydrationReminder } from "@/lib/platform/workout-runtime/hydration";
 import { loadForPersistence, validateSetWrite } from "@/lib/platform/workout-runtime/set-result";
 import { parseRepsLabel } from "@/lib/platform/workout-runtime/parse-reps";
 import { primeWorkoutAudio } from "@/lib/platform/workout-runtime/audio";
@@ -70,6 +69,22 @@ import { parseTimedVolume, timedTargetSeconds } from "@/lib/platform/workout-run
 import { resolveExerciseKind } from "@/lib/platform/workout-runtime/exercise-kind";
 import { trackTrainingEvent } from "@/lib/platform/training-progress/analytics";
 import { runClientLoopAfterSession } from "@/lib/platform/client-loop";
+import { nextOpenIndex, rowBelongsToSlot } from "@/lib/platform/workout-runtime/session-tools";
+
+/** Exercises swapped inside today's session (slot index → replacement), per account. */
+function swapsStorageKey(sessionKey: string) {
+  return userScopedStorageKey(`hakim:workout-swaps:v1:${sessionKey}`);
+}
+
+function readSwaps(sessionKey: string): Record<number, WorkoutSessionExercise> {
+  if (typeof window === "undefined") return {};
+  try {
+    const value = JSON.parse(window.localStorage.getItem(swapsStorageKey(sessionKey)) ?? "{}");
+    return value && typeof value === "object" ? (value as Record<number, WorkoutSessionExercise>) : {};
+  } catch {
+    return {};
+  }
+}
 
 export type ExerciseRunStatus = "active" | "done" | "pending";
 /** "go" = short 3-2-1 countdown before the next set (Training V2). */
@@ -79,6 +94,8 @@ export type WorkoutRuntimeMode = "v2" | "legacy_free";
 export type ExerciseRunState = {
   completedSets: number;
   status: ExerciseRunStatus;
+  /** Skipped by the client: closed for the flow, never counted as completed. */
+  skipped?: boolean;
 };
 
 export type SetLogDraft = {
@@ -122,6 +139,7 @@ function createInitialProgress(
       progress: stored.progress.map((item) => ({
         completedSets: item.completedSets,
         status: item.status,
+        ...(item.skipped ? { skipped: true } : {}),
       })),
       exerciseIndex: stored.exerciseIndex,
       setLogs: stored.setLogs,
@@ -152,19 +170,29 @@ function createInitialProgress(
 }
 
 export function useWorkoutPlayer(
-  exercises: WorkoutSessionExercise[],
+  baseExercises: WorkoutSessionExercise[],
   meta: WorkoutSessionMeta,
   initialExerciseIndex = 0,
   options: WorkoutPlayerOptions = {},
 ) {
   const runtimeMode: WorkoutRuntimeMode = options.runtimeMode ?? "v2";
   const isV2 = runtimeMode === "v2";
+  // The session key stays on the program's own slots, so a swap never starts a new session.
   const sessionKey = useMemo(
     () =>
       getTodayWorkoutSessionKey(
-        exercises.map((item) => item.assignmentExerciseId ?? item.external_id),
+        baseExercises.map((item) => item.assignmentExerciseId ?? item.external_id),
       ),
-    [exercises],
+    [baseExercises],
+  );
+  const [swaps, setSwaps] = useState<Record<number, WorkoutSessionExercise>>({});
+  useEffect(() => {
+    setSwaps(readSwaps(sessionKey));
+  }, [sessionKey]);
+  /** Today's exercises with in-session swaps applied (the program itself is untouched). */
+  const exercises = useMemo(
+    () => baseExercises.map((item, index) => swaps[index] ?? item),
+    [baseExercises, swaps],
   );
   const initialState = useMemo(
     () => createInitialProgress(exercises, initialExerciseIndex, sessionKey),
@@ -583,9 +611,7 @@ export function useWorkoutPlayer(
     let cancelled = false;
     void listOwnSetLogsForDate(date).then((rows) => {
       if (cancelled || !rows.length) return;
-      const relevant = rows.filter((row) =>
-        exercises.some((item) => item.external_id === row.exercise_external_id),
-      );
+      const relevant = rows.filter((row) => exercises.some((item) => rowBelongsToSlot(row, item)));
       if (!relevant.length) return;
       setSetLogs((prev) => {
         const pendingIds = new Set(
@@ -629,35 +655,38 @@ export function useWorkoutPlayer(
       });
       // Resume (2026-12-07): «استكمل التمرين» used to open the first exercise even when it was
       // already done on the server; move to the first exercise that still has sets to do.
-      const loggedCount = (externalId: string) =>
-        relevant.filter((row) => row.exercise_external_id === externalId).length;
+      // Counted per slot (2026-12-09): the same exercise twice in a session (treadmill warm-up
+      // and cool-down) used to colour the last exercise of the progress bar before it started.
+      const slotRows = (exercise: WorkoutSessionExercise) =>
+        relevant.filter((row) => rowBelongsToSlot(row, exercise));
+      const loggedCount = (exercise: WorkoutSessionExercise) => slotRows(exercise).length;
       if (!setInProgressRef.current) {
         setExerciseIndex((current) => {
           const currentExercise = exercises[current];
-          if (!currentExercise || loggedCount(currentExercise.external_id) < currentExercise.sets) {
+          if (!currentExercise || loggedCount(currentExercise) < currentExercise.sets) {
             return current;
           }
-          const next = exercises.findIndex((exercise) => loggedCount(exercise.external_id) < exercise.sets);
+          const next = exercises.findIndex((exercise) => loggedCount(exercise) < exercise.sets);
           return next >= 0 ? next : current;
         });
       }
       setProgress((prev) =>
         exercises.map((exercise, index) => {
-          const n = relevant.filter(
-            (row) => row.exercise_external_id === exercise.external_id,
-          ).length;
+          const own = slotRows(exercise);
+          const skipped = Boolean(prev[index]?.skipped) || own.some((row) => row.skipped);
           const completedSets = Math.max(
             prev[index]?.completedSets ?? 0,
-            Math.min(n, exercise.sets),
+            Math.min(own.filter((row) => !row.skipped).length, exercise.sets),
           );
           return {
             completedSets,
             status:
-              completedSets >= exercise.sets
+              skipped || completedSets >= exercise.sets
                 ? "done"
                 : completedSets > 0 || index === 0
                   ? "active"
                   : "pending",
+            ...(skipped ? { skipped: true } : {}),
           };
         }),
       );
@@ -738,7 +767,15 @@ export function useWorkoutPlayer(
     ).length;
   }, [setLogs, exercises]);
 
-  const nextExercise = exercises[exerciseIndex + 1] ?? null;
+  const sessionSets = useMemo(() => exercises.map((item) => item.sets), [exercises]);
+  /** Next exercise still to do (skips done / skipped ones, wraps to one jumped over). */
+  const nextOpen = useMemo(() => {
+    const projected = progress.map((item, index) =>
+      index === exerciseIndex ? { ...item, status: "done" as const } : item,
+    );
+    return nextOpenIndex(projected, sessionSets, exerciseIndex);
+  }, [exerciseIndex, progress, sessionSets]);
+  const nextExercise = nextOpen >= 0 ? (exercises[nextOpen] ?? null) : null;
 
   const restUpcoming = useMemo(() => {
     if (!currentExercise) return null;
@@ -815,7 +852,7 @@ export function useWorkoutPlayer(
   const restSecondsForCurrent = isV2 ? v2Targets.restSeconds : (currentExercise?.restSeconds ?? 0);
   const isFinalSetOfSession =
     Boolean(currentExercise) &&
-    exerciseIndex >= exercises.length - 1 &&
+    nextOpen < 0 &&
     currentProgress.completedSets + 1 >= (currentExercise?.sets ?? 0);
 
   const openSetSheet = useCallback(() => {
@@ -856,11 +893,11 @@ export function useWorkoutPlayer(
         if (index === exerciseIndex) {
           return { completedSets: nextCompletedSets, status: isExerciseDone ? "done" : "active" };
         }
-        if (isExerciseDone && index === exerciseIndex + 1) return { ...item, status: "active" };
+        if (isExerciseDone && index === nextOpen) return { ...item, status: "active" };
         return item;
       }),
     );
-    if (!isExerciseDone || exerciseIndex < exercises.length - 1) {
+    if (!isExerciseDone || nextOpen >= 0) {
       const clock = reportRestClock;
       setReportRestClock(null);
       if (clock && remainingRestSeconds(clock) > 0) {
@@ -889,9 +926,12 @@ export function useWorkoutPlayer(
     setSetInProgress(false);
     setVideoOpen(false);
     setVideoAutoPlay(false);
+    const anySkipped = progress.some((item) => item.skipped);
     void persistSession().then((id) => {
-      if (id) void updateWorkoutSessionStatus(id, "COMPLETED");
-      trackTrainingEvent("workout_completed", { runtime: isV2 ? "v2" : "legacy_free" });
+      if (id) void updateWorkoutSessionStatus(id, anySkipped ? "PARTIALLY_COMPLETED" : "COMPLETED");
+      const runtime = isV2 ? "v2" : "legacy_free";
+      if (anySkipped) trackTrainingEvent("workout_partial", { runtime });
+      else trackTrainingEvent("workout_completed", { runtime });
       void runClientLoopAfterSession(isV2);
     });
     void supabase.auth.getUser().then(({ data }) => {
@@ -902,7 +942,9 @@ export function useWorkoutPlayer(
     exerciseIndex,
     exercises,
     isV2,
+    nextOpen,
     persistSession,
+    progress,
     reportRestClock,
     startRest,
     v2Targets.restSeconds,
@@ -1121,11 +1163,11 @@ export function useWorkoutPlayer(
   const startAfterGo = useCallback(() => {
     const exercise = exercises[exerciseIndex];
     const completed = progress[exerciseIndex]?.completedSets ?? 0;
-    const isExerciseDone = Boolean(exercise && completed >= exercise.sets);
-    if (isExerciseDone && exerciseIndex < exercises.length - 1) {
-      const nextIndex = exerciseIndex + 1;
+    const isExerciseDone = Boolean(exercise && (completed >= exercise.sets || progress[exerciseIndex]?.skipped));
+    if (isExerciseDone && nextOpen >= 0) {
+      const nextIndex = nextOpen;
       setExerciseIndex(nextIndex);
-      setCurrentSetNumber(1);
+      setCurrentSetNumber(Math.max(1, (progress[nextIndex]?.completedSets ?? 0) + 1));
       setHeroKey((value) => value + 1);
       setCalibrationAction(null);
     }
@@ -1134,7 +1176,7 @@ export function useWorkoutPlayer(
     setVideoOpen(true);
     setVideoAutoPlay(true);
     setStartedAtRef.current = new Date().toISOString();
-  }, [exerciseIndex, exercises, progress]);
+  }, [exerciseIndex, exercises, nextOpen, progress]);
 
   const skipRest = useCallback(() => finishRest(), [finishRest]);
 
@@ -1160,17 +1202,6 @@ export function useWorkoutPlayer(
     setHydrationVisible(false);
     setHydrationLastShownAt(new Date().toISOString());
   }, []);
-
-  useEffect(() => {
-    if (phase !== "rest") return;
-    const show = shouldShowHydrationReminder({
-      sessionStartedAt,
-      completedWorkingSets,
-      lastShownAt: hydrationLastShownAt,
-      phase,
-    });
-    if (show) setHydrationVisible(true);
-  }, [completedWorkingSets, hydrationLastShownAt, phase, sessionStartedAt]);
 
   const finishWorkoutEarly = useCallback(() => {
     const remaining = progress.some(
@@ -1206,6 +1237,153 @@ export function useWorkoutPlayer(
     setVideoAutoPlay(false);
     setPhase("set-sheet");
   }, [lastLogForCurrent, v2Targets.durationMax, v2Targets.repsMax]);
+
+  /**
+   * «تخطي هذا التمرين» (2026-12-09): the sets already done stay; the rest are logged as
+   * skipped (never completed) and the client goes straight to the next exercise.
+   */
+  const skipExercise = useCallback(() => {
+    const exercise = exercises[exerciseIndex];
+    if (!exercise || phase === "complete") return;
+    const done = progress[exerciseIndex]?.completedSets ?? 0;
+    const skippedAt = new Date().toISOString();
+    const skippedLogs: StoredSetLog[] = [];
+    for (let setNumber = done + 1; setNumber <= exercise.sets; setNumber += 1) {
+      skippedLogs.push({
+        exerciseExternalId: exercise.external_id,
+        exerciseId: exercise.id,
+        setNumber,
+        weightKg: null,
+        reps: null,
+        durationSeconds: null,
+        effort: null,
+        effortV2: null,
+        notes: "",
+        skipped: true,
+        setCompleted: false,
+        setType: isWarmUpActivityRole(exercise.activityRole) ? "WARMUP" : "WORKING",
+        syncStatus: isV2 ? "PENDING_SYNC" : "SAVED",
+        loggedAt: skippedAt,
+      });
+    }
+    setSetLogs((prev) => [
+      ...prev.filter(
+        (item) =>
+          !(item.exerciseExternalId === exercise.external_id && item.setNumber > done && !item.setCompleted),
+      ),
+      ...skippedLogs,
+    ]);
+    if (isV2 && skippedLogs.length) {
+      void (async () => {
+        const sessionId = (await persistSession()) ?? sessionIdRef.current;
+        for (const log of skippedLogs) {
+          await upsertWorkoutSetLog({
+            exerciseId: exercise.id,
+            exerciseExternalId: exercise.external_id,
+            setNumber: log.setNumber,
+            weightKg: null,
+            reps: null,
+            effort: null,
+            notes: "",
+            skipped: true,
+            assignmentId: exercise.assignmentId ?? null,
+            assignmentExerciseId: exercise.assignmentExerciseId ?? null,
+            workoutSessionId: sessionId,
+            setType: log.setType ?? "WORKING",
+            setCompleted: false,
+          });
+        }
+      })();
+    }
+    trackTrainingEvent("exercise_skipped", { runtime: isV2 ? "v2" : "legacy_free" });
+    const nextProgress = progress.map((item, index) =>
+      index === exerciseIndex ? { ...item, status: "done" as const, skipped: true } : item,
+    );
+    const next = nextOpenIndex(nextProgress, sessionSets, exerciseIndex);
+    setProgress(
+      next >= 0
+        ? nextProgress.map((item, index) =>
+            index === next && item.status === "pending" ? { ...item, status: "active" as const } : item,
+          )
+        : nextProgress,
+    );
+    setReportRestClock(null);
+    setRestClock(null);
+    setCalibrationAction(null);
+    if (next < 0) {
+      setPhase("complete");
+      setSetInProgress(false);
+      setVideoOpen(false);
+      setVideoAutoPlay(false);
+      void persistSession().then((id) => {
+        if (id) void updateWorkoutSessionStatus(id, "PARTIALLY_COMPLETED");
+        void runClientLoopAfterSession(isV2);
+      });
+      return;
+    }
+    setExerciseIndex(next);
+    setCurrentSetNumber(Math.max(1, (nextProgress[next]?.completedSets ?? 0) + 1));
+    setHeroKey((value) => value + 1);
+    setSetInProgress(false);
+    setVideoAutoPlay(false);
+    setPhase("go");
+  }, [exerciseIndex, exercises, isV2, persistSession, phase, progress, sessionSets]);
+
+  /**
+   * «استبدال التمرين» (2026-12-09): today's slot gets another exercise with the same sets,
+   * reps and rest. Only this session changes — the program and its template stay as they are.
+   */
+  const swapExercise = useCallback(
+    (replacement: WorkoutSessionExercise) => {
+      const slot = baseExercises[exerciseIndex];
+      if (!slot) return;
+      const next: WorkoutSessionExercise = {
+        ...replacement,
+        sets: slot.sets,
+        reps: slot.reps,
+        durationSeconds: slot.durationSeconds ?? replacement.durationSeconds,
+        restSeconds: slot.restSeconds,
+        restLabel: slot.restLabel,
+        // A new exercise starts without a remembered load: the client sets it in the report.
+        suggestedWeightKg: 0,
+        preferredMediaVariant: slot.preferredMediaVariant,
+        assignmentId: slot.assignmentId,
+        assignmentExerciseId: slot.assignmentExerciseId,
+        assignmentDayId: slot.assignmentDayId,
+        activityRole: slot.activityRole,
+        activityRoleLabel: slot.activityRoleLabel,
+      };
+      setSwaps((prev) => {
+        const updated = { ...prev };
+        if (next.external_id === slot.external_id) delete updated[exerciseIndex];
+        else updated[exerciseIndex] = next;
+        try {
+          window.localStorage.setItem(swapsStorageKey(sessionKey), JSON.stringify(updated));
+        } catch {
+          /* storage full: the swap still applies for this visit */
+        }
+        return updated;
+      });
+      trackTrainingEvent("exercise_swapped", { runtime: isV2 ? "v2" : "legacy_free" });
+      setHeroKey((value) => value + 1);
+      setCalibrationAction(null);
+      setStartedAtRef.current = new Date().toISOString();
+      if (isV2) {
+        void listExerciseSetHistory(next.external_id, 12).then((rows) => {
+          setHistoryById((prev) => ({ ...prev, [next.external_id]: rows }));
+        });
+        void ensureExerciseExperience(next.external_id).then((row) => {
+          if (row) setExperienceById((prev) => ({ ...prev, [row.externalId]: row.state }));
+        });
+      }
+    },
+    [baseExercises, exerciseIndex, isV2, sessionKey],
+  );
+
+  /** In-session hydration notice shown now (the next one waits at least 10 minutes). */
+  const markHydrationNotice = useCallback(() => {
+    setHydrationLastShownAt(new Date().toISOString());
+  }, []);
 
   const primaryActionLabel = useMemo(() => {
     const exercise = exercises[exerciseIndex];
@@ -1334,6 +1512,11 @@ export function useWorkoutPlayer(
     exerciseKind,
     hydrationVisible,
     dismissHydration,
+    hydrationLastShownAt,
+    markHydrationNotice,
+    skipExercise,
+    swapExercise,
+    swappedSlots: swaps,
     syncStatus,
     saveError,
     finishWorkoutEarly,

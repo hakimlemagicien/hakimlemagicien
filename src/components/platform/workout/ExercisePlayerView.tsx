@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
@@ -49,6 +49,20 @@ import { WorkoutIntroOverlay } from "./WorkoutIntroOverlay";
 import { AnimatedMetricValue, AnimatedRepRange } from "./AnimatedMetricValue";
 import { SetLogBottomSheet } from "./SetLogBottomSheet";
 import { WorkoutCompleteScreen } from "./WorkoutCompleteScreen";
+import { WorkoutExerciseOptions } from "./WorkoutExerciseOptions";
+import {
+  progressSegments,
+  remainingSets,
+  type ProgressSegment,
+} from "@/lib/platform/workout-runtime/session-tools";
+
+/** «المجموعات» cell: sets still to do (4 → 3 → 2 → 1), «مكتمل» once all are logged. */
+function setsLeftCell(total: number, done: number) {
+  const left = remainingSets(total, done);
+  if (done <= 0) return { label: "المجموعات", value: total, done: false };
+  if (left <= 0) return { label: "المجموعات", value: 0, done: true };
+  return { label: left === 1 ? "الأخيرة" : "متبقية", value: left, done: false };
+}
 
 /** Full reveal window for RX strip count-up + card/icon motion. */
 const RX_REVEAL_SECONDS = 5;
@@ -64,6 +78,7 @@ function parseRepRange(reps: string): { min: number; max: number } | null {
 
 function ExerciseRxStrip({
   sets,
+  setsDone = 0,
   reps,
   weightKg,
   hideWeight,
@@ -73,6 +88,8 @@ function ExerciseRxStrip({
   showWeight = true,
 }: {
   sets: number;
+  /** Sets already logged for this exercise: the cell counts down what is left. */
+  setsDone?: number;
   reps: string;
   weightKg: number;
   hideWeight: boolean;
@@ -100,20 +117,31 @@ function ExerciseRxStrip({
     return () => window.clearTimeout(id);
   }, [motionKey, reduceMotion]);
 
+  const setsCell = setsLeftCell(sets, setsDone);
   const cells = [
     {
       icon: Layers,
-      label: "المجموعات",
-      node: revealing ? (
+      label: setsCell.label,
+      node: setsCell.done ? (
+        <p className={cn(valueClass, "text-primary")}>مكتمل</p>
+      ) : revealing && setsDone === 0 ? (
         <AnimatedMetricValue
           key={`${motionKey}-sets`}
-          value={sets}
+          value={setsCell.value}
           initial={0}
           duration={RX_REVEAL_SECONDS}
           className={valueClass}
         />
       ) : (
-        <p className={valueClass}>{sets}</p>
+        <motion.p
+          key={`sets-left-${setsCell.value}`}
+          className={valueClass}
+          initial={{ opacity: 0, y: -6, scale: 1.2 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {setsCell.value}
+        </motion.p>
       ),
     },
     {
@@ -192,7 +220,7 @@ function ExerciseRxStrip({
         ),
     },
   ];
-  const visibleCells = showWeight ? cells : cells.filter((cell) => cell.label !== "الوزن");
+  const visibleCells = showWeight ? cells : cells.filter((cell) => cell.icon !== Weight);
 
   return (
     <motion.div
@@ -270,15 +298,22 @@ function ExerciseRxStrip({
 /** Timed exercises: rounds, duration and rest — no reps or weight (Training V2). */
 function TimedRxStrip({
   rounds,
+  roundsDone = 0,
   durationLabel,
   restSeconds,
 }: {
   rounds: number;
+  roundsDone?: number;
   durationLabel: string;
   restSeconds: number;
 }) {
+  const left = setsLeftCell(rounds, roundsDone);
   const cells = [
-    { icon: Layers, label: "الجولات", value: String(rounds) },
+    {
+      icon: Layers,
+      label: left.label === "المجموعات" ? "الجولات" : left.label,
+      value: left.done ? "مكتمل" : String(left.value),
+    },
     { icon: Timer, label: "المدة", value: durationLabel },
     { icon: RefreshCcw, label: "الراحة", value: restSeconds > 0 ? `${restSeconds} ثانية` : "—" },
   ];
@@ -314,6 +349,7 @@ function ExerciseHeader({
   currentSetNumber,
   sessionProgressPct,
   segments,
+  options,
 }: {
   currentExercise: PlayerExercise;
   kindLabel: string;
@@ -321,8 +357,9 @@ function ExerciseHeader({
   totalExercises: number;
   currentSetNumber: number;
   sessionProgressPct: number;
-  /** One value per exercise: 1 done, 0..1 current, 0 not started. */
-  segments: number[];
+  /** One per exercise in session order: done, current (share of sets), skipped, upcoming. */
+  segments: ProgressSegment[];
+  options: ReactNode;
 }) {
   return (
     <header className="space-y-2 px-1 pt-1">
@@ -342,25 +379,40 @@ function ExerciseHeader({
             · الجولة {currentSetNumber} من {currentExercise.sets}
           </p>
         </div>
-        <div className="h-9 w-9" />
+        {options}
       </div>
-      {/* Segmented: one piece per exercise — full = done, partial = current, grey = to do. */}
+      {/* One piece per exercise, first exercise on the right (RTL); each fills right → left.
+          Done = full orange, current = share of its sets, skipped = hatched grey, next = empty. */}
       <div
+        dir="rtl"
         className="flex h-1.5 gap-[3px]"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={sessionProgressPct}
-        aria-label={`${segments.filter((value) => value >= 1).length} من ${segments.length} تمارين مكتملة`}
+        aria-label={`${segments.filter((item) => item.state === "done").length} من ${segments.length} تمارين مكتملة`}
       >
-        {segments.map((value, index) => (
-          <div key={index} className="h-full flex-1 overflow-hidden rounded-full bg-muted">
-            <motion.div
-              className="h-full rounded-full bg-primary"
-              initial={false}
-              animate={{ width: `${Math.round(value * 100)}%` }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            />
+        {segments.map((segment, index) => (
+          <div
+            key={index}
+            className={cn(
+              "relative h-full flex-1 overflow-hidden rounded-full bg-muted",
+              segment.state === "current" && "ring-1 ring-primary/40",
+            )}
+          >
+            {segment.state === "skipped" ? (
+              <div
+                aria-hidden
+                className="absolute inset-0 rounded-full bg-foreground/25 [background-image:repeating-linear-gradient(135deg,transparent_0_3px,rgba(255,255,255,0.55)_3px_5px)]"
+              />
+            ) : (
+              <motion.div
+                className="absolute inset-y-0 right-0 rounded-full bg-primary"
+                initial={false}
+                animate={{ width: `${Math.round(segment.fill * 100)}%` }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              />
+            )}
           </div>
         ))}
       </div>
@@ -685,13 +737,12 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
           totalExercises={meta.totalExercises}
           currentSetNumber={currentSetNumber}
           sessionProgressPct={sessionProgressPct}
-          segments={exercises.map((exercise, index) => {
-            const item = progress[index];
-            if (item?.status === "done") return 1;
-            if (index !== exerciseIndex) return 0;
-            const sets = Math.max(1, exercise.sets);
-            return Math.max(0.3, Math.min(0.9, (item?.completedSets ?? 0) / sets + 0.3));
-          })}
+          segments={progressSegments(
+            progress,
+            exercises.map((exercise) => exercise.sets),
+            exerciseIndex,
+          )}
+          options={<WorkoutExerciseOptions player={player} gender={identity.gender} />}
         />
 
         <div className="pt-2">
@@ -716,6 +767,7 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
           {isTimed ? (
             <TimedRxStrip
               rounds={currentExercise.sets}
+              roundsDone={player.currentProgress.completedSets}
               durationLabel={durationLabel}
               restSeconds={v2Targets.restSeconds ?? currentExercise.restSeconds}
             />
@@ -723,6 +775,7 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
             <ExerciseRxStrip
               motionKey={`${heroKey}-${currentSetNumber}-${currentExercise.id}-live`}
               sets={currentExercise.sets}
+              setsDone={player.currentProgress.completedSets}
               reps={`${currentSetTargets.repsMin} - ${currentSetTargets.repsMax}`}
               weightKg={currentSetTargets.weightKg}
               hideWeight={isBodyweight || (runtimeMode === "v2" && !v2Targets.loadKnown)}
@@ -733,6 +786,7 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
             <ExerciseRxStrip
               motionKey={`${heroKey}-${currentExercise.id}-preview`}
               sets={currentExercise.sets}
+              setsDone={player.currentProgress.completedSets}
               reps={volumeLabel}
               weightKg={currentExercise.suggestedWeightKg}
               hideWeight={
@@ -768,7 +822,8 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
                 {exercises.map((exercise, index) => {
                   const item = progress[index];
                   const isCurrent = index === exerciseIndex;
-                  const isDone = item?.status === "done";
+                  const isSkipped = Boolean(item?.skipped);
+                  const isDone = item?.status === "done" && !isSkipped;
                   const preferVideoThumb = exerciseHasRealMotionVideo({
                     externalId: exercise.external_id,
                     videoStatus: exercise.videoStatus,
@@ -843,6 +898,7 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
                         </p>
                         <p className="text-[8px] text-muted-foreground">
                           {item?.completedSets ?? 0}/{exercise.sets} مجموعات
+                          {isSkipped ? " · متخطى" : ""}
                         </p>
                       </div>
                       {isDone ? (
