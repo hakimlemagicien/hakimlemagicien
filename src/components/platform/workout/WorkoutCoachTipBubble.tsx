@@ -17,6 +17,8 @@ type WorkoutCoachTipBubbleProps = {
   delayMs?: number;
   /** Appear collapsed, then open by itself after this delay (Messenger-style, Training V2). */
   autoOpenAfterMs?: number;
+  /** "inline": part of the layout above the card (always fully visible on small phones). */
+  placement?: "float" | "inline";
 };
 
 /**
@@ -31,6 +33,7 @@ export function WorkoutCoachTipBubble({
   defaultOpen = false,
   delayMs = APPEAR_DELAY_MS,
   autoOpenAfterMs,
+  placement = "float",
 }: WorkoutCoachTipBubbleProps) {
   const [visible, setVisible] = useState(false);
   const [open, setOpen] = useState(false);
@@ -54,7 +57,9 @@ export function WorkoutCoachTipBubble({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-full z-20 mb-3 flex justify-end",
+        placement === "inline"
+          ? "pointer-events-none relative z-20 flex justify-end"
+          : "pointer-events-none absolute inset-x-0 bottom-full z-20 mb-3 flex justify-end",
         className,
       )}
       dir="ltr"

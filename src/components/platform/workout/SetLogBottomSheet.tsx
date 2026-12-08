@@ -52,17 +52,23 @@ function StepperButton({
   label,
   onClick,
   children,
+  small = false,
 }: {
   label: string;
   onClick: () => void;
   children: ReactNode;
+  /** Compact report (owner pick 2026-12-07, model 4): two fields side by side. */
+  small?: boolean;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid h-11 w-11 place-items-center rounded-xl border border-border/50 bg-background/50 text-foreground shadow-sm transition-transform duration-[120ms] active:scale-95"
+      className={cn(
+        "grid shrink-0 place-items-center rounded-xl border border-border/50 bg-background/50 text-foreground shadow-sm transition-transform duration-[120ms] active:scale-95",
+        small ? "h-9 w-9" : "h-11 w-11",
+      )}
     >
       {children}
     </button>
@@ -185,6 +191,7 @@ function ReportForm({ player }: { player: WorkoutPlayerState }) {
   const [weightText, setWeightText] = useState(() =>
     setDraft.weightKg > 0 ? String(setDraft.weightKg) : "",
   );
+  const [notesOpen, setNotesOpen] = useState(false);
 
   useEffect(() => {
     setWeightText(setDraft.weightKg > 0 ? String(setDraft.weightKg) : "");
@@ -232,102 +239,125 @@ function ReportForm({ player }: { player: WorkoutPlayerState }) {
         ) : null}
       </div>
 
-      {!hideLoad ? (
-        <div className="rounded-2xl border border-border/50 bg-background/35 p-3">
-          <p className="text-center text-xs font-bold text-muted-foreground">
-            {isV2 && !loadKnown ? "الحمل المستخدم (كجم)" : "الوزن (كجم)"}
-          </p>
-          <p className="mt-0.5 text-center text-[10px] font-medium text-muted-foreground">خطوة 2 كجم · أو اكتب مباشرة</p>
-          <div className="mt-2 flex items-center justify-center gap-3">
-            <StepperButton
-              label="تقليل الوزن"
-              onClick={() =>
-                setSetDraft((draft) => ({
-                  ...draft,
-                  weightKg: Math.max(0, snapEvenWeightKg(draft.weightKg) - WEIGHT_STEP_KG),
-                }))
-              }
-            >
-              <Minus className="h-4 w-4" />
-            </StepperButton>
-            <input
-              type="number"
-              inputMode="decimal"
-              step={WEIGHT_STEP_KG}
-              min={0}
-              aria-label="الحمل المستخدم بالكيلوغرام"
-              value={isV2 && !loadKnown && setDraft.weightKg <= 0 && weightText === "" ? "" : weightText}
-              placeholder="—"
-              onChange={(event) => setWeightText(event.target.value)}
-              onBlur={commitWeightText}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  commitWeightText();
-                  (event.target as HTMLInputElement).blur();
+      {/* Compact report (owner pick 2026-12-07, model 4): load and reps side by side,
+          effort on one row, notes behind a link — fits a phone screen without scrolling. */}
+      {(() => {
+        const loadField = !hideLoad ? (
+          <div className="rounded-2xl border border-border/50 bg-background/35 p-2.5">
+            <p className="text-center text-xs font-bold text-muted-foreground">الحمل (كغ)</p>
+            <div className="mt-2 flex items-center justify-center gap-1.5">
+              <StepperButton
+                small
+                label="تقليل الوزن"
+                onClick={() =>
+                  setSetDraft((draft) => ({
+                    ...draft,
+                    weightKg: Math.max(0, snapEvenWeightKg(draft.weightKg) - WEIGHT_STEP_KG),
+                  }))
                 }
-              }}
-              className="min-w-[72px] max-w-[96px] rounded-xl border border-border/50 bg-background/70 px-2 py-1.5 text-center text-2xl font-black tabular-nums text-foreground outline-none ring-primary/30 placeholder:text-muted-foreground focus:ring-2"
-            />
-            <StepperButton
-              label="زيادة الوزن"
-              onClick={() =>
-                setSetDraft((draft) => ({
-                  ...draft,
-                  weightKg: snapEvenWeightKg(draft.weightKg) + WEIGHT_STEP_KG,
-                }))
-              }
-            >
-              <Plus className="h-4 w-4" />
-            </StepperButton>
+              >
+                <Minus className="h-4 w-4" />
+              </StepperButton>
+              <input
+                type="number"
+                inputMode="decimal"
+                step={WEIGHT_STEP_KG}
+                min={0}
+                aria-label="الحمل المستخدم بالكيلوغرام"
+                value={isV2 && !loadKnown && setDraft.weightKg <= 0 && weightText === "" ? "" : weightText}
+                placeholder="—"
+                onChange={(event) => setWeightText(event.target.value)}
+                onBlur={commitWeightText}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    commitWeightText();
+                    (event.target as HTMLInputElement).blur();
+                  }
+                }}
+                className="w-[52px] rounded-xl border border-border/50 bg-background/70 px-1 py-1 text-center text-xl font-black tabular-nums text-foreground outline-none ring-primary/30 placeholder:text-muted-foreground focus:ring-2"
+              />
+              <StepperButton
+                small
+                label="زيادة الوزن"
+                onClick={() =>
+                  setSetDraft((draft) => ({
+                    ...draft,
+                    weightKg: snapEvenWeightKg(draft.weightKg) + WEIGHT_STEP_KG,
+                  }))
+                }
+              >
+                <Plus className="h-4 w-4" />
+              </StepperButton>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null;
 
-      {isTimed ? (
-        <DurationField
-          seconds={setDraft.durationSeconds}
-          targetLabel={formatDurationAr(
-            v2Targets.durationMin ?? currentExercise.durationSeconds ?? setDraft.durationSeconds,
-            v2Targets.durationMax ?? currentExercise.durationSeconds ?? setDraft.durationSeconds,
-          )}
-          onChange={(value) => setSetDraft((draft) => ({ ...draft, durationSeconds: value }))}
-        />
-      ) : (
-        <div className="rounded-2xl border border-border/50 bg-background/35 p-3">
-          <p className="text-center text-xs font-bold text-muted-foreground">التكرارات المنفَّذة</p>
-          <p className="mt-1 text-center text-[11px] text-muted-foreground">
-            الهدف: {formatTargetRange(currentSetTargets.repsMin, currentSetTargets.repsMax)}
-          </p>
-          <div className="mt-2 flex items-center justify-center gap-3">
-            <StepperButton
-              label="تقليل التكرارات"
-              onClick={() => setSetDraft((draft) => ({ ...draft, reps: Math.max(0, draft.reps - 1) }))}
-            >
-              <Minus className="h-4 w-4" />
-            </StepperButton>
-            <p className="min-w-[72px] text-center text-2xl font-black tabular-nums text-foreground">{setDraft.reps}</p>
-            <StepperButton
-              label="زيادة التكرارات"
-              onClick={() => setSetDraft((draft) => ({ ...draft, reps: draft.reps + 1 }))}
-            >
-              <Plus className="h-4 w-4" />
-            </StepperButton>
+        if (isTimed) {
+          return (
+            <>
+              {loadField}
+              <DurationField
+                seconds={setDraft.durationSeconds}
+                targetLabel={formatDurationAr(
+                  v2Targets.durationMin ?? currentExercise.durationSeconds ?? setDraft.durationSeconds,
+                  v2Targets.durationMax ?? currentExercise.durationSeconds ?? setDraft.durationSeconds,
+                )}
+                onChange={(value) => setSetDraft((draft) => ({ ...draft, durationSeconds: value }))}
+              />
+            </>
+          );
+        }
+
+        const repsField = (
+          <div className="rounded-2xl border border-border/50 bg-background/35 p-2.5">
+            <p className="text-center text-xs font-bold text-muted-foreground">
+              التكرارات{" "}
+              <span className="font-medium">
+                · {formatTargetRange(currentSetTargets.repsMin, currentSetTargets.repsMax)}
+              </span>
+            </p>
+            <div className="mt-2 flex items-center justify-center gap-1.5">
+              <StepperButton
+                small
+                label="تقليل التكرارات"
+                onClick={() => setSetDraft((draft) => ({ ...draft, reps: Math.max(0, draft.reps - 1) }))}
+              >
+                <Minus className="h-4 w-4" />
+              </StepperButton>
+              <p className="w-[52px] text-center text-xl font-black tabular-nums text-foreground">{setDraft.reps}</p>
+              <StepperButton
+                small
+                label="زيادة التكرارات"
+                onClick={() => setSetDraft((draft) => ({ ...draft, reps: draft.reps + 1 }))}
+              >
+                <Plus className="h-4 w-4" />
+              </StepperButton>
+            </div>
           </div>
-        </div>
-      )}
+        );
+
+        return loadField ? (
+          <div className="grid grid-cols-2 gap-2">
+            {loadField}
+            {repsField}
+          </div>
+        ) : (
+          repsField
+        );
+      })()}
 
       <div>
         <p className="mb-2 text-center text-xs font-bold text-muted-foreground">مستوى الجهد</p>
         {isV2 ? (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-4 gap-1.5">
             {V2_EFFORTS.map((level) => (
               <button
                 key={level}
                 type="button"
                 onClick={() => setSetDraft((draft) => ({ ...draft, effortV2: level }))}
                 className={cn(
-                  "min-h-11 rounded-xl border px-2 py-2 text-[11px] font-bold transition-colors duration-150",
+                  "min-h-12 rounded-xl border px-1 py-1.5 text-[10px] font-bold leading-tight transition-colors duration-150",
                   setDraft.effortV2 === level
                     ? "border-primary bg-primary/15 text-primary"
                     : "border-border/50 bg-background/40 text-muted-foreground",
@@ -364,7 +394,7 @@ function ReportForm({ player }: { player: WorkoutPlayerState }) {
       </div>
 
       {isV2 ? (
-        <label className="flex min-h-11 items-center gap-2 rounded-2xl border border-border/50 bg-background/35 px-3 text-xs font-bold text-muted-foreground">
+        <label className="flex min-h-10 items-center gap-2 rounded-2xl border border-border/50 bg-background/35 px-3 text-xs font-bold text-muted-foreground">
           <input
             type="checkbox"
             checked={setDraft.safetyFlag}
@@ -375,19 +405,30 @@ function ReportForm({ player }: { player: WorkoutPlayerState }) {
         </label>
       ) : null}
 
-      <div>
-        <label htmlFor="set-notes" className="mb-2 block text-center text-xs font-bold text-muted-foreground">
-          ملاحظات (اختياري)
-        </label>
-        <textarea
-          id="set-notes"
-          value={setDraft.notes}
-          onChange={(event) => setSetDraft((draft) => ({ ...draft, notes: event.target.value }))}
-          rows={2}
-          placeholder="أضف ملاحظة عن الأداء..."
-          className="w-full resize-none rounded-2xl border border-border/50 bg-background/40 px-3 py-2 text-sm text-foreground outline-none ring-primary/30 placeholder:text-muted-foreground focus:ring-2"
-        />
-      </div>
+      {notesOpen || setDraft.notes ? (
+        <div>
+          <label htmlFor="set-notes" className="mb-2 block text-center text-xs font-bold text-muted-foreground">
+            ملاحظات (اختياري)
+          </label>
+          <textarea
+            id="set-notes"
+            value={setDraft.notes}
+            onChange={(event) => setSetDraft((draft) => ({ ...draft, notes: event.target.value }))}
+            rows={2}
+            autoFocus={notesOpen && !setDraft.notes}
+            placeholder="أضف ملاحظة عن الأداء..."
+            className="w-full resize-none rounded-2xl border border-border/50 bg-background/40 px-3 py-2 text-sm text-foreground outline-none ring-primary/30 placeholder:text-muted-foreground focus:ring-2"
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setNotesOpen(true)}
+          className="w-full text-center text-[12px] font-bold text-muted-foreground"
+        >
+          + إضافة ملاحظة (اختياري)
+        </button>
+      )}
 
       {saveError ? <p className="text-center text-[11px] font-bold text-destructive">{saveError}</p> : null}
 
@@ -773,7 +814,7 @@ export function SetLogBottomSheet({ player, identity }: SetLogBottomSheetProps) 
       {open ? (
         <motion.div
           key="set-overlay"
-          className="fixed inset-0 z-[60] flex items-center justify-center px-4"
+          className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain"
           dir="rtl"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -783,15 +824,16 @@ export function SetLogBottomSheet({ player, identity }: SetLogBottomSheetProps) 
           <button
             type="button"
             aria-label={phase === "rest" ? "تصغير الراحة" : "إغلاق"}
-            className="absolute inset-0 bg-foreground/25 backdrop-blur-[8px]"
+            className="fixed inset-0 bg-foreground/25 backdrop-blur-[8px]"
             onClick={() => {
               if (phase === "set-sheet") closeSetSheet();
               else setWorkoutMode({ minimized: true });
             }}
           />
 
-          {/* Sheet keeps original centered position; tip floats absolutely above it */}
-          <div className="relative z-10 w-full max-w-[min(24rem,calc(var(--platform-frame-w)-2rem))]">
+          {/* Coach message sits in the layout above the card (2026-12-07: it was cut off at the
+              top of small phones); the whole overlay scrolls when the content is taller. */}
+          <div className="pointer-events-none relative z-10 mx-auto flex min-h-full w-full max-w-[min(26rem,var(--platform-frame-w,100%))] flex-col px-4 justify-center gap-2 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
             {phase === "rest" || showReportBubble ? (
               <WorkoutCoachTipBubble
                 tipKey={tipKey}
@@ -800,6 +842,7 @@ export function SetLogBottomSheet({ player, identity }: SetLogBottomSheetProps) 
                 defaultOpen={Boolean(restReaction)}
                 delayMs={restReaction ? 900 : phase === "set-sheet" ? 0 : undefined}
                 autoOpenAfterMs={phase === "set-sheet" ? 1000 : undefined}
+                placement="inline"
               />
             ) : null}
 
@@ -808,9 +851,10 @@ export function SetLogBottomSheet({ player, identity }: SetLogBottomSheetProps) 
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 10 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="overflow-hidden rounded-[28px] border border-white/40 bg-card/70 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)] backdrop-blur-xl"
+              layout
+              className="pointer-events-auto overflow-hidden rounded-[28px] border border-white/40 bg-card/70 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)] backdrop-blur-xl"
             >
-              <div className="max-h-[min(84dvh,680px)] space-y-4 overflow-y-auto px-4 py-4">
+              <div className="space-y-4 px-4 py-4">
                 <AnimatePresence mode="wait" initial={false}>
                   {phase === "set-sheet" ? (
                     <motion.div
@@ -819,7 +863,7 @@ export function SetLogBottomSheet({ player, identity }: SetLogBottomSheetProps) 
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.22 }}
-                      className="space-y-4"
+                      className="space-y-3"
                     >
                       <ReportForm player={player} />
                     </motion.div>
