@@ -737,12 +737,21 @@ export function isExerciseStagePilotId(externalId: string): externalId is Exerci
 }
 
 /**
- * Bundled stage stills (AI/photo packs) were removed with the owner's real-video library (2026-12-04), so the
- * bundled pilot guides no longer have images and are not shown. Guides built from images published in the
- * admin (`buildExerciseStageGuidePreview` / `applyExerciseStageMediaOverrides`) still work.
+ * Illustrated technique guides brought back for the workout session (owner request 2026-12-09): the stage
+ * and mistake stills of these exercises were restored from git (removed 2026-12-04) after checking that
+ * each one still matches the exercise of the same id in the owner's library (BA-006 does not — left out)
+ * and that every image shows a man. Other exercises get a guide only from images published in the admin
+ * (`buildExerciseStageGuidePreview` / `applyExerciseStageMediaOverrides`).
  */
-export function getExerciseStageGuide(_externalId: string): ExerciseStageGuide | null {
-  return null;
+export const BUNDLED_STAGE_GUIDE_IDS: ReadonlySet<string> = new Set([
+  "AB-001", "BA-001", "BA-005", "BA-012", "BA-013", "BA-014", "BA-017", "BI-002",
+  "BI-003", "CH-004", "CH-007", "CH-010", "CH-011", "CH-012", "CH-013", "CH-014",
+  "GL-001", "GL-002", "LE-004", "LE-006", "SH-002", "TR-001", "TR-002",
+]);
+
+export function getExerciseStageGuide(externalId: string): ExerciseStageGuide | null {
+  if (!BUNDLED_STAGE_GUIDE_IDS.has(externalId) || !isExerciseStagePilotId(externalId)) return null;
+  return PILOT_GUIDES[externalId] ?? null;
 }
 
 /** Text-only pilot guide copy (images removed); kept for a future guide with the owner's own photos. */
@@ -754,9 +763,9 @@ export function getExerciseStagePilotCopy(externalId: string): ExerciseStageGuid
 /** Cover / list thumbnail uses PRIMARY_ACTION (B), not the start lockout. */
 export const EXERCISE_STAGE_COVER_KEY: ExerciseStageKey = "b";
 
-export function getExerciseStageCover(externalId: string) {
-  const guide = getExerciseStageGuide(externalId);
-  return guide?.stages.find((stage) => stage.key === EXERCISE_STAGE_COVER_KEY) ?? null;
+/** Covers and posters come from the owner's real videos only; the guide stills stay inside the guide. */
+export function getExerciseStageCover(_externalId: string): ExerciseStageAsset | null {
+  return null;
 }
 
 /**

@@ -1242,7 +1242,7 @@ export function useWorkoutPlayer(
    * «تخطي هذا التمرين» (2026-12-09): the sets already done stay; the rest are logged as
    * skipped (never completed) and the client goes straight to the next exercise.
    */
-  const skipExercise = useCallback(() => {
+  const skipExercise = useCallback((reasonNote = "", painReported = false) => {
     const exercise = exercises[exerciseIndex];
     if (!exercise || phase === "complete") return;
     const done = progress[exerciseIndex]?.completedSets ?? 0;
@@ -1258,7 +1258,7 @@ export function useWorkoutPlayer(
         durationSeconds: null,
         effort: null,
         effortV2: null,
-        notes: "",
+        notes: reasonNote,
         skipped: true,
         setCompleted: false,
         setType: isWarmUpActivityRole(exercise.activityRole) ? "WARMUP" : "WORKING",
@@ -1284,7 +1284,7 @@ export function useWorkoutPlayer(
             weightKg: null,
             reps: null,
             effort: null,
-            notes: "",
+            notes: reasonNote,
             skipped: true,
             assignmentId: exercise.assignmentId ?? null,
             assignmentExerciseId: exercise.assignmentExerciseId ?? null,
@@ -1294,6 +1294,14 @@ export function useWorkoutPlayer(
           });
         }
       })();
+    }
+    if (painReported && isV2) {
+      void insertSafetySignal({
+        signal: "pain",
+        exerciseExternalId: exercise.external_id,
+        workoutSessionId: sessionIdRef.current,
+        reason: reasonNote || null,
+      });
     }
     trackTrainingEvent("exercise_skipped", { runtime: isV2 ? "v2" : "legacy_free" });
     const nextProgress = progress.map((item, index) =>

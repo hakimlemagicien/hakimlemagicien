@@ -98,13 +98,58 @@ export type SwapCandidateRow = {
  * library, 2026-12-09). Never offered to men; offered to women like a female variant.
  */
 export const WOMAN_MEDIA_EXERCISES = new Set([
-  "AB-021", "AB-031", "AB-033", "BA-005", "BA-014", "GL-001", "GL-002", "GL-003",
-  "GL-007", "GL-009", "GL-010", "GL-014", "GL-021", "GL-026", "GL-027", "GL-028",
-  "GL-029", "GL-030", "GL-031", "GL-032", "GL-033", "GL-034", "GL-035", "GL-036",
-  "GL-037", "GL-038", "GL-039", "GL-040", "GL-041", "GL-042", "GL-043", "GL-044",
-  "GL-045", "LE-006", "LE-016", "LE-049", "LE-059", "LE-060", "LE-061", "LE-062",
-  "LE-063", "LE-064", "MO-005", "MO-016", "MO-017", "MO-018", "MO-029", "MO-030",
-  "MO-031", "WU-008", "WU-009", "WU-017",
+  "AB-021",
+  "AB-031",
+  "AB-033",
+  "BA-005",
+  "BA-014",
+  "GL-001",
+  "GL-002",
+  "GL-003",
+  "GL-007",
+  "GL-009",
+  "GL-010",
+  "GL-014",
+  "GL-021",
+  "GL-026",
+  "GL-027",
+  "GL-028",
+  "GL-029",
+  "GL-030",
+  "GL-031",
+  "GL-032",
+  "GL-033",
+  "GL-034",
+  "GL-035",
+  "GL-036",
+  "GL-037",
+  "GL-038",
+  "GL-039",
+  "GL-040",
+  "GL-041",
+  "GL-042",
+  "GL-043",
+  "GL-044",
+  "GL-045",
+  "LE-006",
+  "LE-016",
+  "LE-049",
+  "LE-059",
+  "LE-060",
+  "LE-061",
+  "LE-062",
+  "LE-063",
+  "LE-064",
+  "MO-005",
+  "MO-016",
+  "MO-017",
+  "MO-018",
+  "MO-029",
+  "MO-030",
+  "MO-031",
+  "WU-008",
+  "WU-009",
+  "WU-017",
 ]);
 
 export type SwapAudience = "male" | "female";
@@ -126,7 +171,8 @@ function sameMuscle(a: SwapCandidateRow, b: SwapCandidateRow): boolean {
 /** Lower = closer. null = not a valid alternative. Same order as the admin quick edit. */
 export function swapRank(current: SwapCandidateRow, candidate: SwapCandidateRow): number | null {
   const stem = nameStem(current.name_ar);
-  if (current.substitution_group && candidate.substitution_group === current.substitution_group) return 0;
+  if (current.substitution_group && candidate.substitution_group === current.substitution_group)
+    return 0;
   if (stem && candidate.name_ar.startsWith(stem) && sameMuscle(current, candidate)) return 1;
   const role = current.primary_movement_role;
   if (role && candidate.primary_movement_role === role) {
@@ -138,8 +184,13 @@ export function swapRank(current: SwapCandidateRow, candidate: SwapCandidateRow)
 
 /** Where the client trains, read from the session itself: all home-compatible → HOME. */
 export function sessionEnvironment(locations: (string[] | null)[]): "HOME" | "GYM" {
-  const known = locations.filter((value): value is string[] => Array.isArray(value) && value.length > 0);
-  if (known.length > 0 && known.every((value) => value.includes("HOME") || value.includes("NO_EQUIPMENT"))) {
+  const known = locations.filter(
+    (value): value is string[] => Array.isArray(value) && value.length > 0,
+  );
+  if (
+    known.length > 0 &&
+    known.every((value) => value.includes("HOME") || value.includes("NO_EQUIPMENT"))
+  ) {
     return "HOME";
   }
   return "GYM";
@@ -163,7 +214,9 @@ export function rankSwapCandidates(input: {
     .filter((row) => row.id !== current.id && !inSession.has(row.external_id))
     .filter((row) => row.video_status === "ready")
     .filter((row) => !current.exercise_type || row.exercise_type === current.exercise_type)
-    .filter((row) => !isStrength || !["MOBILITY", "WARMUP"].includes(row.primary_movement_role ?? ""))
+    .filter(
+      (row) => !isStrength || !["MOBILITY", "WARMUP"].includes(row.primary_movement_role ?? ""),
+    )
     .filter((row) => {
       const places = row.location_compatibility ?? [];
       if (environment === "HOME") return places.includes("HOME") || places.includes("NO_EQUIPMENT");
@@ -191,7 +244,8 @@ const WORK_SECONDS_PER_SET = 40;
 /** Planned length of the session from its own sets and rests (minutes, at least 15). */
 export function plannedSessionMinutes(exercises: { sets: number; restSeconds: number }[]): number {
   const seconds = exercises.reduce(
-    (sum, item) => sum + Math.max(0, item.sets) * (WORK_SECONDS_PER_SET + Math.max(0, item.restSeconds)),
+    (sum, item) =>
+      sum + Math.max(0, item.sets) * (WORK_SECONDS_PER_SET + Math.max(0, item.restSeconds)),
     0,
   );
   return Math.max(15, Math.round(seconds / 60));
@@ -239,7 +293,8 @@ export function hydrationNudge(input: {
   const share = input.plannedMs > 0 ? Math.min(1, input.elapsedMs / input.plannedMs) : 1;
   const deficit = input.targetMl * share - input.sessionMl;
   if (deficit < 200) return quiet;
-  const showNotice = input.lastNoticeAt == null || input.now - input.lastNoticeAt >= HYDRATION_NUDGE_GAP_MS;
+  const showNotice =
+    input.lastNoticeAt == null || input.now - input.lastNoticeAt >= HYDRATION_NUDGE_GAP_MS;
   const message =
     input.sessionMl === 0
       ? "حان وقت شرب بعض الماء 💧"
@@ -247,4 +302,117 @@ export function hydrationNudge(input: {
         ? "لم تسجل كمية كافية من الماء حتى الآن. إذا كنت قد شربت بالفعل، حدّث الكمية المسجلة."
         : "حافظ على ترطيب جسمك أثناء الحصة.";
   return { behind: true, showNotice, message };
+}
+
+// ---------------------------------------------------------------------------------------
+// Skip reasons (2026-12-09)
+// ---------------------------------------------------------------------------------------
+
+export const SKIP_REASONS = [
+  { key: "equipment", labelAr: "المعدات غير متوفرة" },
+  { key: "pain", labelAr: "أشعر بألم أو انزعاج" },
+  { key: "too_hard", labelAr: "التمرين صعب بالنسبة لي" },
+  { key: "no_time", labelAr: "ليس لدي وقت كافٍ" },
+  { key: "other", labelAr: "سبب آخر" },
+] as const;
+
+export type SkipReasonKey = (typeof SKIP_REASONS)[number]["key"];
+
+/** Text saved in the skipped sets' notes (the session log): «تخطي: …». */
+export function skipReasonNote(key: SkipReasonKey, otherText?: string): string {
+  const label = SKIP_REASONS.find((item) => item.key === key)?.labelAr ?? "سبب آخر";
+  const extra = key === "other" ? (otherText ?? "").trim().slice(0, 140) : "";
+  return extra ? `تخطي: ${label} — ${extra}` : `تخطي: ${label}`;
+}
+
+// ---------------------------------------------------------------------------------------
+// «أدائي السابق» (2026-12-09)
+// ---------------------------------------------------------------------------------------
+
+export type HistoryRow = {
+  sessionDate: string;
+  setNumber: number;
+  setType: string | null;
+  actualLoad: number | null;
+  actualReps: number | null;
+  actualDurationSeconds?: number | null;
+  skipped: boolean;
+  setCompleted: boolean | null;
+};
+
+export type HistoryMeasure = "load" | "reps" | "time";
+
+export type HistorySession = {
+  date: string;
+  sets: { setNumber: number; load: number | null; reps: number | null; seconds: number | null }[];
+  /** Best value of the session for the chart (load, reps or seconds). */
+  top: number;
+};
+
+export type ExerciseHistorySummary = {
+  measure: HistoryMeasure;
+  last: HistorySession | null;
+  best: { value: number; reps: number | null; date: string } | null;
+  /** Oldest → newest, at most 8 sessions. */
+  trend: { date: string; value: number }[];
+  /** Last session's top minus the first one in the trend (same unit as the measure). */
+  change: number | null;
+};
+
+/** Real logged working sets only, grouped by day; today's session is left out (it is the one running). */
+export function summarizeExerciseHistory(
+  rows: HistoryRow[],
+  input: { today: string; timed: boolean },
+): ExerciseHistorySummary {
+  const working = rows.filter(
+    (row) =>
+      !row.skipped &&
+      row.setCompleted !== false &&
+      (row.setType == null || row.setType === "WORKING" || row.setType === "WARMUP") &&
+      row.sessionDate &&
+      row.sessionDate < input.today,
+  );
+  const hasLoad = !input.timed && working.some((row) => (row.actualLoad ?? 0) > 0);
+  const measure: HistoryMeasure = input.timed ? "time" : hasLoad ? "load" : "reps";
+  const valueOf = (row: HistoryRow) =>
+    measure === "load"
+      ? (row.actualLoad ?? 0)
+      : measure === "time"
+        ? (row.actualDurationSeconds ?? 0)
+        : (row.actualReps ?? 0);
+
+  const byDate = new Map<string, HistoryRow[]>();
+  for (const row of working)
+    byDate.set(row.sessionDate, [...(byDate.get(row.sessionDate) ?? []), row]);
+  const sessions: HistorySession[] = [...byDate.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([date, list]) => ({
+      date,
+      sets: list
+        .sort((a, b) => a.setNumber - b.setNumber)
+        .map((row) => ({
+          setNumber: row.setNumber,
+          load: row.actualLoad,
+          reps: row.actualReps,
+          seconds: row.actualDurationSeconds ?? null,
+        })),
+      top: Math.max(0, ...list.map(valueOf)),
+    }))
+    .filter((session) => session.top > 0);
+
+  let best: ExerciseHistorySummary["best"] = null;
+  for (const row of working) {
+    const value = valueOf(row);
+    if (value <= 0) continue;
+    if (
+      !best ||
+      value > best.value ||
+      (value === best.value && (row.actualReps ?? 0) > (best.reps ?? 0))
+    ) {
+      best = { value, reps: row.actualReps, date: row.sessionDate };
+    }
+  }
+  const trend = sessions.slice(-8).map((session) => ({ date: session.date, value: session.top }));
+  const change = trend.length >= 2 ? trend[trend.length - 1]!.value - trend[0]!.value : null;
+  return { measure, last: sessions.at(-1) ?? null, best, trend, change };
 }
