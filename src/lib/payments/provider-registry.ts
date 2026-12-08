@@ -1,10 +1,12 @@
 import type { PaymentProviderAdapter } from "./provider-adapter";
 import { paddleAdapter } from "./paddle-adapter";
+import { stripeAdapter } from "./stripe-adapter";
 import type { PaymentProviderId } from "./types";
 
 const ADAPTERS: Record<PaymentProviderId, PaymentProviderAdapter> = {
   paddle: paddleAdapter,
   lemon_squeezy: paddleAdapter, // placeholder until a dedicated adapter exists
+  stripe: stripeAdapter,
 };
 
 function readConfiguredProviderId(): PaymentProviderId | null {
@@ -13,7 +15,7 @@ function readConfiguredProviderId(): PaymentProviderId | null {
       ? (import.meta.env as Record<string, string | undefined>)
       : undefined;
   const raw = env?.VITE_PAYMENT_PROVIDER?.trim();
-  if (raw === "paddle" || raw === "lemon_squeezy") return raw;
+  if (raw === "paddle" || raw === "lemon_squeezy" || raw === "stripe") return raw;
   if (raw) return null;
   return "paddle";
 }

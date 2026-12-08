@@ -3495,6 +3495,7 @@ button.cc-directory-summary__card {
   background: #fafaf9;
 }
 .cc-training-cc__ex-list img,
+.cc-training-cc__ex-list video,
 .cc-training-cc__ex-ph {
   width: 48px;
   height: 48px;

@@ -27,6 +27,8 @@ export const ADMIN_PERMISSIONS = [
   "memberships.manage",
   "payments.read",
   "legacy_payments.manage",
+  /** Payment methods + bank accounts — super admin only (mirrors SQL ELSE FALSE). */
+  "payments.settings",
   "payment_audit.read",
   "content.manage",
   "support.manage",

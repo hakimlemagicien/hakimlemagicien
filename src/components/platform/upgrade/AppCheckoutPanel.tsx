@@ -15,6 +15,7 @@ import {
 } from "@/lib/pricing-presentation";
 import { supabase } from "@/integrations/supabase/client";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import { ManualPaymentCheckout } from "@/components/payments/ManualPaymentCheckout";
 import { SITE_WHATSAPP_URL } from "@/lib/site-legal";
 import { useWelcomeOffer } from "@/hooks/useWelcomeOffer";
 import { logUpgradeRequest } from "@/lib/platform/upgrade-request-api";
@@ -137,30 +138,36 @@ export function AppCheckoutPanel({
       </div>
 
       {manualActivation ? (
-        <>
-          <p className="mt-3 rounded-xl border border-[#FFE0CC] bg-[#FFF8F3] px-3 py-2.5 font-[Tajawal] text-[12px] leading-relaxed text-[#475569]">
-            الدفع الإلكتروني سيتوفر قريباً. حالياً يتم تفعيل باقتك مباشرة عبر فريقنا: أرسل لنا رسالة
-            على واتساب وسنرسل لك طريقة الدفع ونفعّل برنامجك على حسابك.
-          </p>
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() =>
-              logUpgradeRequest({
-                tier: plan,
-                months: termMonths,
-                priceUsd: payTotal,
-                welcomeOffer: welcome.active,
-                source: "upgrade_page",
-              })
-            }
-            className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] font-[Tajawal] text-[14px] font-extrabold text-white"
-          >
-            <WhatsAppIcon className="h-5 w-5" />
-            تفعيل الباقة عبر واتساب
-          </a>
-        </>
+        <ManualPaymentCheckout
+          plan={plan}
+          termMonths={termMonths}
+          notAcceptingFallback={
+            <>
+              <p className="mt-3 rounded-xl border border-[#FFE0CC] bg-[#FFF8F3] px-3 py-2.5 font-[Tajawal] text-[12px] leading-relaxed text-[#475569]">
+                الدفع الإلكتروني سيتوفر قريباً. حالياً يتم تفعيل باقتك مباشرة عبر فريقنا: أرسل لنا
+                رسالة على واتساب وسنرسل لك طريقة الدفع ونفعّل برنامجك على حسابك.
+              </p>
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  logUpgradeRequest({
+                    tier: plan,
+                    months: termMonths,
+                    priceUsd: payTotal,
+                    welcomeOffer: welcome.active,
+                    source: "upgrade_page",
+                  })
+                }
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] font-[Tajawal] text-[14px] font-extrabold text-white"
+              >
+                <WhatsAppIcon className="h-5 w-5" />
+                تفعيل الباقة عبر واتساب
+              </a>
+            </>
+          }
+        />
       ) : (
         <>
           <p className="mt-3 rounded-xl border border-[#FFE0CC] bg-[#FFF8F3] px-3 py-2.5 font-[Tajawal] text-[11px] leading-relaxed text-[#64748B]">
