@@ -4,6 +4,7 @@ import { PROFILE_TRAINING_KEY } from "@/hooks/useProfileExperience";
 import type { ClientTrainingRuntime } from "@/lib/platform/assigned-program-api";
 import {
   factsFromSessionRecords,
+  enforceUniqueWeeklySessions,
   getProgramContinuityDecision,
   overlayTodayPlan,
   programDaysFromRuntime,
@@ -11,7 +12,10 @@ import {
 } from "@/lib/platform/continuity";
 import { fetchMyTrainingProfile } from "@/lib/platform/profile-api";
 import { getLocalDateKey, getUserTimeZone } from "@/lib/platform/readiness";
-import { resolveTrainingStrategy, trainingStrategyInputFromProfileRow } from "@/lib/platform/strategy-matrix";
+import {
+  resolveTrainingStrategy,
+  trainingStrategyInputFromProfileRow,
+} from "@/lib/platform/strategy-matrix";
 import { buildWeekdayPlansForAssignedRuntime } from "@/lib/platform/strategy-matrix/calendar-runtime";
 import {
   hasOwnLoggedSetsForSession,
@@ -19,7 +23,11 @@ import {
   updateWorkoutSessionStatus,
 } from "@/lib/platform/training-v2-api";
 import { readPendingQueue } from "@/lib/platform/workout-runtime/pending-sync";
-import { getWeekdayIdFromDate, type WeekdayId, type WeekdayWorkoutPlan } from "@/lib/platform/weekly-workout-schedule";
+import {
+  getWeekdayIdFromDate,
+  type WeekdayId,
+  type WeekdayWorkoutPlan,
+} from "@/lib/platform/weekly-workout-schedule";
 
 export function useProgramContinuity(runtime: ClientTrainingRuntime | undefined, enabled: boolean) {
   const trainingQuery = useQuery({
@@ -87,7 +95,10 @@ export function useProgramContinuity(runtime: ClientTrainingRuntime | undefined,
           item.assignmentId === resumeCandidate.assignmentId,
       )
     : false;
-  const resumeSession = completedSameDay ? null : resumeCandidate;
+  // Only today's own session can be resumed: an unfinished Monday stays "unfinished" on Monday and is
+  // never offered again on Tuesday (owner report 2026-12-08 — same muscles two days in a row).
+  const resumeIsToday = resumeCandidate?.sessionDate === getLocalDateKey();
+  const resumeSession = completedSameDay || !resumeIsToday ? null : resumeCandidate;
   const resumeProgressQuery = useQuery({
     queryKey: ["workout-session-has-sets", resumeSession?.id ?? "none"],
     queryFn: () =>
@@ -105,9 +116,13 @@ export function useProgramContinuity(runtime: ClientTrainingRuntime | undefined,
   const todayId = getWeekdayIdFromDate();
   const assignedPlans = useMemo(() => {
     if (!runtime || runtime.reason !== "ok") return null;
-    const base = buildWeekdayPlansForAssignedRuntime(runtime, resolvedStrategy);
+    const base = enforceUniqueWeeklySessions(
+      buildWeekdayPlansForAssignedRuntime(runtime, resolvedStrategy),
+    );
     if (!decision) return base;
-    return overlayTodayPlan({ assignedPlans: base, todayId, runtime, decision });
+    return enforceUniqueWeeklySessions(
+      overlayTodayPlan({ assignedPlans: base, todayId, runtime, decision }),
+    );
   }, [runtime, decision, todayId, resolvedStrategy]);
 
   return {

@@ -64,6 +64,7 @@ import {
   loadWorkoutProgress,
   peekStoredWorkoutSession,
   isStoredWorkoutInterrupted,
+  getTodayWorkoutSessionKey,
 } from "@/lib/platform/workout-progress-storage";
 import { workoutFitsGoalCopy } from "@/lib/platform/home-hub";
 import { resolveClientPresentationIdentity } from "@/lib/platform/client-presentation-identity";
@@ -1298,7 +1299,14 @@ function WorkoutDayPage() {
     }
   };
 
-  const interrupted = applyStoredProgress && isStoredWorkoutInterrupted(peekStoredWorkoutSession());
+  // The device copy counts only when it is today's copy of THIS session (date + exercises in its key),
+  // never an older unfinished session from another day.
+  const storedSession = applyStoredProgress ? peekStoredWorkoutSession() : null;
+  const interrupted =
+    applyStoredProgress &&
+    storedSession?.sessionKey ===
+      getTodayWorkoutSessionKey(sessionExercises.map((exercise) => exercise.external_id)) &&
+    isStoredWorkoutInterrupted(storedSession);
   const resumeNotice =
     interrupted || continuity.resumeHasProgress
       ? "جلسة سابقة غير مكتملة — يمكنك الاستكمال من حيث توقفت."
