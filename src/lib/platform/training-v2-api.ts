@@ -1,3 +1,4 @@
+import { notifyWorkoutSessionChanged } from "@/lib/platform/workout-session-events";
 import { supabase } from "@/integrations/supabase/client";
 import { getLocalDateKey } from "@/lib/platform/readiness";
 import {
@@ -50,6 +51,7 @@ export async function ensureWorkoutSession(input: {
   }
   const row = (data ?? {}) as Record<string, unknown>;
   if (!row.id) return null;
+  notifyWorkoutSessionChanged();
   return {
     id: String(row.id),
     sessionKey: String(row.session_key ?? input.sessionKey),
@@ -94,6 +96,7 @@ export async function updateWorkoutSessionStatus(
     return null;
   }
   const row = (data ?? {}) as Record<string, unknown>;
+  notifyWorkoutSessionChanged();
   return { id: String(row.id), status: row.status as WorkoutSessionStatus };
 }
 

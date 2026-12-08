@@ -1,0 +1,23 @@
+.home-training-week{direction:rtl;font-family:Tajawal,sans-serif;color:#18181a;min-width:0;margin-top:8px}
+.home-training-week .platform-home-section-head{margin-bottom:10px}
+.training-week-count{display:flex;align-items:baseline;gap:4px;font-size:12px;font-weight:600;color:#79746e;white-space:nowrap}
+.training-week-count b{font-size:13px;font-weight:800;color:#ee7620;font-variant-numeric:tabular-nums}
+.training-week-card{min-height:110px;padding:10px 12px;background:#fff;border:1px solid #e7e2dc;border-radius:20px;box-shadow:none}
+.training-week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+.training-week-day{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;min-height:56px;padding:0 0 3px;border:0;border-radius:10px;background:transparent;color:#79746e;cursor:pointer;font:700 11px/1.3 Tajawal,sans-serif;-webkit-tap-highlight-color:transparent}
+.training-week-letter{line-height:14px}
+.training-week-circle{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex-shrink:0;border:1px solid transparent;border-radius:50%;background:#f1f0ed;color:#817d77}
+.training-week-circle svg{width:16px;height:16px}
+.training-week-day.is-current .training-week-letter{color:#ee7620}
+.training-week-day.is-today .training-week-circle,.training-week-day.is-in-progress .training-week-circle,.training-week-day.is-completed .training-week-circle{background:#ee7620;color:#fff}
+.training-week-day.is-current:is(.is-today,.is-in-progress,.is-completed) .training-week-circle{outline:1.5px solid #ee7620;outline-offset:3px}
+.training-week-day.is-missed .training-week-circle{border:1.5px dashed #b8b3ac;background:#fff;color:#a19a91}
+.training-week-day.is-unknown .training-week-circle{color:#c4bfb8;background:#f7f5f2}
+.training-week-day.is-selected:not(.is-current) .training-week-circle,.training-week-day.is-selected.is-current:is(.is-rest,.is-unknown) .training-week-circle{outline:1px solid #a39a8e;outline-offset:3px}
+.training-week-day:focus-visible{outline:2px solid #ee7620;outline-offset:2px}
+.training-week-footer{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:25px;margin-top:5px;padding-top:7px;border-top:1px solid #f0ece6;font-size:11px;line-height:1.5}
+.training-week-footer>span{font-weight:500;color:#79746e;min-width:0}
+.training-week-footer>strong{font-weight:700;color:#79746e;text-align:end}
+.training-week-footer>strong.is-active{color:#ee7620}
+.training-week-footer>button{padding:0;border:0;background:transparent;color:#b25817;font:700 11px/1.5 Tajawal,sans-serif;cursor:pointer}
+@media(max-width:360px){.training-week-card{padding-inline:8px}.training-week-circle{width:28px;height:28px}.training-week-footer{font-size:10px}}

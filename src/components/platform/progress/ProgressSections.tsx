@@ -222,12 +222,17 @@ export function JourneyStatisticsSection({ stats }: { stats: ProgressDashboardDa
 export function BodyProgressSection({
   items,
   onAddWeight,
+  baselineWeight,
 }: {
   items: ProgressDashboardData["bodyItems"];
   onAddWeight: (value: number) => void;
+  baselineWeight?: number | null;
 }) {
   const [weightInput, setWeightInput] = useState("");
-  const weightItem = items.find((item) => item.key === "weight");
+  const recordedWeight = items.find((item) => item.key === "weight");
+  const weightItem = !recordedWeight?.recorded && typeof baselineWeight === "number" && Number.isFinite(baselineWeight) && baselineWeight > 0
+    ? { ...recordedWeight, current: baselineWeight, unit: "كغ", recorded: true }
+    : recordedWeight;
   const otherItems = items.filter((item) => item.key !== "weight");
 
   return (

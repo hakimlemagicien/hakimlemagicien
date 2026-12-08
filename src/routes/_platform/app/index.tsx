@@ -1,3 +1,5 @@
+import { HomeTrainingWeek } from "@/components/platform/home/HomeTrainingWeek";
+import { JourneyProgressSection } from "@/components/platform/home/JourneyProgressSection";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -66,7 +68,7 @@ function useOnlineStatus() {
 function PlatformHomePage() {
   const { displayName, tier, is_paid, features, entitlements, avatarUrl, loading, error, refreshMembership } =
     useMembership();
-  const { snapshot: activity } = usePlatformActivity();
+  const { userId, snapshot: activity } = usePlatformActivity();
   const isOnline = useOnlineStatus();
   const runtimeQuery = useAssignedTrainingRuntime(Boolean(features?.workout_program) && !loading);
   const nutritionRuntimeQuery = useAssignedNutritionRuntime(!loading);
@@ -228,6 +230,25 @@ function PlatformHomePage() {
         <>
           <HomeHeader name={clientName} avatarUrl={avatarUrl} tier={tier} />
           {todayPlan ? <HomeTodayCard plan={todayPlan} glassMl={activity.waterGlassMl} /> : null}
+          <JourneyProgressSection
+            userId={userId}
+            name={clientName}
+            goalLabel={identity?.goalLabel ?? "هدفك الرياضي"}
+            goalId={trainingQuery.data?.answers.goalId ?? trainingQuery.data?.goal ?? null}
+            gender={identity?.gender ?? null}
+            baselineWeight={profileQuery.data?.id === userId ? trainingQuery.data?.answers.weightKg ?? null : null}
+            baselineDate={profileQuery.data?.id === userId ? trainingQuery.data?.completedAt ?? profileQuery.data?.programStartDate ?? profileQuery.data?.createdAt ?? null : null}
+          />
+          <HomeTrainingWeek
+            userId={userId}
+            hasWorkoutProgram={Boolean(features?.workout_program)}
+            plans={assignedPlans}
+            assignmentId={runtimeQuery.data?.assignment?.id ?? null}
+            startsOn={runtimeQuery.data?.assignment?.starts_on ?? null}
+            loading={runtimeQuery.isLoading || continuity.strategyLoading}
+            error={runtimeQuery.isError}
+            onRetry={() => { void runtimeQuery.refetch(); }}
+          />
           {dashboard.discover.length > 0 ? <HomeDiscover items={dashboard.discover} /> : null}
           {shouldShowActivateCta(tier, is_paid) ? <HomeSocialProof /> : null}
           {shouldShowActivateCta(tier, is_paid) ? <HomePersonalProgramCard /> : null}

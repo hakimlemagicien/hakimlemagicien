@@ -256,6 +256,7 @@ const BODY_LABELS: Record<BodyMeasurementKey, { label: string; unit: string }> =
   waist: { label: "محيط الخصر", unit: "سم" },
   chest: { label: "محيط الصدر", unit: "سم" },
   arm: { label: "محيط الذراع", unit: "سم" },
+  hips: { label: "محيط الأرداف", unit: "سم" },
   thigh: { label: "محيط الفخذ", unit: "سم" },
 };
 
