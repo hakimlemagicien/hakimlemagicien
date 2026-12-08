@@ -9,11 +9,16 @@ import {
   rowBelongsToSlot,
   sessionEnvironment,
   sessionWaterTargetMl,
+  skipReasonNote,
+  summarizeExerciseHistory,
   type SwapCandidateRow,
 } from "./session-tools";
 
 // Sets left: 4 → 3 → 2 → 1 → 0
-assert.deepEqual([0, 1, 2, 3, 4, 5].map((done) => remainingSets(4, done)), [4, 3, 2, 1, 0, 0]);
+assert.deepEqual(
+  [0, 1, 2, 3, 4, 5].map((done) => remainingSets(4, done)),
+  [4, 3, 2, 1, 0, 0],
+);
 
 // Progress bar: done full, current partial (no head start), upcoming empty, skipped apart.
 const segs = progressSegments(
@@ -55,7 +60,10 @@ assert.equal(
   false,
 );
 assert.equal(
-  rowBelongsToSlot({ exercise_external_id: "CA-001", assignment_exercise_id: null }, { external_id: "CA-001" }),
+  rowBelongsToSlot(
+    { exercise_external_id: "CA-001", assignment_exercise_id: null },
+    { external_id: "CA-001" },
+  ),
   true,
 );
 // A swapped exercise logs under the original slot.
@@ -106,13 +114,33 @@ const base: SwapCandidateRow = {
 };
 const row = (patch: Partial<SwapCandidateRow>): SwapCandidateRow => ({ ...base, ...patch });
 const candidates = [
-  row({ id: "a", external_id: "CH-002", name_ar: "ضغط دمبل", substitution_group: "HORIZONTAL_PRESS", sort_order: 5 }),
-  row({ id: "b", external_id: "CH-003", name_ar: "تفتيح", substitution_group: null, primary_movement_role: null }),
+  row({
+    id: "a",
+    external_id: "CH-002",
+    name_ar: "ضغط دمبل",
+    substitution_group: "HORIZONTAL_PRESS",
+    sort_order: 5,
+  }),
+  row({
+    id: "b",
+    external_id: "CH-003",
+    name_ar: "تفتيح",
+    substitution_group: null,
+    primary_movement_role: null,
+  }),
   row({ id: "c", external_id: "MO-005", name_ar: "تمدد", exercise_type: "mobility" }),
   row({ id: "d", external_id: "CH-004", name_ar: "ضغط مائل", video_status: "pending" }),
   row({ id: "e", external_id: "CH-005", name_ar: "ضغط آلة", location_compatibility: ["HOME"] }),
   row({ id: "f", external_id: "CH-006", name_ar: "ضغط في الجلسة" }),
-  row({ id: "g", external_id: "BK-001", name_ar: "سحب", substitution_group: null, primary_movement_role: "PULL", primary_muscle_canonical: "BACK", muscle_group_id: "back" }),
+  row({
+    id: "g",
+    external_id: "BK-001",
+    name_ar: "سحب",
+    substitution_group: null,
+    primary_movement_role: "PULL",
+    primary_muscle_canonical: "BACK",
+    muscle_group_id: "back",
+  }),
 ];
 const ranked = rankSwapCandidates({
   current: base,
@@ -122,7 +150,10 @@ const ranked = rankSwapCandidates({
   audience: "male",
 });
 // same group first; other type, not ready, wrong place, already in session, other muscle are out
-assert.deepEqual(ranked.map((item) => item.external_id), ["CH-002", "CH-003"]);
+assert.deepEqual(
+  ranked.map((item) => item.external_id),
+  ["CH-002", "CH-003"],
+);
 // Women only get exercises with a female video (variant or a woman in the standard video)
 assert.deepEqual(
   rankSwapCandidates({
@@ -150,11 +181,27 @@ assert.deepEqual(
   [],
 );
 // Men never get the blocked video, even for a mobility slot
-const mobility = row({ id: "m", external_id: "MO-001", name_ar: "تمدد الكتف", exercise_type: "mobility", substitution_group: null, primary_movement_role: "MOBILITY" });
+const mobility = row({
+  id: "m",
+  external_id: "MO-001",
+  name_ar: "تمدد الكتف",
+  exercise_type: "mobility",
+  substitution_group: null,
+  primary_movement_role: "MOBILITY",
+});
 assert.deepEqual(
   rankSwapCandidates({
     current: mobility,
-    candidates: [row({ id: "c", external_id: "MO-005", name_ar: "تمدد أوتار", exercise_type: "mobility", substitution_group: null, primary_movement_role: "MOBILITY" })],
+    candidates: [
+      row({
+        id: "c",
+        external_id: "MO-005",
+        name_ar: "تمدد أوتار",
+        exercise_type: "mobility",
+        substitution_group: null,
+        primary_movement_role: "MOBILITY",
+      }),
+    ],
     sessionExternalIds: [],
     environment: "GYM",
     audience: "male",
@@ -166,16 +213,43 @@ assert.equal(sessionEnvironment([["HOME", "GYM"], ["GYM"]]), "GYM");
 assert.equal(sessionEnvironment([null, []]), "GYM");
 
 // Hydration
-assert.equal(plannedSessionMinutes([{ sets: 4, restSeconds: 90 }, { sets: 3, restSeconds: 60 }]), 15);
-assert.equal(plannedSessionMinutes(Array.from({ length: 6 }, () => ({ sets: 4, restSeconds: 90 }))), 52);
-assert.equal(sessionWaterTargetMl({ plannedMinutes: 60, dailyGoalMl: 3000, dailyTotalMl: 0, sessionMl: 0 }), 700);
-assert.equal(sessionWaterTargetMl({ plannedMinutes: 10, dailyGoalMl: 3000, dailyTotalMl: 0, sessionMl: 0 }), 400);
+assert.equal(
+  plannedSessionMinutes([
+    { sets: 4, restSeconds: 90 },
+    { sets: 3, restSeconds: 60 },
+  ]),
+  15,
+);
+assert.equal(
+  plannedSessionMinutes(Array.from({ length: 6 }, () => ({ sets: 4, restSeconds: 90 }))),
+  52,
+);
+assert.equal(
+  sessionWaterTargetMl({ plannedMinutes: 60, dailyGoalMl: 3000, dailyTotalMl: 0, sessionMl: 0 }),
+  700,
+);
+assert.equal(
+  sessionWaterTargetMl({ plannedMinutes: 10, dailyGoalMl: 3000, dailyTotalMl: 0, sessionMl: 0 }),
+  400,
+);
 // never more than what is left of the daily goal (at least one glass)
-assert.equal(sessionWaterTargetMl({ plannedMinutes: 60, dailyGoalMl: 3000, dailyTotalMl: 2700, sessionMl: 0 }), 300);
-assert.equal(sessionWaterTargetMl({ plannedMinutes: 60, dailyGoalMl: 3000, dailyTotalMl: 3000, sessionMl: 0 }), 700);
+assert.equal(
+  sessionWaterTargetMl({ plannedMinutes: 60, dailyGoalMl: 3000, dailyTotalMl: 2700, sessionMl: 0 }),
+  300,
+);
+assert.equal(
+  sessionWaterTargetMl({ plannedMinutes: 60, dailyGoalMl: 3000, dailyTotalMl: 3000, sessionMl: 0 }),
+  700,
+);
 
 const minute = 60_000;
-const nudgeBase = { targetMl: 700, plannedMs: 60 * minute, dailyGoalReached: false, lastNoticeAt: null, now: 1e12 };
+const nudgeBase = {
+  targetMl: 700,
+  plannedMs: 60 * minute,
+  dailyGoalReached: false,
+  lastNoticeAt: null,
+  now: 1e12,
+};
 // early in the session: quiet
 assert.equal(hydrationNudge({ ...nudgeBase, sessionMl: 0, elapsedMs: 5 * minute }).behind, false);
 // 30 min in, nothing logged: shake + notice
@@ -185,14 +259,29 @@ assert.deepEqual(hydrationNudge({ ...nudgeBase, sessionMl: 0, elapsedMs: 30 * mi
   message: "حان وقت شرب بعض الماء 💧",
 });
 // on pace: quiet
-assert.equal(hydrationNudge({ ...nudgeBase, sessionMl: 250, elapsedMs: 30 * minute }).behind, false);
+assert.equal(
+  hydrationNudge({ ...nudgeBase, sessionMl: 250, elapsedMs: 30 * minute }).behind,
+  false,
+);
 // notice not repeated within 10 minutes, bottle still shakes
-const again = hydrationNudge({ ...nudgeBase, sessionMl: 0, elapsedMs: 30 * minute, lastNoticeAt: nudgeBase.now - 4 * minute });
+const again = hydrationNudge({
+  ...nudgeBase,
+  sessionMl: 0,
+  elapsedMs: 30 * minute,
+  lastNoticeAt: nudgeBase.now - 4 * minute,
+});
 assert.equal(again.behind, true);
 assert.equal(again.showNotice, false);
 // target or daily goal reached: no nudges at all
-assert.equal(hydrationNudge({ ...nudgeBase, sessionMl: 700, elapsedMs: 50 * minute }).behind, false);
-assert.equal(hydrationNudge({ ...nudgeBase, sessionMl: 0, elapsedMs: 50 * minute, dailyGoalReached: true }).behind, false);
+assert.equal(
+  hydrationNudge({ ...nudgeBase, sessionMl: 700, elapsedMs: 50 * minute }).behind,
+  false,
+);
+assert.equal(
+  hydrationNudge({ ...nudgeBase, sessionMl: 0, elapsedMs: 50 * minute, dailyGoalReached: true })
+    .behind,
+  false,
+);
 // logged some but far behind: ask to update the amount
 assert.match(
   hydrationNudge({ ...nudgeBase, sessionMl: 250, elapsedMs: 60 * minute }).message ?? "",
@@ -200,3 +289,70 @@ assert.match(
 );
 
 console.log("session-tools: ok");
+
+// Skip reasons
+assert.equal(skipReasonNote("pain"), "تخطي: أشعر بألم أو انزعاج");
+assert.equal(skipReasonNote("other", "  الجهاز مشغول  "), "تخطي: سبب آخر — الجهاز مشغول");
+assert.equal(skipReasonNote("other", ""), "تخطي: سبب آخر");
+
+// Previous performance
+const h = (
+  date: string,
+  set: number,
+  load: number | null,
+  reps: number | null,
+  extra: Partial<{
+    skipped: boolean;
+    setCompleted: boolean | null;
+    setType: string | null;
+    actualDurationSeconds: number | null;
+  }> = {},
+) => ({
+  sessionDate: date,
+  setNumber: set,
+  setType: "WORKING",
+  actualLoad: load,
+  actualReps: reps,
+  skipped: false,
+  setCompleted: true,
+  ...extra,
+});
+const sum = summarizeExerciseHistory(
+  [
+    h("2026-12-01", 1, 40, 10),
+    h("2026-12-01", 2, 40, 9),
+    h("2026-12-05", 1, 42.5, 10),
+    h("2026-12-05", 2, 45, 8),
+    h("2026-12-05", 3, null, null, { skipped: true, setCompleted: false }),
+    h("2026-12-09", 1, 50, 8), // today: not history
+  ],
+  { today: "2026-12-09", timed: false },
+);
+assert.equal(sum.measure, "load");
+assert.equal(sum.last?.date, "2026-12-05");
+assert.equal(sum.last?.sets.length, 2);
+assert.deepEqual(sum.best, { value: 45, reps: 8, date: "2026-12-05" });
+assert.deepEqual(
+  sum.trend.map((p) => p.value),
+  [40, 45],
+);
+assert.equal(sum.change, 5);
+// bodyweight → reps; timed → seconds; nothing logged → empty
+assert.equal(
+  summarizeExerciseHistory([h("2026-12-01", 1, null, 12)], { today: "2026-12-09", timed: false })
+    .measure,
+  "reps",
+);
+const plank = summarizeExerciseHistory(
+  [
+    h("2026-12-01", 1, null, null, { actualDurationSeconds: 40 }),
+    h("2026-12-04", 1, null, null, { actualDurationSeconds: 55 }),
+  ],
+  { today: "2026-12-09", timed: true },
+);
+assert.equal(plank.measure, "time");
+assert.equal(plank.change, 15);
+const none = summarizeExerciseHistory([], { today: "2026-12-09", timed: false });
+assert.equal(none.last, null);
+assert.equal(none.best, null);
+console.log("session-tools history: ok");

@@ -45,11 +45,12 @@ import { beginSessionWater } from "@/lib/platform/workout-runtime/session-water"
 import { formatDurationAr, parseTimedVolume } from "@/lib/platform/workout-runtime/timed-exercise";
 import { TimedExerciseTimer, useExerciseTimer } from "./TimedExerciseTimer";
 import { WorkoutGoCountdown } from "./WorkoutGoCountdown";
-import { WorkoutIntroOverlay } from "./WorkoutIntroOverlay";
+import { WorkoutStartGate } from "./WorkoutStartGate";
+import { WorkoutSessionTools } from "./WorkoutSessionTools";
+import { WorkoutSessionTimeline } from "./WorkoutSessionTimeline";
 import { AnimatedMetricValue, AnimatedRepRange } from "./AnimatedMetricValue";
 import { SetLogBottomSheet } from "./SetLogBottomSheet";
 import { WorkoutCompleteScreen } from "./WorkoutCompleteScreen";
-import { WorkoutExerciseOptions } from "./WorkoutExerciseOptions";
 import {
   progressSegments,
   remainingSets,
@@ -294,7 +295,6 @@ function ExerciseRxStrip({
   );
 }
 
-
 /** Timed exercises: rounds, duration and rest — no reps or weight (Training V2). */
 function TimedRxStrip({
   rounds,
@@ -373,10 +373,12 @@ function ExerciseHeader({
           <ChevronRight className="h-5 w-5" />
         </Link>
         <div className="min-w-0 flex-1 text-center">
-          <h1 className="truncate text-[15px] font-black text-foreground">{currentExercise.name}</h1>
+          <h1 className="truncate text-[15px] font-black text-foreground">
+            {currentExercise.name}
+          </h1>
           <p className="text-[10px] font-bold text-muted-foreground">
-            {kindLabel} · {exerciseIndex + 1} من {totalExercises}{" "}
-            · الجولة {currentSetNumber} من {currentExercise.sets}
+            {kindLabel} · {exerciseIndex + 1} من {totalExercises} · الجولة {currentSetNumber} من{" "}
+            {currentExercise.sets}
           </p>
         </div>
         {options}
@@ -540,33 +542,6 @@ function ExerciseVideoFrame({
   );
 }
 
-function ExerciseInstructions({ currentExercise }: { currentExercise: PlayerExercise }) {
-  const stageGuide = getExerciseStageGuide(currentExercise.external_id);
-  return (
-    <>
-      {stageGuide ? (
-        <div className="mt-3">
-          <ExerciseStageGuide
-            guide={stageGuide}
-            variant="session"
-            muscles={{ primary: currentExercise.muscle, secondary: [] }}
-          />
-        </div>
-      ) : null}
-      <section className="mt-3 rounded-[24px] border border-border/60 bg-card p-4">
-        <p className="text-center text-[10px] font-bold text-primary">طريقة الأداء الصحيح</p>
-        <h2 className="mt-1 text-center text-[16px] font-black leading-snug text-foreground">
-          {currentExercise.name}
-        </h2>
-        <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-          {currentExercise.coachNotes?.trim() ||
-            "حافظ على التحكم في الحركة، لا تتعجل التكرار، وتنفّس بثبات مع كل عدة. شاهد الفيديو أعلاه واستعن بصور الشرح والأخطاء."}
-        </p>
-      </section>
-    </>
-  );
-}
-
 type ExercisePlayerViewProps = {
   player: WorkoutPlayerState;
   /** Opened from «ابدأ تمرين»: play the dark intro before the first set. */
@@ -574,7 +549,11 @@ type ExercisePlayerViewProps = {
   onIntroConsumed?: () => void;
 };
 
-export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed }: ExercisePlayerViewProps) {
+export function ExercisePlayerView({
+  player,
+  autoIntro = false,
+  onIntroConsumed,
+}: ExercisePlayerViewProps) {
   const { entitlements } = useMembership();
   const showFreeConversion = isTrainingPreviewMode(entitlements);
   const navigate = useNavigate();
@@ -616,7 +595,8 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
   const sessionActive = videoOpen || player.setInProgress;
   const showBrief = !sessionActive && phase === "exercise" && coach?.moment === "brief";
   const videoPaused = phase === "rest" || phase === "set-sheet" || phase === "go";
-  const isBlocked = phase === "rest" || phase === "complete" || phase === "set-sheet" || phase === "go";
+  const isBlocked =
+    phase === "rest" || phase === "complete" || phase === "set-sheet" || phase === "go";
   const sessionFresh = setLogs.length === 0 && !player.setInProgress && phase === "exercise";
 
   const [introOpen, setIntroOpen] = useState(false);
@@ -674,6 +654,27 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
     openVideo();
   }, [beginSet, openVideo]);
 
+  // 2026-12-09: no pre-start screen. The session opens straight on the exercise (after the
+  // start gate for a fresh session, at once when resuming).
+  const autoStartedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentExercise || introOpen || (autoIntro && sessionFresh)) return;
+    if (phase !== "exercise" || player.setInProgress) return;
+    const key = `${heroKey}-${currentExercise.id}`;
+    if (autoStartedRef.current === key) return;
+    autoStartedRef.current = key;
+    startSession();
+  }, [
+    autoIntro,
+    currentExercise,
+    heroKey,
+    introOpen,
+    phase,
+    player.setInProgress,
+    sessionFresh,
+    startSession,
+  ]);
+
   const finishIntro = useCallback(() => {
     setIntroOpen(false);
     setRevealStage(true);
@@ -695,7 +696,9 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
       setSetDraft((draft) => ({ ...draft, durationSeconds: elapsed }));
       openSetSheet();
     },
-    currentExercise ? `${currentExercise.assignmentExerciseId ?? currentExercise.id}-${currentSetNumber}` : undefined,
+    currentExercise
+      ? `${currentExercise.assignmentExerciseId ?? currentExercise.id}-${currentSetNumber}`
+      : undefined,
   );
 
   const finishSet = useCallback(() => {
@@ -742,7 +745,7 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
             exercises.map((exercise) => exercise.sets),
             exerciseIndex,
           )}
-          options={<WorkoutExerciseOptions player={player} gender={identity.gender} />}
+          options={<div className="h-9 w-9" />}
         />
 
         <div className="pt-2">
@@ -813,109 +816,16 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
             </div>
           ) : null}
 
-          <ExerciseInstructions currentExercise={currentExercise} />
+          <WorkoutSessionTools player={player} gender={identity.gender} />
 
-          {!sessionActive ? (
-            <section className="mt-4">
-              <h2 className="mb-2 text-[10px] font-black text-foreground">تمارين الحصة</h2>
-              <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-                {exercises.map((exercise, index) => {
-                  const item = progress[index];
-                  const isCurrent = index === exerciseIndex;
-                  const isSkipped = Boolean(item?.skipped);
-                  const isDone = item?.status === "done" && !isSkipped;
-                  const preferVideoThumb = exerciseHasRealMotionVideo({
-                    externalId: exercise.external_id,
-                    videoStatus: exercise.videoStatus,
-                  });
-                  const stillThumb = preferVideoThumb
-                    ? null
-                    : resolvePreferredExerciseStillThumb({
-                        externalId: exercise.external_id,
-                        preferredVariant: exercise.preferredMediaVariant ?? "STANDARD",
-                        metadata: exercise.mediaVariantsMetadata,
-                      });
-                  return (
-                    <button
-                      key={exercise.id}
-                      type="button"
-                      onClick={() => jumpToExercise(index)}
-                      className={cn(
-                        "flex w-full items-center gap-2 border-b border-border/50 px-3 py-2.5 text-right transition-colors duration-150 last:border-b-0 active:bg-muted/30",
-                        isCurrent && "bg-primary/5",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-black",
-                          isDone
-                            ? "bg-primary text-white"
-                            : isCurrent
-                              ? "border border-primary text-primary"
-                              : "border border-border text-muted-foreground",
-                        )}
-                      >
-                        {index + 1}
-                      </span>
-                      <div className="aspect-square size-16 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-card">
-                        {stillThumb ? (
-                          <OptimizedImage
-                            src={stillThumb}
-                            alt=""
-                            width={112}
-                            height={112}
-                            sizes="64px"
-                            objectFit="cover"
-                            className="h-full w-full object-cover object-center"
-                            fallback={
-                              <ExerciseThumbnail
-                                signedUrl={exercise.thumbnailUrl}
-                                status={exercise.videoStatus}
-                                mediaPath={exercise.videoPath}
-                                alt={exercise.name}
-                                className="h-full w-full object-cover"
-                              />
-                            }
-                          />
-                        ) : (
-                          <ExerciseThumbnail
-                            signedUrl={exercise.thumbnailUrl}
-                            status={exercise.videoStatus}
-                            mediaPath={exercise.videoPath}
-                            alt={exercise.name}
-                            className="h-full w-full object-cover"
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={cn(
-                            "truncate text-[11px] font-black",
-                            isCurrent ? "text-primary" : "text-foreground",
-                          )}
-                        >
-                          {exercise.name}
-                        </p>
-                        <p className="text-[8px] text-muted-foreground">
-                          {item?.completedSets ?? 0}/{exercise.sets} مجموعات
-                          {isSkipped ? " · متخطى" : ""}
-                        </p>
-                      </div>
-                      {isDone ? (
-                        <Check className="h-4 w-4 shrink-0 text-success" strokeWidth={3} />
-                      ) : (
-                        <Circle className="h-4 w-4 shrink-0 text-border" strokeWidth={1.6} />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
+          <WorkoutSessionTimeline player={player} />
         </motion.div>
       </div>
 
-      {phase === "rest" || phase === "set-sheet" || phase === "complete" || phase === "go" ? null : (
+      {phase === "rest" ||
+      phase === "set-sheet" ||
+      phase === "complete" ||
+      phase === "go" ? null : (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto max-w-[var(--platform-frame-w)] px-[var(--platform-gutter)]">
           <div className="space-y-2 rounded-[22px] bg-background/92 p-1.5 backdrop-blur-md">
             <AnimatePresence>
@@ -983,7 +893,10 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
 
       {/* Phase 10: warm the next exercise's video (signed URL + metadata) so it opens at once. */}
       {sessionActive && player.nextExercise ? (
-        <div aria-hidden className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px overflow-hidden opacity-0">
+        <div
+          aria-hidden
+          className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px overflow-hidden opacity-0"
+        >
           <ExerciseMedia
             status={player.nextExercise.videoStatus}
             path={player.nextExercise.videoPath}
@@ -1003,13 +916,18 @@ export function ExercisePlayerView({ player, autoIntro = false, onIntroConsumed 
         ? createPortal(
             <div className="workout-v2">
               <SetLogBottomSheet player={player} identity={identity} />
-              <WorkoutCompleteScreen player={player} showFreeConversion={showFreeConversion} identity={identity} />
+              <WorkoutCompleteScreen
+                player={player}
+                showFreeConversion={showFreeConversion}
+                identity={identity}
+              />
               <WorkoutGoCountdown open={phase === "go"} label={goLabel} onDone={startAfterGo} />
               <AnimatePresence>
                 {introOpen ? (
-                  <WorkoutIntroOverlay
+                  <WorkoutStartGate
                     key="intro"
                     message={introMessage}
+                    name={identity.name}
                     firstExerciseName={currentExercise.name}
                     onDone={finishIntro}
                     onCancel={cancelIntro}
