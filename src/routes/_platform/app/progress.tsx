@@ -1,3 +1,6 @@
+import { PROFILE_TRAINING_KEY } from "@/hooks/useProfileExperience";
+import { fetchMyTrainingProfile } from "@/lib/platform/profile-api";
+import { JourneyProgressDetails } from "@/components/platform/home/JourneyProgressSection";
 import { useCallback, useEffect, useState } from "react";
 import { CoachMomentNote } from "@/components/platform/shared/CoachMomentNote";
 import { progressCondition } from "@/lib/platform/coach-moments";
@@ -57,6 +60,7 @@ function ProgressDashboardPage() {
   const displayName = useProgressDisplayName();
   const online = useOnlineStatus();
   const { userId, snapshot, data, refresh, logWeight } = useProgressExperience();
+  const baselineProfileQuery = useCoachQuery({ queryKey: PROFILE_TRAINING_KEY, queryFn: fetchMyTrainingProfile, staleTime: 30_000 });
   const { summary: trainingSummary, loading: trainingLoading } = useTrainingProgressSummary(true);
 
   const [booting, setBooting] = useState(true);
@@ -134,6 +138,8 @@ function ProgressDashboardPage() {
 
       <ProgressCoachNote />
 
+      <JourneyProgressDetails userId={userId} name={displayName} />
+
       <ProgressMotionSection delay={0.02}>
         <ProgressHeroCard
           displayName={displayName}
@@ -166,7 +172,7 @@ function ProgressDashboardPage() {
       </ProgressMotionSection>
 
       <ProgressMotionSection delay={0.18}>
-        <BodyProgressSection items={data.bodyItems} onAddWeight={handleAddWeight} />
+        <BodyProgressSection items={data.bodyItems} onAddWeight={handleAddWeight} baselineWeight={baselineProfileQuery.data?.answers.weightKg} />
       </ProgressMotionSection>
 
       <ProgressMotionSection delay={0.22}>

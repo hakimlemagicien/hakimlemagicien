@@ -30,6 +30,7 @@ export type BodyMeasurementKey =
   | "waist"
   | "chest"
   | "arm"
+  | "hips"
   | "thigh";
 
 export type BodyMeasurementEntry = {
@@ -193,12 +194,16 @@ export function getRecentActivityEvents(userId: string, limit = 8) {
     .slice(0, limit);
 }
 
+export function getBodyMeasurementEntries(userId: string): BodyMeasurementEntry[] {
+  return [...readStore(userId).measurements];
+}
+
 export function getBodyMeasurements(userId: string) {
   const store = readStore(userId);
   const latest = new Map<BodyMeasurementKey, BodyMeasurementEntry>();
   for (const entry of store.measurements) {
     const prev = latest.get(entry.key);
-    if (!prev || entry.updatedAt > prev.updatedAt) latest.set(entry.key, entry);
+    if (!prev || entry.updatedAt >= prev.updatedAt) latest.set(entry.key, entry);
   }
   return latest;
 }
@@ -214,6 +219,7 @@ export function saveBodyMeasurement(
   key: BodyMeasurementKey,
   value: number,
   unit: string,
+  options: { recordActivity?: boolean } = {},
 ) {
   const store = readStore(userId);
   const now = new Date();
@@ -228,12 +234,14 @@ export function saveBodyMeasurement(
     ...store,
     measurements: [...store.measurements, entry],
   });
-  recordActivityEvent(userId, {
-    type: "measurement",
-    title: "حدّثت قياساً جديداً",
-    subtitle: `${key}`,
-    clientId: `measurement:${key}:${todayKey(now)}:${value}`,
-  });
+  if (options.recordActivity !== false) {
+    recordActivityEvent(userId, {
+      type: "measurement",
+      title: "حدّثت قياساً جديداً",
+      subtitle: `${key}`,
+      clientId: `measurement:${key}:${todayKey(now)}:${value}`,
+    });
+  }
   return entry;
 }
 

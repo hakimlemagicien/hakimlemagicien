@@ -2,7 +2,7 @@ import { HAKIM_POINTS_REWARDS } from "@/lib/platform/daily-motivation";
 import { MEALS_SEED, WATER_SEED } from "@/lib/platform/seed-content";
 import { TODAY_WORKOUT_PRESCRIPTIONS } from "@/lib/platform/today-workout";
 import { getWaterDayState } from "@/lib/platform/water-storage";
-import { recordActivityEvent } from "@/lib/platform/progress-storage";
+import { recordActivityEvent, saveBodyMeasurement } from "@/lib/platform/progress-storage";
 import {
   getTodayWorkoutSessionKey,
   loadWorkoutSession,
@@ -411,6 +411,18 @@ export function setMealsDone(userId: string, count: number) {
   notifyPlatformActivityChanged();
 }
 
+/** Read older real daily weigh-ins; synthetic founder preview data is excluded. */
+export function getRecordedWeightHistory(userId: string): Array<{ date: string; value: number }> {
+  if (typeof window === "undefined" || !userId || userId === "guest") return [];
+  try {
+    if (localStorage.getItem(`hakim.host.preview.v2:${userId}`)) return [];
+  } catch { return []; }
+  return Object.entries(readStore(userId).daily)
+    .filter((entry): entry is [string, DailyLog & { weightKg: number }] => typeof entry[1].weightKg === "number" && Number.isFinite(entry[1].weightKg) && entry[1].weightKg > 0)
+    .map(([date, log]) => ({ date, value: log.weightKg }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function logWeight(userId: string, weightKg: number) {
   const dateKey = todayKey();
   const store = readStore(userId);
@@ -443,6 +455,8 @@ export function logWeight(userId: string, weightKg: number) {
   );
 
   writeStore(next);
+  // Keep every real recording, including multiple weigh-ins on one day.
+  saveBodyMeasurement(userId, "weight", weightKg, "كغ", { recordActivity: false });
   recordActivityEvent(userId, {
     type: "weight",
     title: "حدّثت وزنك",
