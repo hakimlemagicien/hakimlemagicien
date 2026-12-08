@@ -35,7 +35,7 @@ export type TodayWorkoutSession = {
   dayId: WeekdayId;
 };
 
-async function buildSessionExercise(
+export async function buildSessionExercise(
   prescription: TodayWorkoutPrescription,
   details: ExerciseDetails,
   preferredMediaVariant: "FEMALE" | "STANDARD" = "STANDARD",

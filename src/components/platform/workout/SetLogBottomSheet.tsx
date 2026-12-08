@@ -30,7 +30,7 @@ import {
   wordForSecond,
 } from "@/lib/platform/workout-runtime/workout-voice";
 import { ordinalRoundAr, suggestNextSet } from "@/lib/platform/workout-runtime/next-set-suggestion";
-import { WaterCupHold } from "./WaterCupHold";
+import { WorkoutWaterBottle } from "./WorkoutWaterBottle";
 import { useCoachPerformanceLibrary } from "@/hooks/useCoachPerformanceLibrary";
 import {
   evaluateSetPerformance,
@@ -524,8 +524,6 @@ function RestTimer({ player, left }: { player: WorkoutPlayerState; left: number 
     restUpcoming,
     skipRest,
     addRestTime,
-    hydrationVisible,
-    dismissHydration,
     syncStatus,
     setLogs,
     exerciseKind,
@@ -654,16 +652,7 @@ function RestTimer({ player, left }: { player: WorkoutPlayerState; left: number 
         </div>
       ) : null}
 
-      <WaterCupHold />
-
-      {hydrationVisible ? (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-right">
-          <p className="text-[11px] font-bold text-sky-800">وقت لشرب بعض الماء 💧</p>
-          <button type="button" onClick={dismissHydration} className="text-[10px] font-bold text-sky-700">
-            إغلاق
-          </button>
-        </div>
-      ) : null}
+      <WorkoutWaterBottle player={player} />
 
       {syncStatus === "PENDING_SYNC" ? (
         <p className="text-center text-[10px] font-bold text-muted-foreground">سيتم حفظ النتيجة عند عودة الاتصال</p>

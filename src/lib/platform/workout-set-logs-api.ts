@@ -150,7 +150,7 @@ export async function listOwnSetLogsForDate(sessionDate: string) {
   const { data, error } = await supabase
     .from("workout_set_logs")
     .select(
-      "exercise_external_id,exercise_id,set_number,weight_kg,reps,effort,effort_v2,skipped,set_completed,actual_load,actual_reps,actual_duration_seconds,prescribed_load,prescribed_reps_min,prescribed_reps_max,prescribed_rest_seconds,actual_rest_seconds,set_type,notes,started_at,completed_at,updated_at",
+      "exercise_external_id,exercise_id,assignment_exercise_id,set_number,weight_kg,reps,effort,effort_v2,skipped,set_completed,actual_load,actual_reps,actual_duration_seconds,prescribed_load,prescribed_reps_min,prescribed_reps_max,prescribed_rest_seconds,actual_rest_seconds,set_type,notes,started_at,completed_at,updated_at",
     )
     .eq("session_date", sessionDate)
     .order("set_number", { ascending: true });

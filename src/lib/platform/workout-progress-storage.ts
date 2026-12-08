@@ -8,6 +8,8 @@ import { userScopedStorageKey } from "@/lib/platform/storage-owner";
 export type StoredExerciseProgress = {
   completedSets: number;
   status: "active" | "done" | "pending";
+  /** Skipped by the client: closed for the flow, never counted as completed. */
+  skipped?: boolean;
 };
 
 export type StoredSetLog = {

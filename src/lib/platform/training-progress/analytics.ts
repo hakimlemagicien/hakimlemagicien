@@ -8,6 +8,8 @@ export const TRAINING_ANALYTICS_EVENTS = [
   "workout_partial",
   "set_completed",
   "set_skipped",
+  "exercise_skipped",
+  "exercise_swapped",
   "set_sync_failed",
   "calibration_started",
   "calibration_completed",
