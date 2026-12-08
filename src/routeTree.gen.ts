@@ -25,6 +25,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as DevTemplatePhase6LocalDbRouteImport } from './routes/dev/template-phase6-local-db'
 import { Route as DevTemplatePhase5PilotsRouteImport } from './routes/dev/template-phase5-pilots'
 import { Route as DevTemplatePhase4UiRouteImport } from './routes/dev/template-phase4-ui'
+import { Route as DevReportVariantsRouteImport } from './routes/dev/report-variants'
 import { Route as DevAdminDesignLabRouteImport } from './routes/dev/admin-design-lab'
 import { Route as AdminVideosRouteImport } from './routes/admin/videos'
 import { Route as AdminTemplatesRouteImport } from './routes/admin/templates'
@@ -168,6 +169,11 @@ const DevTemplatePhase5PilotsRoute = DevTemplatePhase5PilotsRouteImport.update({
 const DevTemplatePhase4UiRoute = DevTemplatePhase4UiRouteImport.update({
   id: '/dev/template-phase4-ui',
   path: '/dev/template-phase4-ui',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevReportVariantsRoute = DevReportVariantsRouteImport.update({
+  id: '/dev/report-variants',
+  path: '/dev/report-variants',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevAdminDesignLabRoute = DevAdminDesignLabRouteImport.update({
@@ -550,6 +556,7 @@ export interface FileRoutesByFullPath {
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
+  '/dev/report-variants': typeof DevReportVariantsRoute
   '/dev/template-phase4-ui': typeof DevTemplatePhase4UiRoute
   '/dev/template-phase5-pilots': typeof DevTemplatePhase5PilotsRoute
   '/dev/template-phase6-local-db': typeof DevTemplatePhase6LocalDbRoute
@@ -628,6 +635,7 @@ export interface FileRoutesByTo {
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
+  '/dev/report-variants': typeof DevReportVariantsRoute
   '/dev/template-phase4-ui': typeof DevTemplatePhase4UiRoute
   '/dev/template-phase5-pilots': typeof DevTemplatePhase5PilotsRoute
   '/dev/template-phase6-local-db': typeof DevTemplatePhase6LocalDbRoute
@@ -711,6 +719,7 @@ export interface FileRoutesById {
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/videos': typeof AdminVideosRoute
   '/dev/admin-design-lab': typeof DevAdminDesignLabRoute
+  '/dev/report-variants': typeof DevReportVariantsRoute
   '/dev/template-phase4-ui': typeof DevTemplatePhase4UiRoute
   '/dev/template-phase5-pilots': typeof DevTemplatePhase5PilotsRoute
   '/dev/template-phase6-local-db': typeof DevTemplatePhase6LocalDbRoute
@@ -794,6 +803,7 @@ export interface FileRouteTypes {
     | '/admin/templates'
     | '/admin/videos'
     | '/dev/admin-design-lab'
+    | '/dev/report-variants'
     | '/dev/template-phase4-ui'
     | '/dev/template-phase5-pilots'
     | '/dev/template-phase6-local-db'
@@ -872,6 +882,7 @@ export interface FileRouteTypes {
     | '/admin/templates'
     | '/admin/videos'
     | '/dev/admin-design-lab'
+    | '/dev/report-variants'
     | '/dev/template-phase4-ui'
     | '/dev/template-phase5-pilots'
     | '/dev/template-phase6-local-db'
@@ -954,6 +965,7 @@ export interface FileRouteTypes {
     | '/admin/templates'
     | '/admin/videos'
     | '/dev/admin-design-lab'
+    | '/dev/report-variants'
     | '/dev/template-phase4-ui'
     | '/dev/template-phase5-pilots'
     | '/dev/template-phase6-local-db'
@@ -1014,6 +1026,7 @@ export interface RootRouteChildren {
   RefundRoute: typeof RefundRoute
   TermsRoute: typeof TermsRoute
   DevAdminDesignLabRoute: typeof DevAdminDesignLabRoute
+  DevReportVariantsRoute: typeof DevReportVariantsRoute
   DevTemplatePhase4UiRoute: typeof DevTemplatePhase4UiRoute
   DevTemplatePhase5PilotsRoute: typeof DevTemplatePhase5PilotsRoute
   DevTemplatePhase6LocalDbRoute: typeof DevTemplatePhase6LocalDbRoute
@@ -1131,6 +1144,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/template-phase4-ui'
       fullPath: '/dev/template-phase4-ui'
       preLoaderRoute: typeof DevTemplatePhase4UiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/report-variants': {
+      id: '/dev/report-variants'
+      path: '/dev/report-variants'
+      fullPath: '/dev/report-variants'
+      preLoaderRoute: typeof DevReportVariantsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/admin-design-lab': {
@@ -1793,6 +1813,7 @@ const rootRouteChildren: RootRouteChildren = {
   RefundRoute: RefundRoute,
   TermsRoute: TermsRoute,
   DevAdminDesignLabRoute: DevAdminDesignLabRoute,
+  DevReportVariantsRoute: DevReportVariantsRoute,
   DevTemplatePhase4UiRoute: DevTemplatePhase4UiRoute,
   DevTemplatePhase5PilotsRoute: DevTemplatePhase5PilotsRoute,
   DevTemplatePhase6LocalDbRoute: DevTemplatePhase6LocalDbRoute,
