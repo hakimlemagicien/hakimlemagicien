@@ -5,7 +5,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { signOutAndResetClient } from "@/lib/quiz-onboarding-api";
 import { AdminEnvironmentBadge } from "@/components/admin/AdminEnvironmentBadge";
 import { AdminMobileBottomNav } from "@/components/admin/AdminMobileBottomNav";
-import { ADMIN_NAV_GROUPS, ADMIN_NAV_PRIMARY, isAdminNavActive, type AdminNavItem } from "@/lib/admin/admin-nav";
+import {
+  ADMIN_NAV_GROUPS,
+  ADMIN_NAV_PRIMARY,
+  isAdminNavActive,
+  type AdminNavItem,
+} from "@/lib/admin/admin-nav";
 import { adminNavIcon } from "@/lib/admin/admin-nav-icons";
 import {
   fetchAdminOperationsSnapshot,
@@ -14,8 +19,14 @@ import {
 } from "@/lib/admin/admin-ops-api";
 import { purgeDesignLabFromDocument } from "@/lib/design-lab/visual-editor";
 import { checkAdminAccess } from "@/lib/admin/admin-access";
-import { canAccessNavItem, canAccessRoute, STAFF_ROLE_LABELS, type StaffSession } from "@/lib/admin/admin-permissions";
+import {
+  canAccessNavItem,
+  canAccessRoute,
+  STAFF_ROLE_LABELS,
+  type StaffSession,
+} from "@/lib/admin/admin-permissions";
 import { StaffPermissionsProvider } from "@/components/admin/StaffPermissionsContext";
+import { AdminPaymentAlerts } from "@/components/admin/payments/AdminPaymentAlerts";
 import { personInitials, todayContextLabel } from "@/lib/admin/admin-status";
 
 const EMPTY_SNAPSHOT: AdminOperationsSnapshot = {
@@ -49,7 +60,12 @@ function AdminNavLink({
       to={item.to}
       preload={false}
       activeOptions={item.to === "/admin" ? { exact: true } : undefined}
-      className={["cc-nav-link", command ? "cc-nav-link--command" : "", active ? "is-active" : "", later ? "is-later" : ""]
+      className={[
+        "cc-nav-link",
+        command ? "cc-nav-link--command" : "",
+        active ? "is-active" : "",
+        later ? "is-later" : "",
+      ]
         .filter(Boolean)
         .join(" ")}
       aria-current={active ? "page" : undefined}
@@ -185,171 +201,203 @@ export function AdminShell() {
 
   return (
     <StaffPermissionsProvider session={staffSession} loading={staffLoading}>
-    <div
-      className={drawerOpen ? "cc-shell cc-shell--dark-nav is-nav-open" : "cc-shell cc-shell--dark-nav"}
-      dir="rtl"
-      lang="ar"
-    >
-      <a className="cc-skip" href="#cc-workspace">
-        تخطي إلى المحتوى
-      </a>
-
-      <aside
-        id={drawerId}
-        className={drawerOpen ? "cc-sidebar cc-sidebar--dark is-open" : "cc-sidebar cc-sidebar--dark"}
-        aria-label="تنقل مركز التشغيل"
-        role="navigation"
-      >
-        <div className="cc-sidebar__mobile-top">
-          <button
-            type="button"
-            className="cc-sidebar__round-close"
-            aria-label="إغلاق القائمة"
-            onClick={() => setDrawerOpen(false)}
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-        </div>
-
-        <div className="cc-sidebar__brand">
-          <p className="cc-sidebar__logo">MAAKFIT</p>
-          <p className="cc-sidebar__logo-sub">أقوى نسخة منك</p>
-        </div>
-
-        <div className="cc-sidebar__profile cc-sidebar__profile--top">
-          <span className="cc-sidebar__avatar" aria-hidden>
-            {initials}
-          </span>
-          <div>
-            <strong>Coach Hakim</strong>
-            <span>{roleLabel}</span>
-          </div>
-        </div>
-
-        <nav className="cc-sidebar__nav">
-          {canAccessNavItem(staffSession, ADMIN_NAV_PRIMARY.requiredPermission) ? (
-            <AdminNavLink item={ADMIN_NAV_PRIMARY} pathname={pathname} snapshot={snapshot} command />
-          ) : null}
-          {ADMIN_NAV_GROUPS.map((group) => {
-            const visibleItems = group.items.filter((item) =>
-              canAccessNavItem(staffSession, item.requiredPermission),
-            );
-            if (visibleItems.length === 0) return null;
-            return (
-            <div key={group.id} className="cc-nav-group">
-              <p className="cc-nav-group__label">{group.label}</p>
-              {visibleItems.map((item) => (
-                <AdminNavLink key={item.id} item={item} pathname={pathname} snapshot={snapshot} />
-              ))}
-            </div>
-            );
-          })}
-        </nav>
-
-        <footer className="cc-sidebar__footer">
-          <Link to="/admin/settings" preload={false} search={{ tab: "team" }} className="cc-sidebar__foot-link">
-            <HelpCircle className="h-4 w-4" aria-hidden />
-            مساعدة الفريق
-          </Link>
-          <button type="button" className="cc-sidebar__foot-link" onClick={() => void signOut()}>
-            <LogOut className="h-4 w-4" aria-hidden />
-            تسجيل الخروج
-          </button>
-          <AdminEnvironmentBadge />
-        </footer>
-      </aside>
-
       <div
-        className="cc-main"
-        onClick={() => {
-          if (drawerOpen) setDrawerOpen(false);
-        }}
+        className={
+          drawerOpen ? "cc-shell cc-shell--dark-nav is-nav-open" : "cc-shell cc-shell--dark-nav"
+        }
+        dir="rtl"
+        lang="ar"
       >
-        <header className="cc-topbar cc-topbar--light">
-          <button
-            type="button"
-            className="cc-icon-btn cc-topbar__menu"
-            aria-expanded={drawerOpen}
-            aria-controls={drawerId}
-            aria-haspopup="dialog"
-            aria-label={drawerOpen ? "إغلاق القائمة" : "فتح القائمة"}
-            onClick={(event) => {
-              event.stopPropagation();
-              setDrawerOpen((open) => !open);
-            }}
-          >
-            {drawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+        <a className="cc-skip" href="#cc-workspace">
+          تخطي إلى المحتوى
+        </a>
 
-          <p className="cc-topbar__date">{dateLabel}</p>
+        <aside
+          id={drawerId}
+          className={
+            drawerOpen ? "cc-sidebar cc-sidebar--dark is-open" : "cc-sidebar cc-sidebar--dark"
+          }
+          aria-label="تنقل مركز التشغيل"
+          role="navigation"
+        >
+          <div className="cc-sidebar__mobile-top">
+            <button
+              type="button"
+              className="cc-sidebar__round-close"
+              aria-label="إغلاق القائمة"
+              onClick={() => setDrawerOpen(false)}
+            >
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
 
-          <form className="cc-topbar__search" onSubmit={submitSearch} role="search">
-            <Search className="h-4 w-4" aria-hidden />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="ابحث عن عميل بالاسم أو البريد..."
-              aria-label="البحث الإداري — العملاء"
-            />
-          </form>
+          <div className="cc-sidebar__brand">
+            <p className="cc-sidebar__logo">MAAKFIT</p>
+            <p className="cc-sidebar__logo-sub">أقوى نسخة منك</p>
+          </div>
 
-          <div className="cc-topbar__actions">
-            <span className="cc-lang-chip" aria-label="لغة الواجهة">
-              العربية
+          <div className="cc-sidebar__profile cc-sidebar__profile--top">
+            <span className="cc-sidebar__avatar" aria-hidden>
+              {initials}
             </span>
+            <div>
+              <strong>Coach Hakim</strong>
+              <span>{roleLabel}</span>
+            </div>
+          </div>
+
+          <nav className="cc-sidebar__nav">
+            {canAccessNavItem(staffSession, ADMIN_NAV_PRIMARY.requiredPermission) ? (
+              <AdminNavLink
+                item={ADMIN_NAV_PRIMARY}
+                pathname={pathname}
+                snapshot={snapshot}
+                command
+              />
+            ) : null}
+            {ADMIN_NAV_GROUPS.map((group) => {
+              const visibleItems = group.items.filter((item) =>
+                canAccessNavItem(staffSession, item.requiredPermission),
+              );
+              if (visibleItems.length === 0) return null;
+              return (
+                <div key={group.id} className="cc-nav-group">
+                  <p className="cc-nav-group__label">{group.label}</p>
+                  {visibleItems.map((item) => (
+                    <AdminNavLink
+                      key={item.id}
+                      item={item}
+                      pathname={pathname}
+                      snapshot={snapshot}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+          </nav>
+
+          <footer className="cc-sidebar__footer">
             <Link
               to="/admin/settings"
               preload={false}
-              className="cc-icon-btn"
-              aria-label="إعدادات الفريق والصلاحيات"
+              search={{ tab: "team" }}
+              className="cc-sidebar__foot-link"
             >
-              <Settings className="h-4 w-4" />
+              <HelpCircle className="h-4 w-4" aria-hidden />
+              مساعدة الفريق
             </Link>
-            <a
-              href="/admin#attention"
-              className="cc-icon-btn cc-topbar__bell"
-              aria-label={
-                attention > 0 ? `عناصر الانتباه اليوم: ${attention}` : "لا عناصر انتباه حالياً"
-              }
-            >
-              <Bell className="h-4 w-4" />
-              {attention > 0 ? <b className="cc-nav-badge cc-bell-count">{attention > 9 ? "9+" : attention}</b> : null}
-            </a>
-            <div className="cc-account">
-              <button
-                type="button"
-                className="cc-account__trigger"
-                aria-expanded={menuOpen}
-                aria-controls={menuId}
-                onClick={() => setMenuOpen((open) => !open)}
-              >
-                <span className="cc-account__avatar" aria-hidden>
-                  {initials}
-                </span>
-                <span className="cc-account__name">{accountLabel}</span>
-                <ChevronDown className="h-4 w-4" aria-hidden />
-              </button>
-              {menuOpen ? (
-                <div id={menuId} className="cc-account__menu" role="menu">
-                  <p className="cc-account__menu-label">{accountLabel}</p>
-                  <Link to="/admin/settings" preload={false} role="menuitem" className="cc-btn cc-btn--ghost">
-                    الإعدادات
-                  </Link>
-                  <button type="button" role="menuitem" className="cc-btn cc-btn--ghost" onClick={() => void signOut()}>
-                    خروج
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </header>
+            <button type="button" className="cc-sidebar__foot-link" onClick={() => void signOut()}>
+              <LogOut className="h-4 w-4" aria-hidden />
+              تسجيل الخروج
+            </button>
+            <AdminEnvironmentBadge />
+          </footer>
+        </aside>
 
-        <main id="cc-workspace" className="cc-workspace cc-workspace--dashboard">
-          <Outlet />
-        </main>
-        <AdminMobileBottomNav pathname={pathname} staffSession={staffSession} />
+        <div
+          className="cc-main"
+          onClick={() => {
+            if (drawerOpen) setDrawerOpen(false);
+          }}
+        >
+          <header className="cc-topbar cc-topbar--light">
+            <button
+              type="button"
+              className="cc-icon-btn cc-topbar__menu"
+              aria-expanded={drawerOpen}
+              aria-controls={drawerId}
+              aria-haspopup="dialog"
+              aria-label={drawerOpen ? "إغلاق القائمة" : "فتح القائمة"}
+              onClick={(event) => {
+                event.stopPropagation();
+                setDrawerOpen((open) => !open);
+              }}
+            >
+              {drawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+
+            <p className="cc-topbar__date">{dateLabel}</p>
+
+            <form className="cc-topbar__search" onSubmit={submitSearch} role="search">
+              <Search className="h-4 w-4" aria-hidden />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="ابحث عن عميل بالاسم أو البريد..."
+                aria-label="البحث الإداري — العملاء"
+              />
+            </form>
+
+            <div className="cc-topbar__actions">
+              <span className="cc-lang-chip" aria-label="لغة الواجهة">
+                العربية
+              </span>
+              <Link
+                to="/admin/settings"
+                preload={false}
+                className="cc-icon-btn"
+                aria-label="إعدادات الفريق والصلاحيات"
+              >
+                <Settings className="h-4 w-4" />
+              </Link>
+              <a
+                href="/admin#attention"
+                className="cc-icon-btn cc-topbar__bell"
+                aria-label={
+                  attention > 0 ? `عناصر الانتباه اليوم: ${attention}` : "لا عناصر انتباه حالياً"
+                }
+              >
+                <Bell className="h-4 w-4" />
+                {attention > 0 ? (
+                  <b className="cc-nav-badge cc-bell-count">{attention > 9 ? "9+" : attention}</b>
+                ) : null}
+              </a>
+              <div className="cc-account">
+                <button
+                  type="button"
+                  className="cc-account__trigger"
+                  aria-expanded={menuOpen}
+                  aria-controls={menuId}
+                  onClick={() => setMenuOpen((open) => !open)}
+                >
+                  <span className="cc-account__avatar" aria-hidden>
+                    {initials}
+                  </span>
+                  <span className="cc-account__name">{accountLabel}</span>
+                  <ChevronDown className="h-4 w-4" aria-hidden />
+                </button>
+                {menuOpen ? (
+                  <div id={menuId} className="cc-account__menu" role="menu">
+                    <p className="cc-account__menu-label">{accountLabel}</p>
+                    <Link
+                      to="/admin/settings"
+                      preload={false}
+                      role="menuitem"
+                      className="cc-btn cc-btn--ghost"
+                    >
+                      الإعدادات
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="cc-btn cc-btn--ghost"
+                      onClick={() => void signOut()}
+                    >
+                      خروج
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </header>
+
+          <main id="cc-workspace" className="cc-workspace cc-workspace--dashboard">
+            <Outlet />
+          </main>
+          <AdminPaymentAlerts />
+          <AdminMobileBottomNav pathname={pathname} staffSession={staffSession} />
+        </div>
       </div>
-    </div>
     </StaffPermissionsProvider>
   );
 }

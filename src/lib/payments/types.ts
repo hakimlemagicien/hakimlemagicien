@@ -4,7 +4,7 @@ import type { PaidTierId, SubscriptionTermMonths } from "@/lib/pricing-presentat
 /** Public Commercial V1 paid tiers — VIP excluded. */
 export type PublicPaidTierId = "essential" | "premium";
 
-export type PaymentProviderId = "paddle" | "lemon_squeezy";
+export type PaymentProviderId = "paddle" | "lemon_squeezy" | "stripe";
 
 export type CheckoutReturnSurface =
   | "TRAINING"

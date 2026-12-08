@@ -80,7 +80,8 @@ export function AppUpgradePage({
     () =>
       publicTiers.filter((plan) => {
         const planRank = tierRank(plan.id);
-        return planRank > currentRank;
+        // Higher plans are upgrades; the current paid plan can be renewed.
+        return planRank > currentRank || (currentRank > 0 && plan.id === currentTier);
       }),
     [publicTiers, currentRank],
   );
@@ -166,9 +167,23 @@ export function AppUpgradePage({
               </ul>
 
               {isCurrent ? (
-                <p className="mt-4 font-[Tajawal] text-[12px] font-semibold text-[#64748B]">
-                  هذه خطتك الحالية
-                </p>
+                <div className="mt-4 space-y-2">
+                  <p className="font-[Tajawal] text-[12px] font-semibold text-[#64748B]">
+                    هذه خطتك الحالية
+                  </p>
+                  {canPurchase ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPlan(plan.id);
+                        setSelectedTerm(3);
+                      }}
+                      className="flex min-h-11 w-full items-center justify-center rounded-xl border border-primary bg-primary/5 font-[Tajawal] text-[13px] font-extrabold text-primary"
+                    >
+                      تجديد {plan.name}
+                    </button>
+                  ) : null}
+                </div>
               ) : canPurchase ? (
                 <div className="mt-4 space-y-2">
                   <button
