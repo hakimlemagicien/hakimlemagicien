@@ -1,6 +1,6 @@
 import { getProgramContinuityDecision, toProgressionRecoveryHold, toVolumeContinuityInput } from "./engine";
 import { classifyAbsence } from "./reconditioning";
-import { overlayTodayPlan, programDaysFromRuntime } from "./apply";
+import { enforceUniqueWeeklySessions, overlayTodayPlan, programDaysFromRuntime } from "./apply";
 import { windowClosed, permittedShiftDays } from "./dates";
 import { CONTINUITY_COPY } from "./explanations";
 import type { ContinuityContext, ContinuityProgramDay, ContinuitySessionFact } from "./types";
@@ -524,7 +524,8 @@ const overlay = overlayTodayPlan({
   runtime,
   decision: missedB,
 });
-assertEqual(overlay.thu.programDayId, "day-b", "Thursday display serves B sequence not Thursday label");
+// Strict rule (2026-12-08): B already sits on Wednesday, so Thursday must NOT repeat it.
+assert(overlay.thu.isRestDay, "Thursday stays rest — B is not shown twice in the same week");
 assertEqual(overlay.wed.programDayId, "day-b", "planned Wednesday identity unchanged");
 
 const root = process.cwd();
@@ -542,3 +543,41 @@ const homePage = readFileSync(join(root, "src/routes/_platform/app/index.tsx"), 
 assert(homePage.includes("useProgramContinuity"), "home uses continuity next session");
 
 console.log("continuity-engine tests passed");
+
+// Owner report 2026-12-08: 5-day program, Monday chest+triceps missed → Tuesday must stay legs.
+{
+  const rest = (id: string) => ({ id, muscleTitle: "", targetMuscle: "", isRestDay: true, prescriptions: [], durationMin: 0, calories: 0, points: 0 });
+  const work = (id: string, day: string) => ({ id, muscleTitle: day, targetMuscle: day, isRestDay: false, prescriptions: [], durationMin: 50, calories: 400, points: 100, programDayId: day });
+  const plans = {
+    sun: rest("sun"),
+    mon: work("mon", "day-chest"),
+    tue: work("tue", "day-legs"),
+    wed: work("wed", "day-back"),
+    thu: rest("thu"),
+    fri: work("fri", "day-shoulders"),
+    sat: work("sat", "day-hams"),
+  } as Parameters<typeof overlayTodayPlan>[0]["assignedPlans"];
+  const out = overlayTodayPlan({
+    assignedPlans: plans,
+    todayId: "tue",
+    runtime,
+    decision: { ...missedB, next_program_day_id: "day-chest" },
+  });
+  assertEqual(out.tue.programDayId, "day-legs", "Tuesday keeps legs after a missed Monday");
+  const ids = Object.values(out).filter((p) => !p.isRestDay).map((p) => p.programDayId);
+  assertEqual(new Set(ids).size, ids.length, "no session repeated in the week");
+}
+
+// Safety net: any repeated session becomes a rest day (first occurrence kept).
+{
+  const rest = (id: string) => ({ id, muscleTitle: "", targetMuscle: "", isRestDay: true, prescriptions: [], durationMin: 0, calories: 0, points: 0 });
+  const work = (id: string, day: string) => ({ id, muscleTitle: day, targetMuscle: day, isRestDay: false, prescriptions: [], durationMin: 50, calories: 400, points: 100, programDayId: day });
+  const dup = {
+    sun: rest("sun"), mon: work("mon", "day-chest"), tue: work("tue", "day-chest"), wed: work("wed", "day-back"),
+    thu: rest("thu"), fri: work("fri", "day-shoulders"), sat: work("sat", "day-hams"),
+  } as Parameters<typeof enforceUniqueWeeklySessions>[0];
+  const fixed = enforceUniqueWeeklySessions(dup);
+  assertEqual(fixed.mon.programDayId, "day-chest", "first chest kept on Monday");
+  assert(fixed.tue.isRestDay, "repeated chest on Tuesday removed");
+}
+console.log("strict weekly uniqueness tests passed");

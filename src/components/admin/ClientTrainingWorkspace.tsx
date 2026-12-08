@@ -4,6 +4,8 @@ import { templateRowGender, templateRowStrategy } from "@/lib/admin/template-cov
 import { Link } from "@tanstack/react-router";
 import { ClipboardList, Search } from "lucide-react";
 import { ClientTrainingGoalCard } from "@/components/admin/ClientTrainingGoalCard";
+import { ClientProgramQuickEdit } from "@/components/admin/ClientProgramQuickEdit";
+import { useExerciseThumbs } from "@/components/admin/useExerciseThumbs";
 import { ClientProgressionStrategyCard } from "@/components/admin/ClientProgressionStrategyCard";
 import { TrainingToolCard, type TrainingToolCardTone } from "@/components/admin/TrainingToolCard";
 import {
@@ -365,16 +367,25 @@ export function ClientTrainingWorkspace({
   const structureDays = structureWeek?.days ?? [];
   const selectedStructureDay =
     structureDays.find((day) => day.day_number === selectedDayNumber) ?? structureDays[0] ?? null;
-  const coverThumbSrc = useMemo(() => {
+  // Real pictures for the day preview (bundled still → uploaded thumbnail → video frame).
+  const coverExercise = useMemo(() => {
     const days = detail?.weeks?.[0]?.days ?? [];
     const workout =
       days.find((day) => day.day_type === "workout" && day.exercises.length > 0) ??
       days.find((day) => day.exercises.length > 0) ??
       null;
-    const first = workout?.exercises[0];
-    if (!first) return null;
-    return getExerciseStageListThumb(first.exercise_external_id || first.exercise_id || "");
+    // Prefer the first main exercise over the warm-up for the cover.
+    return workout?.exercises.find((x) => (x.sets ?? 0) > 1) ?? workout?.exercises[0] ?? null;
   }, [detail]);
+  // Real pictures for the day preview and the cover (bundled still → uploaded thumbnail → video frame).
+  const dayThumbs = useExerciseThumbs([
+    ...(selectedStructureDay?.exercises.map((exercise) => exercise.exercise_id) ?? []),
+    coverExercise?.exercise_id,
+  ]);
+  const coverThumbSrc = coverExercise
+    ? (getExerciseStageListThumb(coverExercise.exercise_external_id || coverExercise.exercise_id || "") ??
+      (coverExercise.exercise_id ? (dayThumbs[coverExercise.exercise_id]?.src ?? null) : null))
+    : null;
   const coachManaged = (detail?.progression_strategy ?? "") === "COACH_MANAGED";
   const programSource = detail
     ? programSourceLabel(
@@ -1451,6 +1462,15 @@ export function ClientTrainingWorkspace({
       <div className="cc-training-page">
       {error ? <AdminErrorState message={error} /> : null}
 
+      {tab === "training" ? (
+        <ClientProgramQuickEdit
+          clientId={clientId}
+          onChanged={() => {
+            if (detail) void loadAssignment(detail.id);
+          }}
+        />
+      ) : null}
+
       <AdminCard className="cc-training-cc__current cc-training-cc__current--primary">
         <div className="cc-training-cc__card-head">
           <div className="cc-training-cc__card-heading">
@@ -1843,12 +1863,21 @@ export function ClientTrainingWorkspace({
               ) : (
                 <ul className="cc-training-cc__ex-list">
                   {selectedStructureDay.exercises.map((exercise) => {
-                    const thumb = getExerciseStageListThumb(
-                      exercise.exercise_external_id || exercise.exercise_id || "",
-                    );
+                    const fetched = exercise.exercise_id ? dayThumbs[exercise.exercise_id] : undefined;
+                    const thumb =
+                      getExerciseStageListThumb(exercise.exercise_external_id || exercise.exercise_id || "") ??
+                      fetched?.src ??
+                      null;
+                    const videoThumb = !thumb ? (fetched?.videoSrc ?? null) : null;
                     return (
                       <li key={exercise.id || `${exercise.exercise_external_id}-${exercise.sort_order}`}>
-                        {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="cc-training-cc__ex-ph" />}
+                        {thumb ? (
+                          <img src={thumb} alt="" loading="lazy" />
+                        ) : videoThumb ? (
+                          <video src={videoThumb} muted playsInline preload="metadata" aria-hidden />
+                        ) : (
+                          <span className="cc-training-cc__ex-ph" />
+                        )}
                         <div className="cc-training-cc__ex-copy">
                           <strong>{exercise.exercise_name_ar}</strong>
                           <span className="cc-muted">

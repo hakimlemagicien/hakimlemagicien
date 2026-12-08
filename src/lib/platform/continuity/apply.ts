@@ -123,6 +123,10 @@ export function overlayTodayPlan(input: {
 }): Record<WeekdayId, WeekdayWorkoutPlan> {
   if (!input.decision.next_program_day_id) return input.assignedPlans;
   const todayPlan = input.assignedPlans[input.todayId];
+  // A day that already has its own planned session keeps it (owner report 2026-12-08): replacing it
+  // with the "next in sequence" after a missed Monday showed chest+triceps on Monday AND Tuesday and
+  // hid Tuesday's own session. A missed session stays "missed" on its own day; it is never repeated.
+  if (todayPlan && !todayPlan.isRestDay) return input.assignedPlans;
   if (todayPlan?.isRestDay) {
     const displayedWorkoutCount = Object.values(input.assignedPlans).filter(
       (plan) => !plan.isRestDay,
@@ -139,10 +143,42 @@ export function overlayTodayPlan(input: {
     input.todayId,
   );
   if (nextPlan.isRestDay) return input.assignedPlans;
-  return {
+  // Strict rule (owner 2026-12-08): a session never appears twice in the same week — doing the same
+  // muscles twice in a row can hurt the client. If the "next" session already sits on another day,
+  // today keeps its own plan.
+  const alreadyPlaced = Object.entries(input.assignedPlans).some(
+    ([weekday, plan]) =>
+      weekday !== input.todayId && !plan.isRestDay && plan.programDayId === nextPlan.programDayId,
+  );
+  if (alreadyPlaced) return input.assignedPlans;
+  return enforceUniqueWeeklySessions({
     ...input.assignedPlans,
     [input.todayId]: nextPlan,
-  };
+  });
+}
+
+/**
+ * Final safety net for any weekly map: keeps the first occurrence of each program session
+ * (Sunday→Saturday) and turns any repeat into a rest day.
+ */
+export function enforceUniqueWeeklySessions(
+  plans: Record<WeekdayId, WeekdayWorkoutPlan>,
+): Record<WeekdayId, WeekdayWorkoutPlan> {
+  const order: WeekdayId[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const seen = new Set<string>();
+  let changed = false;
+  const out = { ...plans };
+  for (const id of order) {
+    const plan = out[id];
+    if (!plan || plan.isRestDay || !plan.programDayId) continue;
+    if (seen.has(plan.programDayId)) {
+      out[id] = emptyRestPlan(id);
+      changed = true;
+    } else {
+      seen.add(plan.programDayId);
+    }
+  }
+  return changed ? out : plans;
 }
 
 export function noVolumeDebt(decision: ContinuityDecision, nextPrescribedSets: number): boolean {

@@ -363,3 +363,60 @@ export async function listAdminClientSetLogs(opts: {
     totalCount: Number((data as Array<{ total_count?: number }> | null)?.[0]?.total_count ?? rows.length),
   };
 }
+
+/* ── Quick per-client edit (2026-12-08): one exercise, one client, in place ───────────── */
+
+export type ClientExerciseAlternative = {
+  id: string;
+  name_ar: string;
+  name_en: string | null;
+  equipment: string | null;
+  primary_muscle: string | null;
+  thumbnail_path: string | null;
+  has_video: boolean;
+  match: "same_group" | "same_name" | "same_pattern_muscle" | "same_pattern" | "same_muscle" | "same_area";
+};
+
+type LooseRpc = {
+  rpc: (name: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
+};
+
+export async function listClientExerciseAlternatives(clientExerciseId: string): Promise<ClientExerciseAlternative[]> {
+  const { data, error } = await (supabase as unknown as LooseRpc).rpc("admin_client_exercise_alternatives", {
+    p_client_exercise_id: clientExerciseId,
+    p_limit: 12,
+  });
+  if (error) throw error;
+  return (data as ClientExerciseAlternative[] | null) ?? [];
+}
+
+export async function quickEditClientProgramExercise(input: {
+  clientExerciseId: string;
+  action: "replace" | "remove";
+  newExerciseId?: string | null;
+  scope: "this" | "all";
+  reason?: string | null;
+}): Promise<{ rows: number }> {
+  const { data, error } = await (supabase as unknown as LooseRpc).rpc("admin_client_program_quick_edit", {
+    p_client_exercise_id: input.clientExerciseId,
+    p_action: input.action,
+    p_new_exercise_id: input.newExerciseId ?? null,
+    p_scope: input.scope,
+    p_reason: input.reason?.trim() || null,
+  });
+  if (error) throw error;
+  return { rows: Number((data as { rows?: number } | null)?.rows ?? 0) };
+}
+
+export function quickEditErrorMessage(error: unknown): string {
+  const e = error as { message?: string; details?: string } | null;
+  const msg = String(e?.message ?? error ?? "");
+  if (msg.includes("day_would_be_empty"))
+    return `لا يمكن الحذف: سيبقى هذا اليوم بلا تمارين${e?.details ? ` (${e.details})` : ""}. استبدل التمرين بدل حذفه.`;
+  if (msg.includes("same_exercise")) return "اختر تمريناً مختلفاً عن الحالي.";
+  if (msg.includes("exercise_required")) return "التمرين المختار غير متاح.";
+  if (msg.includes("assignment_not_editable")) return "هذا البرنامج منتهٍ ولا يمكن تعديله.";
+  if (msg.includes("forbidden")) return "ليست لديك صلاحية تعديل برامج التدريب.";
+  if (msg.includes("not_found")) return "التمرين لم يعد موجوداً في البرنامج. حدّث الصفحة.";
+  return "تعذر حفظ التعديل. حاول مرة أخرى.";
+}

@@ -1,14 +1,7 @@
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  Check,
-  ExternalLink,
-  Loader2,
-  Mail,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { Check, ExternalLink, Loader2, Mail, RefreshCw, X } from "lucide-react";
 import {
   fetchApprovedLeads,
   fetchSubmittedLeads,
@@ -21,7 +14,11 @@ import {
   type AdminApprovedLead,
   type AdminSubmittedLead,
 } from "@/lib/admin-payments-api";
-import { AdminConfirmDialog, AdminSkeletonRows, type AdminConfirmRequest } from "@/components/admin/AdminConfirmDialog";
+import {
+  AdminConfirmDialog,
+  AdminSkeletonRows,
+  type AdminConfirmRequest,
+} from "@/components/admin/AdminConfirmDialog";
 import {
   AdminEmptyState,
   AdminErrorState,
@@ -29,6 +26,8 @@ import {
   AdminTable,
 } from "@/components/admin/AdminPage";
 import { AdminPaymentExceptionsPanel } from "@/components/admin/AdminPaymentExceptionsPanel";
+import { AdminPaymentMethodsPanel } from "@/components/admin/payments/AdminPaymentMethodsPanel";
+import { AdminPaymentRequestsPanel } from "@/components/admin/payments/AdminPaymentRequestsPanel";
 import { AdminProviderEventsPanel } from "@/components/admin/AdminProviderEventsPanel";
 import { AdminPspPaymentsPanel } from "@/components/admin/AdminPspPaymentsPanel";
 import { BillingOpsSubnav } from "@/components/admin/BillingOpsSubnav";
@@ -36,12 +35,12 @@ import { ProviderBindingBanner } from "@/components/admin/ProviderBindingBanner"
 import { useCanAdmin } from "@/components/admin/StaffPermissionsContext";
 import { MEMBERSHIP_QUERY_KEY } from "@/lib/platform/membership";
 
-type PaymentsSection = "exceptions" | "psp" | "provider-events" | "legacy";
+type PaymentsSection = "requests" | "methods" | "exceptions" | "psp" | "provider-events" | "legacy";
 
 export const Route = createFileRoute("/admin/payments")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>) => ({
-    section: (search.section as PaymentsSection | undefined) ?? "exceptions",
+    section: (search.section as PaymentsSection | undefined) ?? "requests",
   }),
   head: () => ({ meta: [{ title: "المدفوعات | مركز التشغيل" }] }),
   component: AdminPaymentsPage,
@@ -51,7 +50,7 @@ function AdminPaymentsPage() {
   const queryClient = useQueryClient();
   const canLegacyReview = useCanAdmin("legacy_payments.manage");
   const search = useSearch({ from: "/admin/payments" });
-  const section = search.section ?? "exceptions";
+  const section = search.section ?? "requests";
   const [tab, setTab] = useState<"pending" | "approved">("pending");
   const [leads, setLeads] = useState<AdminSubmittedLead[]>([]);
   const [approvedLeads, setApprovedLeads] = useState<AdminApprovedLead[]>([]);
@@ -177,6 +176,8 @@ function AdminPaymentsPage() {
   const activeLeads = tab === "pending" ? leads : approvedLeads;
 
   const sectionSubtitle: Record<PaymentsSection, string> = {
+    requests: "طلبات الدفع اليدوية: تحويل بنكي وواتساب — مراجعة وتفعيل",
+    methods: "وسائل الدفع والحسابات البنكية ورسالة واتساب — بدون تعديل الكود",
     exceptions: "استثناءات تشغيلية حقيقية فقط — لا حوادث وهمية",
     psp: "مدفوعات الاشتراك الرقمي عبر PSP — مسار V1 الأساسي",
     "provider-events": "أحداث المزود التشغيلية — بدون payload حساس",
@@ -191,7 +192,12 @@ function AdminPaymentsPage() {
         subtitle={sectionSubtitle[section]}
         actions={
           section === "legacy" ? (
-            <button type="button" onClick={() => void loadLeads()} disabled={loading} className="cc-btn">
+            <button
+              type="button"
+              onClick={() => void loadLeads()}
+              disabled={loading}
+              className="cc-btn"
+            >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               تحديث
             </button>
@@ -200,11 +206,13 @@ function AdminPaymentsPage() {
       />
 
       <BillingOpsSubnav />
-      <ProviderBindingBanner />
+      {section !== "requests" && section !== "methods" ? <ProviderBindingBanner /> : null}
 
       <div className="cc-tabs" role="tablist" aria-label="أقسام الفوترة">
         {(
           [
+            ["requests", "طلبات الدفع"],
+            ["methods", "وسائل الدفع"],
             ["exceptions", "الاستثناءات"],
             ["psp", "PSP"],
             ["provider-events", "أحداث المزود"],
@@ -223,124 +231,134 @@ function AdminPaymentsPage() {
         ))}
       </div>
 
+      {section === "requests" ? <AdminPaymentRequestsPanel /> : null}
+      {section === "methods" ? <AdminPaymentMethodsPanel /> : null}
       {section === "exceptions" ? <AdminPaymentExceptionsPanel /> : null}
       {section === "psp" ? <AdminPspPaymentsPanel /> : null}
       {section === "provider-events" ? <AdminProviderEventsPanel /> : null}
 
       {section === "legacy" ? (
         <>
-      <div className="cc-tabs" role="tablist" aria-label="حالات Legacy">
-        <button type="button" className={tab === "pending" ? "is-active" : undefined} onClick={() => setTab("pending")}>
-          بانتظار المراجعة ({leads.length})
-        </button>
-        <button type="button" className={tab === "approved" ? "is-active" : undefined} onClick={() => setTab("approved")}>
-          عملاء مفعّلون ({approvedLeads.length})
-        </button>
-      </div>
-
-      {notice ? (
-        <p className="cc-notice" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {error ? <AdminErrorState message={error} onRetry={() => void loadLeads()} /> : null}
-      {loading ? <AdminSkeletonRows rows={6} /> : null}
-
-      {!loading && activeLeads.length === 0 ? (
-        <AdminEmptyState
-          title={tab === "pending" ? "لا توجد طلبات بانتظار المراجعة" : "لا يوجد عملاء مفعّلون"}
-          body={
-            tab === "pending"
-              ? "عندما يصل تحويل بنكي بحالة submitted سيظهر هنا للمراجعة."
-              : "العملاء المقبولون يظهرون هنا لإعادة إرسال رابط الدخول."
-          }
-        />
-      ) : null}
-
-      {!loading && tab === "pending" && leads.length > 0 ? (
-        <>
-          <AdminTable className="cc-table-wrap--desktop">
-            <thead>
-              <tr>
-                <th>الاسم</th>
-                <th>البريد</th>
-                <th>الهاتف</th>
-                <th>المبلغ</th>
-                <th>العملة</th>
-                <th>طريقة الدفع</th>
-                <th>الإيصال</th>
-                <th>التاريخ</th>
-                <th>إجراءات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leads.map((lead) => (
-                <LeadTableRow
-                  key={lead.id}
-                  lead={lead}
-                  busy={actionId === lead.id || actionId === `proof:${lead.proof_path}`}
-                  onViewProof={() => void handleViewProof(lead.proof_path)}
-                  onAccept={() => handleDecision(lead.id, "approved")}
-                  onReject={() => handleDecision(lead.id, "rejected")}
-                  canReview={canLegacyReview}
-                />
-              ))}
-            </tbody>
-          </AdminTable>
-
-          <div className="cc-mobile-cards">
-            {leads.map((lead) => (
-              <LeadMobileCard
-                key={lead.id}
-                lead={lead}
-                busy={actionId === lead.id || actionId === `proof:${lead.proof_path}`}
-                onViewProof={() => void handleViewProof(lead.proof_path)}
-                onAccept={() => handleDecision(lead.id, "approved")}
-                onReject={() => handleDecision(lead.id, "rejected")}
-                canReview={canLegacyReview}
-              />
-            ))}
+          <div className="cc-tabs" role="tablist" aria-label="حالات Legacy">
+            <button
+              type="button"
+              className={tab === "pending" ? "is-active" : undefined}
+              onClick={() => setTab("pending")}
+            >
+              بانتظار المراجعة ({leads.length})
+            </button>
+            <button
+              type="button"
+              className={tab === "approved" ? "is-active" : undefined}
+              onClick={() => setTab("approved")}
+            >
+              عملاء مفعّلون ({approvedLeads.length})
+            </button>
           </div>
-        </>
-      ) : null}
 
-      {!loading && tab === "approved" && approvedLeads.length > 0 ? (
-        <>
-          <AdminTable className="cc-table-wrap--desktop">
-            <thead>
-              <tr>
-                <th>الاسم</th>
-                <th>البريد</th>
-                <th>الهاتف</th>
-                <th>المبلغ</th>
-                <th>التاريخ</th>
-                <th>إجراءات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {approvedLeads.map((lead) => (
-                <ApprovedTableRow
-                  key={lead.id}
-                  lead={lead}
-                  busy={actionId === `resend:${lead.id}`}
-                  onResend={() => handleResendAccess(lead.id)}
-                />
-              ))}
-            </tbody>
-          </AdminTable>
+          {notice ? (
+            <p className="cc-notice" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {error ? <AdminErrorState message={error} onRetry={() => void loadLeads()} /> : null}
+          {loading ? <AdminSkeletonRows rows={6} /> : null}
 
-          <div className="cc-mobile-cards">
-            {approvedLeads.map((lead) => (
-              <ApprovedMobileCard
-                key={lead.id}
-                lead={lead}
-                busy={actionId === `resend:${lead.id}`}
-                onResend={() => handleResendAccess(lead.id)}
-              />
-            ))}
-          </div>
-        </>
-      ) : null}
+          {!loading && activeLeads.length === 0 ? (
+            <AdminEmptyState
+              title={tab === "pending" ? "لا توجد طلبات بانتظار المراجعة" : "لا يوجد عملاء مفعّلون"}
+              body={
+                tab === "pending"
+                  ? "عندما يصل تحويل بنكي بحالة submitted سيظهر هنا للمراجعة."
+                  : "العملاء المقبولون يظهرون هنا لإعادة إرسال رابط الدخول."
+              }
+            />
+          ) : null}
+
+          {!loading && tab === "pending" && leads.length > 0 ? (
+            <>
+              <AdminTable className="cc-table-wrap--desktop">
+                <thead>
+                  <tr>
+                    <th>الاسم</th>
+                    <th>البريد</th>
+                    <th>الهاتف</th>
+                    <th>المبلغ</th>
+                    <th>العملة</th>
+                    <th>طريقة الدفع</th>
+                    <th>الإيصال</th>
+                    <th>التاريخ</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leads.map((lead) => (
+                    <LeadTableRow
+                      key={lead.id}
+                      lead={lead}
+                      busy={actionId === lead.id || actionId === `proof:${lead.proof_path}`}
+                      onViewProof={() => void handleViewProof(lead.proof_path)}
+                      onAccept={() => handleDecision(lead.id, "approved")}
+                      onReject={() => handleDecision(lead.id, "rejected")}
+                      canReview={canLegacyReview}
+                    />
+                  ))}
+                </tbody>
+              </AdminTable>
+
+              <div className="cc-mobile-cards">
+                {leads.map((lead) => (
+                  <LeadMobileCard
+                    key={lead.id}
+                    lead={lead}
+                    busy={actionId === lead.id || actionId === `proof:${lead.proof_path}`}
+                    onViewProof={() => void handleViewProof(lead.proof_path)}
+                    onAccept={() => handleDecision(lead.id, "approved")}
+                    onReject={() => handleDecision(lead.id, "rejected")}
+                    canReview={canLegacyReview}
+                  />
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {!loading && tab === "approved" && approvedLeads.length > 0 ? (
+            <>
+              <AdminTable className="cc-table-wrap--desktop">
+                <thead>
+                  <tr>
+                    <th>الاسم</th>
+                    <th>البريد</th>
+                    <th>الهاتف</th>
+                    <th>المبلغ</th>
+                    <th>التاريخ</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {approvedLeads.map((lead) => (
+                    <ApprovedTableRow
+                      key={lead.id}
+                      lead={lead}
+                      busy={actionId === `resend:${lead.id}`}
+                      onResend={() => handleResendAccess(lead.id)}
+                    />
+                  ))}
+                </tbody>
+              </AdminTable>
+
+              <div className="cc-mobile-cards">
+                {approvedLeads.map((lead) => (
+                  <ApprovedMobileCard
+                    key={lead.id}
+                    lead={lead}
+                    busy={actionId === `resend:${lead.id}`}
+                    onResend={() => handleResendAccess(lead.id)}
+                  />
+                ))}
+              </div>
+            </>
+          ) : null}
         </>
       ) : null}
 
@@ -386,14 +404,23 @@ function LeadTableRow({
         <Cell value={lead.payment_currency} />
       </td>
       <td className="px-4 py-3">{formatPaymentMethod(lead.payment_method)}</td>
-      <td className="max-w-[180px] truncate px-4 py-3 text-xs text-neutral-500" title={lead.proof_path ?? ""}>
+      <td
+        className="max-w-[180px] truncate px-4 py-3 text-xs text-neutral-500"
+        title={lead.proof_path ?? ""}
+      >
         <Cell value={lead.proof_path} />
       </td>
       <td className="px-4 py-3 whitespace-nowrap text-xs text-neutral-500">
         {formatDate(lead.created_at)}
       </td>
       <td className="px-4 py-3">
-        <LeadActions busy={busy} onViewProof={onViewProof} onAccept={onAccept} onReject={onReject} canReview={canReview} />
+        <LeadActions
+          busy={busy}
+          onViewProof={onViewProof}
+          onAccept={onAccept}
+          onReject={onReject}
+          canReview={canReview}
+        />
       </td>
     </tr>
   );
@@ -433,7 +460,14 @@ function LeadMobileCard({
         <InfoRow label="التاريخ" value={formatDate(lead.created_at)} />
       </div>
       <div className="mt-4 border-t border-[#F1F5F9] pt-4">
-        <LeadActions busy={busy} onViewProof={onViewProof} onAccept={onAccept} onReject={onReject} canReview={canReview} stacked />
+        <LeadActions
+          busy={busy}
+          onViewProof={onViewProof}
+          onAccept={onAccept}
+          onReject={onReject}
+          canReview={canReview}
+          stacked
+        />
       </div>
     </article>
   );
@@ -486,7 +520,11 @@ function LeadActions({
     return (
       <div className={layout}>
         <button type="button" disabled={busy} onClick={onViewProof} className={base}>
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ExternalLink className="h-3.5 w-3.5" />
+          )}
           عرض الإيصال
         </button>
         <p className="cc-muted text-xs">مراجعة Legacy متاحة لصلاحية المالية فقط.</p>
@@ -497,10 +535,19 @@ function LeadActions({
   return (
     <div className={layout}>
       <button type="button" disabled={busy} onClick={onViewProof} className={base}>
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+        {busy ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <ExternalLink className="h-3.5 w-3.5" />
+        )}
         عرض الإيصال
       </button>
-      <button type="button" disabled={busy} onClick={onAccept} className={`${base} cc-btn--success`}>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onAccept}
+        className={`${base} cc-btn--success`}
+      >
         <Check className="h-3.5 w-3.5" />
         قبول
       </button>

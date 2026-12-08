@@ -188,8 +188,15 @@ const overlayOnWorkoutDay = overlayTodayPlan({
   runtime: threeDayRuntime,
   decision: { next_program_day_id: "d2" } as ContinuityDecision,
 });
-assert(!overlayOnWorkoutDay.mon.isRestDay, "scheduled workout day can still receive continuity overlay");
-assert(overlayOnWorkoutDay.mon.programDayId === "d2", "workout day overlay swaps active session");
+assert(!overlayOnWorkoutDay.mon.isRestDay, "scheduled workout day stays a workout");
+assert(
+  overlayOnWorkoutDay.mon.programDayId === calendarPlans.mon.programDayId,
+  "scheduled workout day keeps its own session (no duplicate after a missed day)",
+);
+const sessionIds = Object.values(overlayOnWorkoutDay)
+  .filter((plan) => !plan.isRestDay)
+  .map((plan) => plan.programDayId);
+assert(new Set(sessionIds).size === sessionIds.length, "no session appears twice in the week");
 
 const freeSunday = resolveWeekdayPlan("sun", false);
 assert(freeSunday.isRestDay, "no generic catalog — Sunday rest without preview plans");

@@ -3,7 +3,13 @@ export {
   toVolumeContinuityInput,
   toProgressionRecoveryHold,
 } from "./engine";
-export { overlayTodayPlan, programDaysFromRuntime, runtimeDayToPlan, factsFromSessionRecords } from "./apply";
+export {
+  overlayTodayPlan,
+  enforceUniqueWeeklySessions,
+  programDaysFromRuntime,
+  runtimeDayToPlan,
+  factsFromSessionRecords,
+} from "./apply";
 export { classifyAbsence, shouldRecalibrate } from "./reconditioning";
 export { workoutSequence } from "./sequence";
 export { permittedShiftDays, windowClosed } from "./dates";
