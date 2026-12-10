@@ -77,7 +77,7 @@ export function buildJourneyCard(input: {
   const before =
     MALE_BODY[input.bodyType ?? ""] ??
     (goal === "muscle" || goal === "gain" ? maleVeryThin : maleOverweight);
-  const after = goal === "muscle" || goal === "gain" ? maleMuscular : maleLean;
+  const after = maleMuscular;
   return {
     beforeSrc: before,
     afterSrc: after === before ? maleMuscular : after,

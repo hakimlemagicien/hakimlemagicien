@@ -6,21 +6,18 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  Crown,
   Dumbbell,
-  Gift,
   LifeBuoy,
   LineChart,
   LoaderCircle,
   MessageCircle,
   Repeat2,
-  Salad,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Ticket,
   UserCheck,
-  X,
+  Utensils,
 } from "lucide-react";
 import { PROFILE_TRAINING_KEY } from "@/hooks/useProfileExperience";
 import { useWorkoutIdentity } from "@/hooks/useWorkoutIdentity";
@@ -41,7 +38,7 @@ import { buildJourneyCard, type JourneyCard } from "./paywall-persona";
 
 const TOP_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   dumbbell: Dumbbell,
-  salad: Salad,
+  salad: Utensils,
   message: MessageCircle,
   sparkles: Sparkles,
 };
@@ -52,27 +49,12 @@ function featureIcon(label: string): ComponentType<{ className?: string }> {
   if (/متابعة/.test(label)) return UserCheck;
   if (/استبدال/.test(label)) return Repeat2;
   if (/تعديل/.test(label)) return SlidersHorizontal;
-  if (/تغذية|وجبات|غذائي/.test(label)) return Salad;
+  if (/تغذية|وجبات|غذائي/.test(label)) return Utensils;
   if (/مكتبة/.test(label)) return BookOpen;
   if (/تتبع|تطور|نتائج|أداء/.test(label)) return LineChart;
   if (/دعم|مساعدة/.test(label)) return LifeBuoy;
   if (/تدريب|تمارين/.test(label)) return Dumbbell;
   return Sparkles;
-}
-
-function useCountdown(until: string | null) {
-  const [now, setNow] = useState(() => Date.now());
-  const end = until ? Date.parse(until) : NaN;
-  const active = Number.isFinite(end) && end > now;
-  useEffect(() => {
-    if (!active) return undefined;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [active]);
-  if (!active) return null;
-  const left = Math.floor((end - now) / 1000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(Math.floor(left / 3600))}:${pad(Math.floor((left % 3600) / 60))}:${pad(left % 60)}`;
 }
 
 /**
@@ -115,7 +97,6 @@ export function ProPaywall({
     placeholderData: (previous) => previous,
   });
   const data = paywall.data;
-  const countdown = useCountdown(data?.offerExpiresAt ?? null);
 
   const journey = useMemo<JourneyCard | null>(() => {
     const answers = training.data?.answers;
@@ -152,7 +133,6 @@ export function ProPaywall({
     () => data?.terms.find((t) => t.termMonths === term) ?? null,
     [data, term],
   );
-  const perDay = selected ? selected.finalAmount / (selected.termMonths * 30) : null;
   const codeOk = data?.codeStatus === "applied";
   const codeMessage = code && data?.codeStatus ? PROMO_STATUS_MESSAGE[data.codeStatus] : null;
 
@@ -170,122 +150,71 @@ export function ProPaywall({
     <div
       dir="rtl"
       className={cn(
-        "relative flex flex-col overflow-hidden bg-background",
-        variant === "sheet" ? "max-h-[96dvh] rounded-t-[30px]" : "min-h-[100dvh]",
+        "relative flex flex-col overflow-hidden bg-white",
+        variant === "sheet" ? "max-h-[96dvh] rounded-t-[28px]" : "min-h-[100dvh]",
       )}
     >
-      {/* Warm premium glow behind the crown */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-56"
-        style={{
-          background:
-            "radial-gradient(120% 70% at 50% 0%, rgba(238,118,32,0.22) 0%, rgba(238,118,32,0.08) 45%, transparent 75%)",
-        }}
-      />
-
-      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[118px] pt-2">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[120px] pt-2.5">
         {variant === "sheet" ? (
-          <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-foreground/15" />
-        ) : null}
-        {onClose ? (
           <button
             type="button"
-            onClick={onClose}
             aria-label="إغلاق"
-            className="absolute left-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-card/80 text-foreground shadow-sm ring-1 ring-border/60 backdrop-blur active:scale-95"
-          >
-            <X className="h-4 w-4" />
-          </button>
+            onClick={onClose}
+            className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-[#E3E1DD]"
+          />
         ) : null}
 
-        {/* Crown + brand */}
-        <header className="flex flex-col items-center pt-1 text-center">
-          <motion.span
-            className="grid h-9 w-9 place-items-center"
-            animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
-            transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
-          >
-            <Crown
-              className="h-8 w-8 fill-[#F6B04A] text-[#E7891C] drop-shadow-[0_4px_10px_rgba(238,118,32,0.45)]"
-              strokeWidth={1.6}
-            />
-          </motion.span>
-          <p className="mt-0.5 flex items-center gap-2" dir="ltr">
-            <span className="text-[30px] font-black leading-none tracking-[0.06em] text-foreground">
+        {/* Brand: [PRO] MAAKFIT, centred */}
+        <header className="text-center">
+          <p className="flex items-center justify-center gap-2.5" dir="ltr">
+            <span className="rounded-[10px] bg-[#E9792F] px-2.5 py-1 text-[20px] font-semibold leading-none text-white">
+              {data?.displayName ?? "PRO"}
+            </span>
+            <span className="text-[30px] font-black leading-none tracking-wide text-[#141414]">
               MAAKFIT
             </span>
-            <span className="relative overflow-hidden rounded-xl bg-gradient-to-l from-[#F59A3C] to-[#E26A12] px-2.5 py-1 text-[17px] font-black leading-none text-white shadow-[0_8px_20px_-8px_rgba(226,106,18,0.8)]">
-              {data?.displayName ?? "PRO"}
-              {reduceMotion ? null : (
-                <motion.span
-                  aria-hidden
-                  className="absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/45 to-transparent"
-                  animate={{ x: ["0%", "320%"] }}
-                  transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 1.6 }}
-                />
-              )}
-            </span>
           </p>
-          <p className="mt-1.5 text-[14px] font-bold text-foreground/80">
+          <p className="mt-2.5 text-[14px] font-medium text-[#1F1F1F]">
             {reason?.trim() && reason.length <= 42
               ? reason
               : (data?.taglineAr ?? "كل ما تحتاجه لتحقيق هدفك")}
           </p>
-          {countdown ? (
-            <motion.p
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-[11px] font-black text-primary"
-            >
-              <Gift className="h-3.5 w-3.5" />
-              عرض الترحيب ينتهي خلال
-              <span className="tabular-nums" dir="ltr">
-                {countdown}
-              </span>
-            </motion.p>
-          ) : null}
         </header>
 
         {paywall.isLoading && !data ? (
           <div className="flex h-72 items-center justify-center">
-            <LoaderCircle className="h-6 w-6 animate-spin text-primary" />
+            <LoaderCircle className="h-6 w-6 animate-spin text-[#E9792F]" />
           </div>
         ) : paywall.isError ? (
           <div className="py-10 text-center">
-            <p className="text-[13px] font-bold text-foreground">تعذّر تحميل الاشتراك</p>
+            <p className="text-[13px] font-bold text-[#1F1F1F]">تعذّر تحميل الاشتراك</p>
             <button
               type="button"
               onClick={() => void paywall.refetch()}
-              className="mt-3 rounded-xl bg-primary px-4 py-2 text-[12px] font-black text-primary-foreground"
+              className="mt-3 rounded-xl bg-[#E9792F] px-4 py-2 text-[12px] font-bold text-white"
             >
               إعادة المحاولة
             </button>
           </div>
         ) : data ? (
           <>
-            <StoriesCarousel journey={journey} stories={data.stories} name={identity.name} />
+            <StoriesCarousel journey={journey} stories={data.stories} />
 
-            {/* Three key features + all of them, folded */}
-            <section className="mt-3">
-              <div className="grid grid-cols-3 gap-1">
-                {data.topFeatures.slice(0, 3).map((feature, index) => {
+            {/* Three key features */}
+            <section className="mt-4">
+              <div className="grid grid-cols-3" dir="ltr">
+                {data.topFeatures.slice(0, 3).map((feature) => {
                   const Icon = TOP_ICONS[feature.icon] ?? featureIcon(feature.label);
                   return (
-                    <motion.div
+                    <div
                       key={feature.label}
-                      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.08 * index }}
-                      className="flex flex-col items-center gap-1.5 text-center"
+                      className="flex flex-col items-center gap-2 text-center"
                     >
-                      <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="text-[12px] font-black leading-tight text-foreground">
+                      <Icon className="h-6 w-6 text-[#E9792F]" />
+                      <span className="text-[13px] font-medium text-[#1F1F1F]">
                         {feature.label}
                       </span>
-                    </motion.div>
+                    </div>
                   );
                 })}
               </div>
@@ -298,9 +227,9 @@ export function ProPaywall({
                       if (!featuresOpen) trackSubscriptionEvent("features_expanded", { surface });
                       setFeaturesOpen((value) => !value);
                     }}
-                    className="mx-auto mt-2 flex items-center gap-1 px-2 py-1 text-[12px] font-black text-primary"
+                    className="mx-auto mt-4 flex items-center gap-2 text-[13px] font-medium text-[#E9792F]"
                   >
-                    {featuresOpen ? "إخفاء المميزات" : "عرض جميع مميزات العضوية"}
+                    عرض جميع مميزات العضوية
                     <motion.span animate={{ rotate: featuresOpen ? 180 : 0 }} className="grid">
                       <ChevronDown className="h-4 w-4" />
                     </motion.span>
@@ -312,18 +241,16 @@ export function ProPaywall({
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                        className="grid grid-cols-2 gap-1.5 overflow-hidden"
+                        className="mt-3 grid grid-cols-2 gap-x-2 gap-y-3 overflow-hidden"
                       >
                         {data.allFeatures.map((item) => {
                           const Icon = featureIcon(item);
                           return (
                             <li
                               key={item}
-                              className="flex items-center gap-2 rounded-2xl bg-card px-2.5 py-2 text-[11px] font-bold leading-snug text-foreground ring-1 ring-border/60"
+                              className="flex items-center gap-2 text-[12px] font-medium text-[#1F1F1F]"
                             >
-                              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                                <Icon className="h-3.5 w-3.5" />
-                              </span>
+                              <Icon className="h-5 w-5 shrink-0 text-[#E9792F]" />
                               {item}
                             </li>
                           );
@@ -335,18 +262,21 @@ export function ProPaywall({
               ) : null}
             </section>
 
+            <div className="mt-4 h-px bg-[#E8E6E2]" />
+
             {/* Durations */}
-            <section className="mt-2 border-t border-border/60 pt-2.5">
-              <h2 className="mb-2 text-[15px] font-black text-foreground">اختر مدة اشتراكك</h2>
+            <section className="mt-4">
+              <h2 className="mb-3 text-left text-[16px] font-bold text-[#141414]">
+                اختر مدة اشتراكك
+              </h2>
               {data.terms.length === 0 ? (
-                <p className="rounded-2xl bg-muted px-3 py-4 text-center text-[12px] font-bold text-muted-foreground">
+                <p className="rounded-2xl bg-[#F5F3EF] px-3 py-4 text-center text-[12px] font-bold text-[#7A7570]">
                   الاشتراك غير متاح حالياً.
                 </p>
               ) : (
-                <div className="space-y-2" role="radiogroup" aria-label="مدة الاشتراك">
+                <div className="space-y-2.5" role="radiogroup" aria-label="مدة الاشتراك">
                   {data.terms.map((option) => {
                     const active = option.termMonths === term;
-                    const discounted = option.finalAmount < option.baseAmount;
                     const note = option.bestValue
                       ? "أفضل قيمة"
                       : option.recommended
@@ -354,13 +284,14 @@ export function ProPaywall({
                         : option.termMonths === 1
                           ? "اشتراك شهري"
                           : null;
+                    const accent = option.bestValue || option.recommended;
                     return (
-                      <motion.button
+                      <button
                         key={option.termMonths}
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+                        dir="ltr"
                         onClick={() => {
                           setTerm(option.termMonths);
                           trackSubscriptionEvent("term_selected", {
@@ -369,89 +300,71 @@ export function ProPaywall({
                           });
                         }}
                         className={cn(
-                          "relative flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2 text-right transition-colors duration-200",
+                          "flex h-[64px] w-full items-center gap-3 rounded-2xl px-3.5 transition-colors duration-150",
                           active
-                            ? "border-primary bg-primary/[0.07] shadow-[0_10px_24px_-16px_rgba(238,118,32,0.8)]"
-                            : "border-border/70 bg-card",
+                            ? "border-2 border-[#E9792F] bg-[#FCF3EA]"
+                            : "border-[1.5px] border-[#E6E3DE] bg-white",
                         )}
                       >
                         <span
                           className={cn(
-                            "grid h-6 w-6 shrink-0 place-items-center rounded-full transition-colors",
-                            active ? "bg-primary text-white" : "bg-muted ring-1 ring-border",
+                            "grid h-6 w-6 shrink-0 place-items-center rounded-full",
+                            active ? "bg-[#E9792F] text-white" : "bg-[#D9D7D3]",
                           )}
                         >
-                          {active ? <Check className="h-3.5 w-3.5" strokeWidth={3.2} /> : null}
+                          {active ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[16px] font-black leading-tight text-foreground">
+                        <span className="flex flex-col items-start" dir="rtl">
+                          <span className="text-[16px] font-bold leading-tight text-[#141414]">
                             {termTitle(option.termMonths)}
                           </span>
                           {note ? (
                             <span
                               className={cn(
-                                "text-[11px] font-black",
-                                option.bestValue || option.recommended
-                                  ? "text-primary"
-                                  : "text-muted-foreground",
+                                "text-[12px] leading-tight",
+                                accent ? "text-[#E9792F]" : "text-[#6E6A66]",
                               )}
                             >
                               {note}
                             </span>
                           ) : null}
-                          {option.savePct ? (
-                            <span className="ms-1.5 rounded-full bg-emerald-600/10 px-1.5 py-0.5 text-[10px] font-black text-emerald-700">
-                              وفّر {option.savePct}%
-                            </span>
-                          ) : null}
                         </span>
-                        <span className="shrink-0 text-left" dir="ltr">
-                          {discounted ? (
-                            <s className="block text-[10px] font-bold text-muted-foreground">
+                        <span className="ms-auto flex flex-col items-end">
+                          {option.finalAmount < option.baseAmount ? (
+                            <s className="text-[11px] text-[#9A958F]">
                               {formatMoney(option.baseAmount, option.currency)}
                             </s>
                           ) : null}
                           <span
                             className={cn(
-                              "block text-[19px] font-black tabular-nums",
-                              active ? "text-primary" : "text-foreground",
+                              "text-[19px] font-bold tabular-nums",
+                              active ? "text-[#E9792F]" : "text-[#141414]",
                             )}
                           >
                             {formatMoney(option.finalAmount, option.currency)}
                           </span>
-                          {option.termMonths > 1 ? (
-                            <span className="block text-[10px] font-bold text-muted-foreground">
-                              {formatMoney(option.monthlyAmount, option.currency)} / شهر
-                            </span>
-                          ) : null}
                         </span>
-                      </motion.button>
+                      </button>
                     );
                   })}
                 </div>
               )}
-              {perDay && selected ? (
-                <p className="mt-1.5 text-center text-[11px] font-bold text-muted-foreground">
-                  أي حوالي{" "}
-                  <span className="font-black text-foreground" dir="ltr">
-                    {formatMoney(Math.round(perDay * 100) / 100, selected.currency)}
-                  </span>{" "}
-                  في اليوم لمدربك وبرنامجك وتغذيتك
-                </p>
-              ) : null}
             </section>
 
             {/* Promo code, folded */}
-            <section className="mt-1">
+            <section className="mt-3" dir="ltr">
               {!codeOpen ? (
                 <button
                   type="button"
+                  dir="ltr"
                   onClick={() => setCodeOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-1 py-1 text-[12px] font-bold text-foreground/70"
+                  className="flex items-center gap-2 py-1 text-[13px] text-[#1F1F1F]"
                 >
-                  <Ticket className="h-4 w-4 text-primary" />
-                  {codeOk && code ? `كود الخصم ${code} مطبّق ✓` : "لديك كود خصم؟"}
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <Ticket className="h-4 w-4 text-[#E9792F]" />
+                  <span dir="rtl">
+                    {codeOk && code ? `كود الخصم ${code} مطبّق ✓` : "لديك كود خصم؟"}
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-[#6E6A66]" />
                 </button>
               ) : (
                 <form
@@ -468,13 +381,13 @@ export function ProPaywall({
                     placeholder="أدخل الكود"
                     autoCapitalize="characters"
                     autoComplete="off"
-                    className="h-11 min-w-0 flex-1 rounded-xl border border-border/70 bg-card px-3 text-[14px] font-bold uppercase text-foreground outline-none focus:border-primary"
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-[#E6E3DE] bg-white px-3 text-[14px] font-bold uppercase text-[#141414] outline-none focus:border-[#E9792F]"
                     dir="ltr"
                   />
                   <button
                     type="submit"
                     disabled={!codeDraft.trim() || paywall.isFetching}
-                    className="h-11 rounded-xl bg-foreground px-4 text-[13px] font-black text-background disabled:opacity-40"
+                    className="h-11 rounded-xl bg-[#141414] px-4 text-[13px] font-bold text-white disabled:opacity-40"
                   >
                     {paywall.isFetching && code ? (
                       <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -505,7 +418,7 @@ export function ProPaywall({
       {/* Sticky CTA */}
       <div
         className={cn(
-          "inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background to-background/85 px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-3",
+          "inset-x-0 bottom-0 z-20 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2",
           variant === "sheet" ? "absolute" : "fixed mx-auto max-w-[var(--platform-frame-w,430px)]",
         )}
       >
@@ -515,43 +428,30 @@ export function ProPaywall({
               href={SITE_WHATSAPP_URL}
               target="_blank"
               rel="noreferrer"
-              className="flex h-14 w-full items-center justify-center rounded-2xl bg-primary text-[16px] font-black text-primary-foreground active:scale-[0.98]"
+              className="flex h-14 w-full items-center justify-center rounded-2xl bg-[#E9792F] text-[18px] font-semibold text-white active:scale-[0.98]"
             >
               تواصل معنا للاشتراك
             </a>
-            <p className="mt-1.5 text-center text-[10px] font-bold text-muted-foreground">
+            <p className="mt-2 text-center text-[12px] text-[#6E6A66]">
               الدفع داخل التطبيق يفتح قريباً
             </p>
           </>
         ) : (
           <>
-            <motion.button
+            <button
               type="button"
               disabled={!selected}
               onClick={subscribe}
-              whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-              className="relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-l from-[#F28A2E] to-[#E2681A] text-[17px] font-black text-white shadow-[0_16px_32px_-14px_rgba(226,104,26,0.85)] disabled:opacity-50"
+              className="flex h-14 w-full items-center justify-center rounded-2xl bg-[#E9792F] text-[18px] font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
             >
-              {reduceMotion ? null : (
-                <motion.span
-                  aria-hidden
-                  className="absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent"
-                  animate={{ x: ["0%", "420%"] }}
-                  transition={{
-                    duration: 2.2,
-                    repeat: Infinity,
-                    repeatDelay: 2.2,
-                    ease: "easeInOut",
-                  }}
-                />
-              )}
-              <span className="relative">
-                {selected ? `اشترك الآن — ${termTitle(selected.termMonths)}` : "اشترك الآن"}
-              </span>
-            </motion.button>
-            <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[11px] font-bold text-muted-foreground">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              {data?.ctaNoteAr ?? "عضوية واحدة · جميع المميزات"} · بدون تجديد تلقائي
+              {selected ? `اشترك الآن — ${termTitle(selected.termMonths)}` : "اشترك الآن"}
+            </button>
+            <p
+              className="mt-2 flex items-center justify-center gap-1.5 text-[12px] text-[#6E6A66]"
+              dir="ltr"
+            >
+              <ShieldCheck className="h-4 w-4 text-[#6E6A66]" />
+              <span dir="rtl">{data?.ctaNoteAr ?? "عضوية واحدة · جميع المميزات"}</span>
             </p>
           </>
         )}
@@ -562,21 +462,19 @@ export function ProPaywall({
 
 type Slide = { kind: "journey"; journey: JourneyCard } | { kind: "story"; story: PaywallStory };
 
-/** Journey (the client's own, labelled as an illustration) then real stories. RTL: before right. */
+/** Success stories card (owner mockup): before on the left, after on the right, text in the middle. */
 function StoriesCarousel({
   journey,
   stories,
-  name,
 }: {
   journey: JourneyCard | null;
   stories: PaywallStory[];
-  name: string | null;
 }) {
   const reduceMotion = useReducedMotion();
   const slides = useMemo<Slide[]>(
     () => [
-      ...(journey ? [{ kind: "journey" as const, journey }] : []),
       ...stories.map((story) => ({ kind: "story" as const, story })),
+      ...(journey ? [{ kind: "journey" as const, journey }] : []),
     ],
     [journey, stories],
   );
@@ -592,16 +490,12 @@ function StoriesCarousel({
   const slide = slides[index % slides.length]!;
   const before = slide.kind === "journey" ? slide.journey.beforeSrc : slide.story.beforeUrl;
   const after = slide.kind === "journey" ? slide.journey.afterSrc : slide.story.afterUrl;
-  // Body illustrations are full-length: zoom on the torso so the change is visible at this size.
-  const zoom =
-    slide.kind === "journey"
-      ? "origin-[50%_30%] scale-[1.9] object-cover object-top"
-      : "object-cover";
+  const dots = Math.max(3, slides.length);
 
   return (
-    <section className="mt-3" aria-label="قصص النجاح">
+    <section className="mt-4" aria-label="قصص النجاح">
       <motion.div
-        className="rounded-[22px] bg-gradient-to-b from-muted/80 to-muted/40 p-2.5 ring-1 ring-border/50"
+        className="rounded-[22px] bg-[#F5F3EF] px-2 pb-2.5 pt-2"
         drag={slides.length > 1 ? "x" : false}
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.2}
@@ -615,88 +509,59 @@ function StoriesCarousel({
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={slide.kind === "journey" ? "journey" : slide.story.id}
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -16 }}
-            transition={{ duration: 0.28 }}
-            className="grid grid-cols-[1fr_1.15fr_1fr] items-center gap-2"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="grid grid-cols-[1fr_1.1fr_1fr] items-center gap-2"
+            dir="ltr"
           >
             <figure className="text-center">
-              <div className="h-[96px] overflow-hidden rounded-2xl bg-[#1b1b1d] ring-1 ring-border/50">
-                <img src={before} alt="قبل" loading="lazy" className={cn("h-full w-full", zoom)} />
+              <div className="aspect-square overflow-hidden rounded-[14px] bg-[#E7E4DF]">
+                <img src={before} alt="قبل" loading="lazy" className="h-full w-full object-cover" />
               </div>
-              <figcaption className="mt-1 text-[11px] font-black text-foreground/80">
-                {slide.kind === "journey" ? "أنت الآن" : "قبل"}
-              </figcaption>
+              <figcaption className="mt-1.5 text-[13px] text-[#1F1F1F]">قبل</figcaption>
             </figure>
-            <div className="text-center">
+            <div className="text-center" dir="rtl">
+              <p className="text-[16px] font-semibold text-[#141414]">قصص النجاح</p>
               {slide.kind === "journey" ? (
                 <>
-                  <p className="text-[14px] font-black leading-tight text-foreground">
-                    {name ? `رحلتك يا ${name}` : "رحلتك تبدأ هنا"}
-                  </p>
-                  {slide.journey.goalLabel ? (
-                    <p className="mt-1 text-[12px] font-black text-primary">
-                      {slide.journey.goalLabel}
-                    </p>
-                  ) : null}
-                  {slide.journey.fromKg &&
-                  slide.journey.toKg &&
-                  slide.journey.fromKg !== slide.journey.toKg ? (
-                    <p
-                      className="mt-0.5 text-[12px] font-black text-foreground tabular-nums"
-                      dir="ltr"
-                    >
-                      {slide.journey.fromKg} → {slide.journey.toKg} kg
-                    </p>
-                  ) : null}
-                  <p className="mt-1 text-[10px] font-bold text-muted-foreground">مثال توضيحي</p>
+                  <p className="mt-2 text-[13px] text-[#E9792F]">رحلتك تبدأ هنا</p>
+                  <p className="mt-2 text-[12px] text-[#6E6A66]">مثال توضيحي</p>
                 </>
               ) : (
                 <>
-                  <p className="text-[12px] font-bold text-muted-foreground">قصص النجاح</p>
-                  <p className="mt-0.5 text-[16px] font-black leading-tight text-primary">
+                  <p className="mt-2 text-[13px] font-semibold text-[#E9792F]">
                     {slide.story.resultAr}
                   </p>
-                  {slide.story.durationAr ? (
-                    <p className="mt-0.5 text-[11px] font-bold text-foreground/70">
-                      {slide.story.durationAr}
-                    </p>
-                  ) : null}
-                  {slide.story.firstName ? (
-                    <p className="mt-0.5 text-[10px] font-bold text-muted-foreground">
-                      {slide.story.firstName}
-                    </p>
-                  ) : null}
+                  <p className="mt-2 text-[12px] text-[#6E6A66]">
+                    {slide.story.durationAr ?? slide.story.firstName ?? ""}
+                  </p>
                 </>
               )}
             </div>
             <figure className="text-center">
-              <div className="h-[96px] overflow-hidden rounded-2xl bg-[#1b1b1d] ring-2 ring-primary/50">
-                <img src={after} alt="بعد" loading="lazy" className={cn("h-full w-full", zoom)} />
+              <div className="aspect-square overflow-hidden rounded-[14px] bg-white">
+                <img src={after} alt="بعد" loading="lazy" className="h-full w-full object-cover" />
               </div>
-              <figcaption className="mt-1 text-[11px] font-black text-primary">
-                {slide.kind === "journey" ? "هدفك" : "بعد"}
-              </figcaption>
+              <figcaption className="mt-1.5 text-[13px] text-[#1F1F1F]">بعد</figcaption>
             </figure>
           </motion.div>
         </AnimatePresence>
-        {slides.length > 1 ? (
-          <div className="mt-1.5 flex justify-center gap-1">
-            {slides.map((item, i) => (
-              <button
-                key={item.kind === "journey" ? "journey" : item.story.id}
-                type="button"
-                aria-label={`القصة ${i + 1}`}
-                onClick={() => setIndex(i)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  i === index ? "w-5 bg-primary" : "w-1.5 bg-foreground/20",
-                )}
-              />
-            ))}
-          </div>
-        ) : null}
+        <div className="mt-2 flex justify-center gap-1.5" dir="ltr">
+          {Array.from({ length: dots }).map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`القصة ${i + 1}`}
+              onClick={() => i < slides.length && setIndex(i)}
+              className={cn(
+                "h-1.5 rounded-full transition-all",
+                i === index % dots ? "w-4 bg-[#E9792F]" : "w-1.5 bg-[#D3D0CB]",
+              )}
+            />
+          ))}
+        </div>
       </motion.div>
     </section>
   );
