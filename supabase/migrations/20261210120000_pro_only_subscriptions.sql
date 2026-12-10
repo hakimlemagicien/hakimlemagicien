@@ -424,6 +424,11 @@ BEGIN
     'recommended_term', v_tier.recommended_term,
     'terms', v_terms,
     'code_status', v_code_status,
+    -- Real end of the welcome offer (48h after signup) for an honest countdown; null otherwise.
+    'offer_expires_at', CASE WHEN EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_terms) t WHERE t->'promotion'->>'audience' = 'new_signup_48h')
+      THEN (SELECT pr.created_at + interval '48 hours' FROM public.profiles pr WHERE pr.id = v_user) END,
+    'offer_name', (SELECT t->'promotion'->>'name' FROM jsonb_array_elements(v_terms) t WHERE t->'promotion' IS NOT NULL AND jsonb_typeof(t->'promotion') = 'object' LIMIT 1),
     'stories', COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
         'id', s.id, 'first_name', s.first_name, 'before_path', s.before_path, 'after_path', s.after_path,
@@ -1097,3 +1102,8 @@ BEGIN
   );
 END;
 $$;
+
+-- PRO monthly price approved by the owner on 2026-12-10: $49 (3 months $147, 6 months $249).
+INSERT INTO public.product_prices (plan, term_months, currency, amount, status, version, published_at)
+SELECT 'premium', 1, 'USD', 49, 'published', 1, now()
+WHERE NOT EXISTS (SELECT 1 FROM public.product_prices WHERE plan = 'premium' AND term_months = 1 AND status = 'published');

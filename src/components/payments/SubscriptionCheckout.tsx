@@ -2,9 +2,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronRight, Landmark, LoaderCircle, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  Crown,
+  Landmark,
+  LoaderCircle,
+  Lock,
+  ShieldCheck,
+} from "lucide-react";
 import appLogo from "@/assets/app-logo.webp";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import { PaymentBrandLogo } from "@/components/payments/PaymentBrandLogos";
 import { PaymentRequestCard } from "@/components/payments/PaymentRequestCard";
 import { PROFILE_DETAILS_KEY } from "@/hooks/useProfileExperience";
 import { useWorkoutIdentity } from "@/hooks/useWorkoutIdentity";
@@ -42,28 +52,25 @@ const STEPS = ["اختيار المدة", "الدفع", "تأكيد الاشتر
 
 function Steps({ current }: { current: 0 | 1 | 2 }) {
   return (
-    <ol className="mt-2 flex items-center gap-1.5" aria-label="مراحل الاشتراك">
+    <ol
+      className="mt-2 flex items-center justify-center gap-1.5 text-[12px] font-bold"
+      aria-label="مراحل الاشتراك"
+    >
       {STEPS.map((label, index) => (
-        <li key={label} className="flex min-w-0 flex-1 items-center gap-1.5">
+        <li key={label} className="flex items-center gap-1.5">
           <span
             className={cn(
-              "grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-black",
-              index < current && "bg-primary text-white",
-              index === current && "bg-primary/15 text-primary ring-2 ring-primary",
-              index > current && "bg-muted text-muted-foreground",
+              index < current && "text-foreground/60",
+              index === current && "font-black text-primary",
+              index > current && "text-muted-foreground",
             )}
           >
-            {index < current ? <Check className="h-3 w-3" strokeWidth={3} /> : index + 1}
-          </span>
-          <span
-            className={cn(
-              "truncate text-[10px] font-bold",
-              index <= current ? "text-foreground" : "text-muted-foreground",
-            )}
-          >
+            {index < current ? "✓ " : ""}
             {label}
           </span>
-          {index < STEPS.length - 1 ? <span className="h-px flex-1 bg-border" /> : null}
+          {index < STEPS.length - 1 ? (
+            <ChevronLeft className="h-3.5 w-3.5 text-muted-foreground" />
+          ) : null}
         </li>
       ))}
     </ol>
@@ -72,19 +79,19 @@ function Steps({ current }: { current: 0 | 1 | 2 }) {
 
 function TopBar({ title, step, onBack }: { title: string; step: 0 | 1 | 2; onBack: () => void }) {
   return (
-    <header className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md">
+    <header className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 pb-2.5 pt-[max(0.6rem,env(safe-area-inset-top))] backdrop-blur-md">
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onBack}
           aria-label="رجوع"
-          className="grid h-9 w-9 place-items-center rounded-2xl border border-border/70 bg-card active:scale-95"
+          className="grid h-9 w-9 place-items-center rounded-full text-foreground active:scale-95"
         >
-          <ChevronRight className="h-5 w-5" />
+          <ArrowRight className="h-5 w-5" />
         </button>
-        <h1 className="flex-1 text-center text-[15px] font-black text-foreground">{title}</h1>
-        <span className="grid h-9 w-9 place-items-center text-emerald-600" aria-label="دفع آمن">
-          <ShieldCheck className="h-5 w-5" />
+        <h1 className="flex-1 text-right text-[20px] font-black text-foreground">{title}</h1>
+        <span className="grid h-9 w-9 place-items-center text-foreground/60" aria-label="دفع آمن">
+          <Lock className="h-[18px] w-[18px]" />
         </span>
       </div>
       <Steps current={step} />
@@ -151,6 +158,7 @@ export function SubscriptionCheckout({
     (m) => m.status === "available" && m.kind === "manual",
   );
   const banks = config.data?.bankAccounts ?? [];
+  const futureMethods = (config.data?.methods ?? []).filter((m) => m.status === "coming_soon");
   const openRequest = (requests.data ?? []).find(isOpenPaymentRequest) ?? null;
   const latestActivated = useMemo(
     () => (requests.data ?? []).find((r) => r.displayStatus === "activated") ?? null,
@@ -330,60 +338,76 @@ export function SubscriptionCheckout({
     <div className="relative px-4 pb-[150px]">
       <TopBar title="إتمام الاشتراك" step={1} onBack={back} />
 
-      <section className="mt-3 rounded-[22px] bg-primary/[0.07] p-4 ring-1 ring-primary/15">
-        <div className="flex items-center gap-2">
-          <img src={appLogo} alt="" width={30} height={20} className="h-5 w-auto" />
-          <p className="text-[14px] font-black text-foreground" dir="ltr">
-            MAAKFIT{" "}
-            <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
-              {paywall.data?.displayName ?? "PRO"}
-            </span>
-          </p>
-          <span className="ms-auto rounded-full bg-card px-2.5 py-1 text-[11px] font-black text-foreground">
-            {termTitle(term)}
+      <section className="mt-3 rounded-[24px] bg-muted/60 p-4 ring-1 ring-border/50">
+        <div className="flex items-center gap-3">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#18181A] shadow-[0_10px_22px_-12px_rgba(0,0,0,0.6)]">
+            <Crown className="h-7 w-7 text-primary" strokeWidth={1.8} />
           </span>
+          <div className="min-w-0">
+            <p
+              className="flex items-center gap-1.5 text-[18px] font-black leading-none text-foreground"
+              dir="ltr"
+            >
+              <span className="text-right" dir="rtl">
+                MAAKFIT
+              </span>
+              <span className="rounded-lg bg-gradient-to-l from-[#F59A3C] to-[#E26A12] px-2 py-0.5 text-[13px] text-white">
+                {paywall.data?.displayName ?? "PRO"}
+              </span>
+            </p>
+            <p className="mt-1.5 text-[13px] font-bold text-foreground/80">
+              اشتراك لمدة {termTitle(term)}
+            </p>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              الوصول الكامل لجميع المميزات
+            </p>
+          </div>
         </div>
-        <p className="mt-1 text-[11px] font-bold text-muted-foreground">
-          الوصول الكامل لجميع المميزات
-        </p>
-        <dl className="mt-3 space-y-1.5 text-[12px]">
+        <dl className="mt-3.5 space-y-2 border-t border-border/70 pt-3 text-[13px]">
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">السعر</dt>
-            <dd className="font-bold text-foreground tabular-nums" dir="ltr">
+            <dt className="text-foreground/75">سعر الاشتراك</dt>
+            <dd className="font-black text-foreground tabular-nums" dir="ltr">
               {formatMoney(quote.baseAmount, quote.currency)}
             </dd>
           </div>
           {quote.promoAmount < quote.baseAmount ? (
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">{quote.promotionName || "عرض"}</dt>
-              <dd className="font-bold text-emerald-700 tabular-nums" dir="ltr">
+              <dt className="text-foreground/75">عرض الترحيب</dt>
+              <dd className="font-black text-emerald-700 tabular-nums" dir="ltr">
                 −{formatMoney(quote.baseAmount - quote.promoAmount, quote.currency)}
               </dd>
             </div>
           ) : null}
-          {quote.discountAmount > 0 ? (
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">كود الخصم {quote.promoCode}</dt>
-              <dd className="font-bold text-emerald-700 tabular-nums" dir="ltr">
-                −{formatMoney(quote.discountAmount, quote.currency)}
-              </dd>
-            </div>
-          ) : null}
-          <div className="flex items-baseline justify-between border-t border-primary/15 pt-2">
-            <dt className="text-[13px] font-black text-foreground">الإجمالي المستحق</dt>
-            <dd className="text-[24px] font-black text-primary tabular-nums" dir="ltr">
-              {formatMoney(quote.finalAmount, quote.currency)}
+          <div className="flex justify-between">
+            <dt className="text-foreground/75">
+              الخصم{quote.promoCode ? ` (${quote.promoCode})` : ""}
+            </dt>
+            <dd className="font-black text-emerald-700 tabular-nums" dir="ltr">
+              {quote.discountAmount > 0
+                ? `−${formatMoney(quote.discountAmount, quote.currency)}`
+                : formatMoney(0, quote.currency)}
             </dd>
           </div>
         </dl>
-        <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-          دفعة واحدة لمدة {termTitle(term)}، بدون تجديد تلقائي. تبدأ العضوية عند تأكيد الدفع وتنتهي
-          بنهاية المدة، ويمكنك تجديدها متى شئت.
+        <div className="mt-3 flex items-center justify-between border-t border-border/70 pt-3">
+          <span className="text-[15px] font-black text-foreground">الإجمالي المستحق</span>
+          <motion.span
+            key={quote.finalAmount}
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="text-[28px] font-black text-primary tabular-nums"
+            dir="ltr"
+          >
+            {formatMoney(quote.finalAmount, quote.currency)}
+          </motion.span>
+        </div>
+        <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
+          دفعة واحدة لمدة {termTitle(term)} · بدون تجديد تلقائي · تبدأ العضوية عند تأكيد الدفع.
         </p>
       </section>
 
       <section className="mt-4">
-        <h2 className="mb-2 text-[13px] font-black text-foreground">اختر وسيلة الدفع</h2>
+        <h2 className="mb-2 text-[16px] font-black text-foreground">اختر طريقة الدفع</h2>
         {methods.length === 0 ? (
           <p className="rounded-2xl bg-muted px-3 py-4 text-center text-[12px] font-bold text-muted-foreground">
             لا توجد وسيلة دفع متاحة حالياً.
@@ -407,7 +431,7 @@ export function SubscriptionCheckout({
                     });
                   }}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-right transition-colors",
+                    "flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3.5 text-right transition-colors",
                     active ? "border-primary bg-primary/[0.07]" : "border-border/70 bg-card",
                   )}
                 >
@@ -420,20 +444,20 @@ export function SubscriptionCheckout({
                     {isWa ? <WhatsAppIcon className="h-5 w-5" /> : <Landmark className="h-5 w-5" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-black text-foreground">
+                    <span className="block text-[15px] font-black text-foreground">
                       {isWa ? "الدفع عبر واتساب" : "التحويل البنكي"}
                     </span>
-                    <span className="block text-[10px] font-medium text-muted-foreground">
+                    <span className="block text-[11px] font-medium text-muted-foreground">
                       {isWa ? "التواصل لإتمام عملية الدفع" : "الدفع مباشرة عبر حسابك البنكي"}
                     </span>
                   </span>
                   <span
                     className={cn(
-                      "grid h-5 w-5 shrink-0 place-items-center rounded-full border-2",
-                      active ? "border-primary" : "border-border",
+                      "grid h-6 w-6 shrink-0 place-items-center rounded-full transition-colors",
+                      active ? "bg-primary text-white" : "bg-card ring-2 ring-border",
                     )}
                   >
-                    {active ? <span className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
+                    {active ? <Check className="h-3.5 w-3.5" strokeWidth={3.2} /> : null}
                   </span>
                 </button>
               );
@@ -447,20 +471,36 @@ export function SubscriptionCheckout({
         ) : null}
       </section>
 
-      <p className="mt-4 text-center text-[10px] leading-relaxed text-muted-foreground">
-        بمتابعتك فإنك توافق على{" "}
-        <Link to="/terms" className="font-bold text-foreground underline">
-          شروط الاشتراك
-        </Link>
-        ،{" "}
-        <Link to="/privacy" className="font-bold text-foreground underline">
-          سياسة الخصوصية
-        </Link>{" "}
-        و
-        <Link to="/refund" className="font-bold text-foreground underline">
-          سياسة الإلغاء والاسترداد
-        </Link>
-        .
+      {futureMethods.length ? (
+        <div className="mt-3 rounded-2xl border border-border/70 bg-card px-3 py-2.5">
+          <p className="text-[11px] font-bold text-muted-foreground">
+            وسائل الدفع الإلكترونية · قريباً
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 opacity-70 grayscale">
+            {futureMethods.map((method) => (
+              <PaymentBrandLogo key={method.key} methodKey={method.key} className="h-7 w-11" />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-foreground/60" />
+        <span>
+          بالمتابعة، فإنك توافق على{" "}
+          <Link to="/terms" className="font-bold text-foreground underline">
+            شروط الاشتراك
+          </Link>{" "}
+          و
+          <Link to="/privacy" className="font-bold text-foreground underline">
+            سياسة الخصوصية
+          </Link>{" "}
+          و
+          <Link to="/refund" className="font-bold text-foreground underline">
+            سياسة الإلغاء والاسترداد
+          </Link>
+          .
+        </span>
       </p>
 
       <AnimatePresence>
@@ -483,15 +523,18 @@ export function SubscriptionCheckout({
           disabled={busy || !methodKey || (methodKey === "bank_transfer" && banks.length === 0)}
           onClick={() => void start()}
           className={cn(
-            "flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-black text-white transition-transform active:scale-[0.98] disabled:opacity-50",
-            methodKey === "whatsapp" ? "bg-[#25D366]" : "bg-primary",
+            "flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-black text-white shadow-[0_16px_32px_-14px_rgba(226,104,26,0.85)] transition-transform active:scale-[0.98] disabled:opacity-50",
+            methodKey === "whatsapp"
+              ? "bg-[#25D366]"
+              : "bg-gradient-to-l from-[#F28A2E] to-[#E2681A]",
           )}
         >
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
           {busy ? "جاري إنشاء الطلب…" : ctaLabel}
         </button>
         <p className="mt-1 text-center text-[10px] font-bold text-muted-foreground">
-          {termTitle(term)} · {formatMoney(quote.finalAmount, quote.currency)}
+          {termTitle(term)} ·{" "}
+          <span dir="ltr">{formatMoney(quote.finalAmount, quote.currency)}</span>
         </p>
       </div>
     </div>

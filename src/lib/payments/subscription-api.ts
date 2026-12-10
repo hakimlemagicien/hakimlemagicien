@@ -67,6 +67,9 @@ export type SubscriptionPaywall = {
   /** Ordered 6 → 3 → 1 months, as shown. */
   terms: SubscriptionTermQuote[];
   codeStatus: PromoCodeStatus | null;
+  /** Real end of a personal offer (welcome offer: 48h after signup), for the countdown. */
+  offerExpiresAt: string | null;
+  offerName: string | null;
   stories: PaywallStory[];
 };
 
@@ -122,6 +125,8 @@ export function mapPaywall(raw: Record<string, unknown> | null): SubscriptionPay
       : null,
     terms: Array.isArray(r.terms) ? (r.terms as Record<string, unknown>[]).map(mapTerm) : [],
     codeStatus: (r.code_status as PromoCodeStatus | null) ?? null,
+    offerExpiresAt: typeof r.offer_expires_at === "string" ? r.offer_expires_at : null,
+    offerName: typeof r.offer_name === "string" ? r.offer_name : null,
     stories: Array.isArray(r.stories)
       ? (r.stories as Record<string, unknown>[]).map((s) => ({
           id: String(s.id),
