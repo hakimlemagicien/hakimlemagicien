@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AdminErrorState, AdminPageHeader, AdminStatusBadge } from "@/components/admin/AdminPage";
 import { AdminSkeletonRows } from "@/components/admin/AdminConfirmDialog";
+import { AdminSubscriptionPanels } from "@/components/admin/subscriptions/AdminSubscriptionPanels";
 import {
   fetchMobileCommandCenter,
   saveBasePrice,
@@ -20,7 +21,8 @@ export const Route = createFileRoute("/admin/commercial")({
   component: CommercialControlCenter,
 });
 
-const PLAN_LABELS: Record<string, string> = { essential: "PLUS", premium: "PRO", vip: "VIP" };
+const PLAN_LABELS: Record<string, string> = { essential: "BASIC", premium: "PRO", vip: "VIP" };
+const termText = (term: number) => (term === 1 ? "شهر واحد" : `${term} أشهر`);
 
 function isoLocal(offsetDays = 0) {
   const date = new Date(Date.now() + offsetDays * 86_400_000);
@@ -136,6 +138,8 @@ function CommercialControlCenter() {
             </article>
           </div>
 
+          <AdminSubscriptionPanels onPricesChanged={() => void load()} />
+
           <section className="cc-command-section">
             <div className="cc-command-section__head">
               <div>
@@ -179,8 +183,9 @@ function CommercialControlCenter() {
                     <div className="cc-compact-row__main">
                       <strong>{promotion.name}</strong>
                       <span>
-                        {PLAN_LABELS[promotion.plan]} · {promotion.term_months} أشهر · $
+                        {PLAN_LABELS[promotion.plan]} · {termText(promotion.term_months)} · $
                         {promotion.promotional_price}
+                        {promotion.audience === "new_signup_48h" ? " · للمسجلين خلال 48 ساعة" : ""}
                       </span>
                       <small>ينتهي {new Date(promotion.ends_at).toLocaleString("ar-AE")}</small>
                     </div>
@@ -401,7 +406,7 @@ function PriceCard({
       <div>
         <strong>{PLAN_LABELS[price.plan]}</strong>
         <span>
-          {price.term_months} أشهر · V{price.version}
+          {termText(price.term_months)} · {price.currency} · V{price.version}
         </span>
       </div>
       <label>
@@ -441,7 +446,7 @@ function PromotionSheet({
   const [form, setForm] = useState({
     id: initial?.id,
     name: initial?.name ?? "عرض الإطلاق",
-    plan: initial?.plan ?? "essential",
+    plan: initial?.plan ?? "premium",
     term_months: String(initial?.term_months ?? 3),
     promotional_price: String(initial?.promotional_price ?? 50),
     starts_at: initial ? isoInput(initial.starts_at) : isoLocal(),
@@ -472,7 +477,7 @@ function PromotionSheet({
               setForm({ ...form, plan: e.target.value as CommandCenterPromotion["plan"] })
             }
           >
-            <option value="essential">PLUS</option>
+            <option value="essential">BASIC</option>
             <option value="premium">PRO</option>
             <option value="vip">VIP</option>
           </select>
@@ -482,6 +487,7 @@ function PromotionSheet({
             value={form.term_months}
             onChange={(e) => setForm({ ...form, term_months: e.target.value })}
           >
+            <option value="1">شهر واحد</option>
             <option value="3">3 أشهر</option>
             <option value="6">6 أشهر</option>
           </select>
@@ -546,8 +552,8 @@ function PromoCodeSheet({
     id: initial?.id,
     code: initial?.code ?? "MAAKFIT10",
     discount_value: String(initial?.discount_value ?? 10),
-    plans: initial?.plans ?? ["essential", "premium"],
-    terms: initial?.terms ?? [3, 6],
+    plans: initial?.plans ?? ["premium"],
+    terms: initial?.terms ?? [1, 3, 6],
     starts_at: initial?.starts_at ?? new Date().toISOString(),
     expires_at: initial?.expires_at ? isoInput(initial.expires_at) : isoLocal(30),
     max_total_uses: String(initial?.max_total_uses ?? 100),
@@ -621,14 +627,14 @@ function PromoCodeSheet({
           </label>
         ))}
         <strong>المدد</strong>
-        {[3, 6].map((term) => (
+        {[1, 3, 6].map((term) => (
           <label key={term}>
             <input
               type="checkbox"
               checked={form.terms.includes(term)}
               onChange={() => toggleTerm(term)}
             />
-            {term} أشهر
+            {termText(term)}
           </label>
         ))}
       </div>

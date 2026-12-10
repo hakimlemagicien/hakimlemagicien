@@ -189,7 +189,8 @@ function MembershipOverridePanel({
             <p className="cc-membership-control__eyebrow">تحكم كامل</p>
             <h2 className="cc-membership-control__title">تفعيل / تغيير العضوية</h2>
             <p className="cc-muted">
-              اختر المستوى والمدة ثم أكّد. للعضوية المدفوعة: 3 أو 6 أشهر فقط.
+              اختر المستوى والمدة ثم أكّد. للعضوية المدفوعة: شهر أو 3 أو 6 أشهر (مثلاً: PRO شهر واحد
+              مجاناً لعملاء Beta).
             </p>
           </div>
           <span className="cc-membership-control__badge" aria-hidden>
@@ -231,9 +232,8 @@ function MembershipOverridePanel({
               role="radiogroup"
               aria-label="مدة العضوية"
             >
-              {MEMBERSHIP_OVERRIDE_PERIODS.filter(
-                (months) => months !== 1 || tier === "essential",
-              ).map((months) => {
+              {/* 2026-12-10: 1 month for every paid tier (Private Beta: PRO free for 30 days). */}
+              {MEMBERSHIP_OVERRIDE_PERIODS.map((months) => {
                 const active = period === months;
                 return (
                   <button
@@ -244,7 +244,7 @@ function MembershipOverridePanel({
                     className={active ? "cc-membership-chip is-active" : "cc-membership-chip"}
                     onClick={() => setPeriod(months)}
                   >
-                    <strong>{months === 1 ? "شهر تجربة" : `${months} أشهر`}</strong>
+                    <strong>{months === 1 ? "شهر واحد" : `${months} أشهر`}</strong>
                     <span>{months === 1 ? "PLUS فقط · $39" : "من تاريخ التطبيق"}</span>
                   </button>
                 );

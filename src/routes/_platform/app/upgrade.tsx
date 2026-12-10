@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PlatformStack } from "@/components/platform/layout/PlatformLayout";
-import { AppUpgradePage } from "@/components/platform/upgrade/AppUpgradePage";
+import { ProPaywall } from "@/components/platform/upgrade/ProPaywall";
 import type { CheckoutReturnSurface } from "@/lib/payments/types";
 
 type UpgradeSearch = {
@@ -40,14 +39,10 @@ export const Route = createFileRoute("/_platform/app/upgrade")({
 
 function UpgradeRoutePage() {
   const search = Route.useSearch();
+  // 2026-12-10: one membership (PRO) — the page shows the same paywall as the sheet.
   return (
-    <PlatformStack className="space-y-4 pb-6">
-      <AppUpgradePage
-        initialPlan={search.plan}
-        initialTerm={search.term}
-        checkoutReturn={search.checkout === "return"}
-        surface={search.surface ?? "DIRECT_UPGRADE"}
-      />
-    </PlatformStack>
+    <div className="workout-v2 -mx-[var(--platform-gutter)]">
+      <ProPaywall surface={search.surface ?? "DIRECT_UPGRADE"} variant="page" />
+    </div>
   );
 }

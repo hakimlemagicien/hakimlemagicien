@@ -65,6 +65,7 @@ import { Route as AdminMessagesConversationIdRouteImport } from './routes/admin/
 import { Route as AdminClientsClientIdRouteImport } from './routes/admin/clients/$clientId'
 import { Route as AdminClientPreviewClientIdRouteImport } from './routes/admin/client-preview/$clientId'
 import { Route as PlatformAppUpgradeRouteImport } from './routes/_platform/app/upgrade'
+import { Route as PlatformAppSubscribeRouteImport } from './routes/_platform/app/subscribe'
 import { Route as PlatformAppStudioRouteImport } from './routes/_platform/app/studio'
 import { Route as PlatformAppProgressRouteImport } from './routes/_platform/app/progress'
 import { Route as PlatformAppProfileRouteImport } from './routes/_platform/app/profile'
@@ -374,6 +375,11 @@ const PlatformAppUpgradeRoute = PlatformAppUpgradeRouteImport.update({
   path: '/app/upgrade',
   getParentRoute: () => PlatformRouteRoute,
 } as any)
+const PlatformAppSubscribeRoute = PlatformAppSubscribeRouteImport.update({
+  id: '/app/subscribe',
+  path: '/app/subscribe',
+  getParentRoute: () => PlatformRouteRoute,
+} as any)
 const PlatformAppStudioRoute = PlatformAppStudioRouteImport.update({
   id: '/app/studio',
   path: '/app/studio',
@@ -567,6 +573,7 @@ export interface FileRoutesByFullPath {
   '/app/profile': typeof PlatformAppProfileRoute
   '/app/progress': typeof PlatformAppProgressRoute
   '/app/studio': typeof PlatformAppStudioRoute
+  '/app/subscribe': typeof PlatformAppSubscribeRoute
   '/app/upgrade': typeof PlatformAppUpgradeRoute
   '/admin/client-preview/$clientId': typeof AdminClientPreviewClientIdRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
@@ -645,6 +652,7 @@ export interface FileRoutesByTo {
   '/app/profile': typeof PlatformAppProfileRoute
   '/app/progress': typeof PlatformAppProgressRoute
   '/app/studio': typeof PlatformAppStudioRoute
+  '/app/subscribe': typeof PlatformAppSubscribeRoute
   '/app/upgrade': typeof PlatformAppUpgradeRoute
   '/admin/client-preview/$clientId': typeof AdminClientPreviewClientIdRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
@@ -730,6 +738,7 @@ export interface FileRoutesById {
   '/_platform/app/profile': typeof PlatformAppProfileRoute
   '/_platform/app/progress': typeof PlatformAppProgressRoute
   '/_platform/app/studio': typeof PlatformAppStudioRoute
+  '/_platform/app/subscribe': typeof PlatformAppSubscribeRoute
   '/_platform/app/upgrade': typeof PlatformAppUpgradeRoute
   '/admin/client-preview/$clientId': typeof AdminClientPreviewClientIdRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
@@ -814,6 +823,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/progress'
     | '/app/studio'
+    | '/app/subscribe'
     | '/app/upgrade'
     | '/admin/client-preview/$clientId'
     | '/admin/clients/$clientId'
@@ -892,6 +902,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/progress'
     | '/app/studio'
+    | '/app/subscribe'
     | '/app/upgrade'
     | '/admin/client-preview/$clientId'
     | '/admin/clients/$clientId'
@@ -976,6 +987,7 @@ export interface FileRouteTypes {
     | '/_platform/app/profile'
     | '/_platform/app/progress'
     | '/_platform/app/studio'
+    | '/_platform/app/subscribe'
     | '/_platform/app/upgrade'
     | '/admin/client-preview/$clientId'
     | '/admin/clients/$clientId'
@@ -1426,6 +1438,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformAppUpgradeRouteImport
       parentRoute: typeof PlatformRouteRoute
     }
+    '/_platform/app/subscribe': {
+      id: '/_platform/app/subscribe'
+      path: '/app/subscribe'
+      fullPath: '/app/subscribe'
+      preLoaderRoute: typeof PlatformAppSubscribeRouteImport
+      parentRoute: typeof PlatformRouteRoute
+    }
     '/_platform/app/studio': {
       id: '/_platform/app/studio'
       path: '/app/studio'
@@ -1648,6 +1667,7 @@ interface PlatformRouteRouteChildren {
   PlatformAppProfileRoute: typeof PlatformAppProfileRoute
   PlatformAppProgressRoute: typeof PlatformAppProgressRoute
   PlatformAppStudioRoute: typeof PlatformAppStudioRoute
+  PlatformAppSubscribeRoute: typeof PlatformAppSubscribeRoute
   PlatformAppUpgradeRoute: typeof PlatformAppUpgradeRoute
   PlatformAppIndexRoute: typeof PlatformAppIndexRoute
   PlatformAppExercisesExerciseIdRoute: typeof PlatformAppExercisesExerciseIdRoute
@@ -1674,6 +1694,7 @@ const PlatformRouteRouteChildren: PlatformRouteRouteChildren = {
   PlatformAppProfileRoute: PlatformAppProfileRoute,
   PlatformAppProgressRoute: PlatformAppProgressRoute,
   PlatformAppStudioRoute: PlatformAppStudioRoute,
+  PlatformAppSubscribeRoute: PlatformAppSubscribeRoute,
   PlatformAppUpgradeRoute: PlatformAppUpgradeRoute,
   PlatformAppIndexRoute: PlatformAppIndexRoute,
   PlatformAppExercisesExerciseIdRoute: PlatformAppExercisesExerciseIdRoute,

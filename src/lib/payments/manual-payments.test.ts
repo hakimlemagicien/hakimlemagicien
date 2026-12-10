@@ -44,7 +44,7 @@ assert.equal(journeyProgress("rejected"), -1);
 assert.equal(isOpenPaymentRequest({ displayStatus: "under_review" }), true);
 assert.equal(isOpenPaymentRequest({ displayStatus: "activated" }), false);
 
-// WhatsApp message carries name, plan, term, amount and reference
+// WhatsApp message (owner wording 2026-12-10) carries plan, term, amount and reference
 const msg = buildWhatsAppPaymentMessage({
   name: "سارة",
   tier: "premium",
@@ -52,7 +52,8 @@ const msg = buildWhatsAppPaymentMessage({
   amount: 147,
   reference: "MF-261208-AB12C",
 });
-for (const part of ["سارة", "PRO", "3 أشهر", "$147", "MF-261208-AB12C"]) assert.ok(msg.includes(part), part);
+for (const part of ["MAAKFIT PRO", "3 أشهر", "$147", "MF-261208-AB12C", "أرغب في إتمام عملية الدفع"]) assert.ok(msg.includes(part), part);
+assert.ok(buildWhatsAppPaymentMessage({ template: "{name}", name: "سارة", tier: "premium", termMonths: 3, amount: 1, reference: "R" }) === "سارة");
 assert.equal(
   buildWhatsAppPaymentMessage({ template: "{reference} / {unknown}", tier: "vip", termMonths: 6, amount: 1, reference: "R" }),
   "R / {unknown}",

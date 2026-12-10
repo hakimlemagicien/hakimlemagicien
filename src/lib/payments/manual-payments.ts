@@ -27,7 +27,8 @@ export type PaymentRequestDisplayStatus =
   | "activated"
   | "rejected"
   | "cancelled"
-  | "refunded";
+  | "refunded"
+  | "expired";
 
 export type CheckoutPaymentMethod = {
   key: PaymentMethodKey;
@@ -69,6 +70,8 @@ export type PaymentRequest = {
   regularAmount: number | null;
   currency: string;
   welcomeOffer: boolean;
+  discountAmount: number | null;
+  promoCode: string | null;
   methodKey: PaymentMethodKey;
   status: string;
   displayStatus: PaymentRequestDisplayStatus;
@@ -82,6 +85,8 @@ export type PaymentRequest = {
   paidAt: string | null;
   cancelledAt: string | null;
   refundedAt: string | null;
+  membershipStartsAt: string | null;
+  membershipEndsAt: string | null;
 };
 
 export const COMING_SOON_NOTE_DEFAULT =
@@ -126,6 +131,7 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentRequestDisplayStatus, string> 
   rejected: "تم رفض الطلب",
   cancelled: "تم إلغاء الطلب",
   refunded: "تم الاسترداد",
+  expired: "عضوية منتهية",
 };
 
 export type StatusTone = "warning" | "info" | "success" | "danger" | "neutral";
@@ -138,6 +144,7 @@ export const PAYMENT_STATUS_TONE: Record<PaymentRequestDisplayStatus, StatusTone
   rejected: "danger",
   cancelled: "neutral",
   refunded: "neutral",
+  expired: "neutral",
 };
 
 export function paymentStatusLabel(status: string | null | undefined): string {
@@ -186,7 +193,7 @@ export function paymentMethodLabel(key: string | null | undefined): string {
 }
 
 export const DEFAULT_WHATSAPP_TEMPLATE =
-  "مرحباً، أريد إتمام اشتراكي في MAAKFIT.\nالاسم: {name}\nالعضوية: {plan}\nالمدة: {term}\nالمبلغ: {amount}\nالرقم المرجعي: {reference}";
+  "مرحباً، أرغب في الاشتراك في عضوية MAAKFIT {plan}.\n\nمدة الاشتراك: {term}\nالمبلغ المستحق: {amount}\nالرقم المرجعي: {reference}\n\nأرغب في إتمام عملية الدفع.";
 
 export type WhatsAppMessageInput = {
   template?: string | null;
@@ -315,6 +322,8 @@ export function mapPaymentRequest(raw: RawRecord): PaymentRequest {
     regularAmount: num(raw.regular_amount),
     currency: str(raw.currency) ?? "USD",
     welcomeOffer: Boolean(raw.welcome_offer),
+    discountAmount: num(raw.discount_amount),
+    promoCode: str(raw.promo_code),
     methodKey: String(raw.method_key ?? ""),
     status: String(raw.status ?? ""),
     displayStatus: (raw.display_status as PaymentRequestDisplayStatus) ?? "awaiting_payment",
@@ -328,6 +337,8 @@ export function mapPaymentRequest(raw: RawRecord): PaymentRequest {
     paidAt: str(raw.paid_at),
     cancelledAt: str(raw.cancelled_at),
     refundedAt: str(raw.refunded_at),
+    membershipStartsAt: str(raw.membership_starts_at),
+    membershipEndsAt: str(raw.membership_ends_at),
   };
 }
 

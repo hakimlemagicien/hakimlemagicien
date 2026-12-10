@@ -302,7 +302,7 @@ export function PaymentRequestCard({
             className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-[Tajawal] text-[14px] font-bold text-white disabled:opacity-40"
           >
             {busy === "upload" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {busy === "upload" ? "جاري الإرسال…" : "إرسال للمراجعة"}
+            {busy === "upload" ? "جاري الإرسال…" : "تم التحويل — إرسال للتأكيد"}
           </button>
         </div>
       ) : null}
