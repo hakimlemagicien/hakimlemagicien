@@ -18,6 +18,7 @@ import {
   Ticket,
   UserCheck,
   Utensils,
+  X,
 } from "lucide-react";
 import { PROFILE_TRAINING_KEY } from "@/hooks/useProfileExperience";
 import { useWorkoutIdentity } from "@/hooks/useWorkoutIdentity";
@@ -151,10 +152,12 @@ export function ProPaywall({
       dir="rtl"
       className={cn(
         "relative flex flex-col overflow-hidden bg-white",
-        variant === "sheet" ? "max-h-[96dvh] rounded-t-[28px]" : "min-h-[100dvh]",
+        variant === "sheet"
+          ? "max-h-[96dvh] rounded-t-[28px]"
+          : "fixed inset-0 z-30 mx-auto max-w-[var(--platform-frame-w,430px)]",
       )}
     >
-      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[120px] pt-2.5">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[108px] pt-2.5">
         {variant === "sheet" ? (
           <button
             type="button"
@@ -162,7 +165,16 @@ export function ProPaywall({
             onClick={onClose}
             className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-[#E3E1DD]"
           />
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            aria-label="رجوع"
+            onClick={() => window.history.back()}
+            className="absolute left-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-[#F1EFEB] text-[#141414]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
 
         {/* Brand: [PRO] MAAKFIT, centred */}
         <header className="text-center">

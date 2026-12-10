@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import appLogo from "@/assets/app-logo.webp";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
-import { PaymentRequestCard } from "@/components/payments/PaymentRequestCard";
+import { SubscriptionPayStep } from "@/components/payments/SubscriptionPayStep";
 import { PROFILE_DETAILS_KEY } from "@/hooks/useProfileExperience";
 import { useWorkoutIdentity } from "@/hooks/useWorkoutIdentity";
 import { fetchMyProfileDetails } from "@/lib/platform/profile-api";
@@ -235,74 +235,13 @@ export function SubscriptionCheckout({
 
   // ───────── Payment / status of the open request ─────────
   if (view === "pay" && openRequest) {
-    const underReview = openRequest.displayStatus === "under_review";
     return (
-      <div className="px-4 pb-10">
-        <TopBar
-          title={underReview ? "حالة طلبك" : "إتمام الدفع"}
-          step={underReview ? 2 : 1}
-          onBack={back}
-        />
-        {underReview ? (
-          <div className="mt-3 rounded-2xl bg-primary/[0.08] p-4 text-center">
-            <motion.span
-              className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary/15 text-primary"
-              animate={{ scale: [1, 1.08, 1] }}
-              transition={{ duration: 1.8, repeat: Infinity }}
-            >
-              <LoaderCircle className="h-6 w-6 animate-spin" />
-            </motion.span>
-            <p className="mt-2 text-[15px] font-black text-foreground">
-              تم استلام طلبك، وجارٍ التحقق من عملية الدفع
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              نفعّل عضويتك فور تأكيد وصول المبلغ، وتصلك رسالة داخل التطبيق.
-            </p>
-          </div>
-        ) : null}
-        <div className="mt-3">
-          <PaymentRequestCard
-            request={openRequest}
-            bankAccounts={banks}
-            whatsappMethod={(config.data?.methods ?? []).find((m) => m.key === "whatsapp") ?? null}
-            instructions={
-              (config.data?.methods ?? []).find((m) => m.key === openRequest.methodKey)
-                ?.instructionsAr
-            }
-            clientName={profile.data?.fullName}
-            onChanged={(next: PaymentRequest) => {
-              if (
-                next.displayStatus === "under_review" &&
-                openRequest.displayStatus !== "under_review"
-              ) {
-                trackSubscriptionEvent(
-                  next.methodKey === "whatsapp" ? "whatsapp_opened" : "proof_submitted",
-                  {
-                    termMonths: next.termMonths,
-                    methodKey: next.methodKey,
-                  },
-                );
-              }
-            }}
-          />
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <a
-            href={SITE_WHATSAPP_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="flex h-11 items-center justify-center rounded-2xl border border-border/70 bg-card text-[12px] font-bold text-foreground"
-          >
-            تواصل مع الدعم
-          </a>
-          <Link
-            to="/app"
-            className="flex h-11 items-center justify-center rounded-2xl bg-foreground text-[12px] font-black text-background"
-          >
-            العودة إلى التطبيق
-          </Link>
-        </div>
-      </div>
+      <SubscriptionPayStep
+        request={openRequest}
+        banks={banks}
+        whatsappMethod={(config.data?.methods ?? []).find((m) => m.key === "whatsapp") ?? null}
+        clientName={profile.data?.fullName}
+      />
     );
   }
 
@@ -512,7 +451,7 @@ export function SubscriptionCheckout({
 
 function SuccessView({ request }: { request: PaymentRequest }) {
   return (
-    <div className="flex min-h-[90dvh] flex-col items-center px-5 pb-10 pt-10 text-center">
+    <div className="fixed inset-0 z-30 mx-auto flex max-w-[var(--platform-frame-w,430px)] flex-col items-center justify-center overflow-y-auto bg-white px-5 py-8 text-center">
       <motion.span
         className="grid h-20 w-20 place-items-center rounded-full bg-primary text-white shadow-[0_18px_40px_-14px_rgba(238,118,32,0.8)]"
         initial={{ scale: 0.4, opacity: 0 }}
