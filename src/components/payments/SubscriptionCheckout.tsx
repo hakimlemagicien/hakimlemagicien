@@ -54,7 +54,7 @@ function Steps({ current }: { current: 0 | 1 | 2 }) {
   // Owner mockup: «اختيار المدة < الدفع < تأكيد الاشتراك», read left to right.
   return (
     <ol
-      className="mt-4 flex items-center justify-center gap-3 text-[14px]"
+      className="mt-2 flex items-center justify-center gap-3 text-[13px]"
       dir="ltr"
       aria-label="مراحل الاشتراك"
     >
@@ -78,7 +78,7 @@ function Steps({ current }: { current: 0 | 1 | 2 }) {
 
 function TopBar({ title, step, onBack }: { title: string; step: 0 | 1 | 2; onBack: () => void }) {
   return (
-    <header className="sticky top-0 z-10 -mx-4 bg-white px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+    <header className="sticky top-0 z-10 -mx-4 bg-white px-5 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))]">
       <div className="flex items-center gap-3" dir="ltr">
         <button
           type="button"
@@ -88,7 +88,7 @@ function TopBar({ title, step, onBack }: { title: string; step: 0 | 1 | 2; onBac
         >
           <ArrowRight className="h-6 w-6" strokeWidth={2.2} />
         </button>
-        <h1 className="text-[23px] font-bold text-[#141414]">{title}</h1>
+        <h1 className="text-[21px] font-bold text-[#141414]">{title}</h1>
         <Lock className="ms-auto h-5 w-5 text-[#5F5B57]" aria-label="دفع آمن" />
       </div>
       <Steps current={step} />
@@ -332,31 +332,31 @@ export function SubscriptionCheckout({
         : "متابعة";
 
   return (
-    <div className="relative min-h-[100dvh] bg-white px-4 pb-[110px]">
+    <div className="fixed inset-0 z-30 mx-auto max-w-[var(--platform-frame-w,430px)] overflow-y-auto bg-white px-4 pb-[88px]">
       <TopBar title="إتمام الاشتراك" step={1} onBack={back} />
 
-      <section className="mt-2 rounded-[22px] bg-[#F6F4F0] px-5 py-5" dir="ltr">
+      <section className="mt-1 rounded-[22px] bg-[#F6F4F0] px-4 py-4" dir="ltr">
         <div className="flex items-center gap-4">
-          <span className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[18px] bg-[#1A1A1A]">
-            <Crown className="h-9 w-9 text-[#E9792F]" strokeWidth={1.8} />
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#1A1A1A]">
+            <Crown className="h-8 w-8 text-[#E9792F]" strokeWidth={1.8} />
           </span>
           <div className="min-w-0 text-left">
             <p className="flex items-center gap-2.5">
-              <span className="text-[24px] font-bold leading-none text-[#141414]">MAAKFIT</span>
-              <span className="rounded-[9px] bg-[#E9792F] px-2.5 py-1 text-[18px] font-semibold leading-none text-white">
+              <span className="text-[21px] font-bold leading-none text-[#141414]">MAAKFIT</span>
+              <span className="rounded-[8px] bg-[#E9792F] px-2 py-0.5 text-[16px] font-semibold leading-none text-white">
                 {paywall.data?.displayName ?? "PRO"}
               </span>
             </p>
-            <p className="mt-2 text-[15px] text-[#1F1F1F]" dir="rtl">
+            <p className="mt-1.5 text-[14px] text-[#1F1F1F]" dir="rtl">
               اشتراك لمدة {termTitle(term)}
             </p>
-            <p className="mt-1 text-[14px] text-[#6E6A66]" dir="rtl">
+            <p className="mt-0.5 text-[13px] text-[#6E6A66]" dir="rtl">
               الوصول الكامل لجميع المميزات
             </p>
           </div>
         </div>
-        <div className="my-4 h-px bg-[#DCD9D4]" />
-        <dl className="space-y-4 text-[15px]">
+        <div className="my-3.5 h-px bg-[#DCD9D4]" />
+        <dl className="space-y-3 text-[15px]">
           <div className="flex items-center justify-between">
             <dt className="text-[#1F1F1F]">سعر الاشتراك</dt>
             <dd className="font-semibold text-[#141414] tabular-nums">
@@ -372,23 +372,23 @@ export function SubscriptionCheckout({
             </dd>
           </div>
         </dl>
-        <div className="my-4 h-px bg-[#DCD9D4]" />
+        <div className="my-3.5 h-px bg-[#DCD9D4]" />
         <div className="flex items-center justify-between">
-          <span className="text-[19px] font-bold text-[#141414]">الإجمالي المستحق</span>
-          <span className="text-[30px] font-bold text-[#E9792F] tabular-nums">
+          <span className="text-[17px] font-bold text-[#141414]">الإجمالي المستحق</span>
+          <span className="text-[28px] font-bold leading-none text-[#E9792F] tabular-nums">
             {formatMoney(quote.finalAmount, quote.currency)}
           </span>
         </div>
       </section>
 
-      <section className="mt-6">
-        <h2 className="mb-4 text-left text-[19px] font-bold text-[#141414]">اختر طريقة الدفع</h2>
+      <section className="mt-5">
+        <h2 className="mb-3 text-left text-[18px] font-bold text-[#141414]">اختر طريقة الدفع</h2>
         {methods.length === 0 ? (
           <p className="rounded-2xl bg-[#F6F4F0] px-3 py-4 text-center text-[13px] text-[#6E6A66]">
             لا توجد وسيلة دفع متاحة حالياً.
           </p>
         ) : (
-          <div className="space-y-4" role="radiogroup" aria-label="طريقة الدفع">
+          <div className="space-y-3" role="radiogroup" aria-label="طريقة الدفع">
             {methods.map((method) => {
               const active = method.key === methodKey;
               const isWa = method.key === "whatsapp";
@@ -407,22 +407,22 @@ export function SubscriptionCheckout({
                     });
                   }}
                   className={cn(
-                    "flex w-full items-center gap-4 rounded-[20px] px-5 py-4 transition-colors",
+                    "flex w-full items-center gap-3.5 rounded-[18px] px-4 py-3.5 transition-colors",
                     active
                       ? "border-2 border-[#E9792F] bg-[#FCF3EA]"
                       : "border-[1.5px] border-[#E6E3DE] bg-white",
                   )}
                 >
                   {isWa ? (
-                    <MessageCircle className="h-7 w-7 shrink-0 text-[#2E9E4F]" strokeWidth={2} />
+                    <MessageCircle className="h-6 w-6 shrink-0 text-[#2E9E4F]" strokeWidth={2} />
                   ) : (
-                    <Landmark className="h-7 w-7 shrink-0 text-[#E9792F]" strokeWidth={2} />
+                    <Landmark className="h-6 w-6 shrink-0 text-[#E9792F]" strokeWidth={2} />
                   )}
                   <span className="flex flex-col items-start" dir="rtl">
-                    <span className="text-[18px] font-bold text-[#141414]">
+                    <span className="text-[16px] font-bold text-[#141414]">
                       {isWa ? "الدفع عبر واتساب" : "التحويل البنكي"}
                     </span>
-                    <span className="mt-0.5 text-[14px] text-[#6E6A66]">
+                    <span className="text-[13px] text-[#6E6A66]">
                       {isWa ? "التواصل لإتمام عملية الدفع" : "الدفع مباشرة عبر حسابك البنكي"}
                     </span>
                   </span>
@@ -447,24 +447,24 @@ export function SubscriptionCheckout({
       </section>
 
       {futureMethods.length ? (
-        <div className="mt-4 rounded-[20px] border-[1.5px] border-[#E6E3DE] bg-white px-5 py-4">
-          <p className="text-left text-[14px] text-[#5F5B57]">وسائل الدفع الإلكترونية المستقبلية</p>
-          <div className="mt-3 flex items-center justify-center gap-6 text-[#6E6A66]" dir="ltr">
-            <span className="text-[22px] font-medium">G Pay</span>
-            <span className="flex items-center gap-0.5 text-[22px] font-medium">
+        <div className="mt-3 rounded-[18px] border-[1.5px] border-[#E6E3DE] bg-white px-4 py-3.5">
+          <p className="text-left text-[13px] text-[#5F5B57]">وسائل الدفع الإلكترونية المستقبلية</p>
+          <div className="mt-2.5 flex items-center justify-center gap-5 text-[#6E6A66]" dir="ltr">
+            <span className="text-[18px] font-medium">G Pay</span>
+            <span className="flex items-center gap-0.5 text-[18px] font-medium">
               <span aria-hidden>{"\uF8FF"}</span>Pay
             </span>
-            <span className="relative h-8 w-14" aria-label="Mastercard">
-              <span className="absolute left-0 top-0 h-8 w-8 rounded-full bg-[#8E8A86]" />
-              <span className="absolute right-0 top-0 h-8 w-8 rounded-full bg-[#D3D0CC]" />
+            <span className="relative h-7 w-12" aria-label="Mastercard">
+              <span className="absolute left-0 top-0 h-7 w-7 rounded-full bg-[#8E8A86]" />
+              <span className="absolute right-0 top-0 h-7 w-7 rounded-full bg-[#D3D0CC]" />
             </span>
-            <span className="text-[24px] font-extrabold italic tracking-tight">VISA</span>
+            <span className="text-[20px] font-extrabold italic tracking-tight">VISA</span>
           </div>
         </div>
       ) : null}
 
-      <p className="mt-5 flex items-center gap-2 text-[14px] text-[#3D3A37]" dir="ltr">
-        <ShieldCheck className="h-6 w-6 shrink-0 text-[#5F5B57]" />
+      <p className="mt-4 flex items-center gap-2 text-[12px] text-[#3D3A37]" dir="ltr">
+        <ShieldCheck className="h-5 w-5 shrink-0 text-[#5F5B57]" />
         <span dir="rtl">
           بالمتابعة، فإنك توافق على{" "}
           <Link to="/terms" className="text-[#3D3A37]">
@@ -492,13 +492,13 @@ export function SubscriptionCheckout({
         ) : null}
       </AnimatePresence>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[var(--platform-frame-w,430px)] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-2">
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[var(--platform-frame-w,430px)] bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2">
         <button
           type="button"
           disabled={busy || !methodKey || (methodKey === "bank_transfer" && banks.length === 0)}
           onClick={() => void start()}
           className={cn(
-            "flex h-[60px] w-full items-center justify-center gap-2 rounded-[18px] text-[20px] font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-50",
+            "flex h-14 w-full items-center justify-center gap-2 rounded-[16px] text-[18px] font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-50",
             methodKey === "whatsapp" ? "bg-[#25D366]" : "bg-[#E9792F]",
           )}
         >
