@@ -41,12 +41,11 @@ ALTER TABLE public.payments
 CREATE UNIQUE INDEX IF NOT EXISTS promo_code_redemptions_reference_unique
   ON public.promo_code_redemptions (checkout_reference) WHERE checkout_reference IS NOT NULL;
 
--- Former hard-coded welcome offer, now editable in «الأسعار والعروض» (same amounts as before).
+-- Former hard-coded welcome offer, now editable in «الأسعار والعروض». PRO has none: its launch
+-- prices ($95 / $160) are already below the old PRO welcome amounts.
 INSERT INTO public.product_promotions (name, plan, term_months, promotional_price, starts_at, ends_at, status, audience, published_at)
 SELECT v.name, v.plan, v.term, v.price, now(), '2030-12-31 23:59:59+00', 'active', 'new_signup_48h', now()
 FROM (VALUES
-  ('عرض الترحيب 48 ساعة — PRO 3 أشهر', 'premium', 3, 117::NUMERIC),
-  ('عرض الترحيب 48 ساعة — PRO 6 أشهر', 'premium', 6, 199::NUMERIC),
   ('عرض الترحيب 48 ساعة — BASIC 3 أشهر', 'essential', 3, 69::NUMERIC),
   ('عرض الترحيب 48 ساعة — BASIC 6 أشهر', 'essential', 6, 119::NUMERIC)
 ) AS v(name, plan, term, price)
@@ -1103,7 +1102,28 @@ BEGIN
 END;
 $$;
 
--- PRO monthly price approved by the owner on 2026-12-10: $49 (3 months $147, 6 months $249).
-INSERT INTO public.product_prices (plan, term_months, currency, amount, status, version, published_at)
-SELECT 'premium', 1, 'USD', 49, 'published', 1, now()
-WHERE NOT EXISTS (SELECT 1 FROM public.product_prices WHERE plan = 'premium' AND term_months = 1 AND status = 'published');
+-- PRO launch prices approved by the owner on 2026-12-10: 1 month $49, 3 months $95, 6 months $160.
+-- A changed price is a new published version; the previous one is archived (history kept).
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES (1, 49::NUMERIC), (3, 95::NUMERIC), (6, 160::NUMERIC)) AS v(term, amount) LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM public.product_prices
+      WHERE plan = 'premium' AND term_months = r.term AND status = 'published' AND amount = r.amount
+    ) THEN
+      UPDATE public.product_prices SET status = 'archived', updated_at = now()
+      WHERE plan = 'premium' AND term_months = r.term AND status = 'published';
+      INSERT INTO public.product_prices (plan, term_months, currency, amount, status, version, published_at)
+      SELECT 'premium', r.term, 'USD', r.amount, 'published',
+        COALESCE((SELECT max(version) FROM public.product_prices WHERE plan = 'premium' AND term_months = r.term), 0) + 1,
+        now();
+    END IF;
+  END LOOP;
+END;
+$$;
+
+-- Any PRO welcome offer is above the new prices: end it so the admin list stays clear.
+UPDATE public.product_promotions SET status = 'ended', updated_at = now()
+WHERE plan = 'premium' AND audience = 'new_signup_48h' AND status = 'active';

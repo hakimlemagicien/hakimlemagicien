@@ -286,9 +286,9 @@ export function ProPaywall({
                     const note = option.bestValue
                       ? "أفضل قيمة"
                       : option.recommended
-                        ? "موصى به"
+                        ? "الاشتراك الرئيسي"
                         : option.termMonths === 1
-                          ? "اشتراك شهري"
+                          ? "اشتراك مرن"
                           : null;
                     const accent = option.bestValue || option.recommended;
                     return (
