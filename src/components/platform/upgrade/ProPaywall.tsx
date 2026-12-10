@@ -176,21 +176,13 @@ export function ProPaywall({
           </button>
         )}
 
-        {/* Brand: «MAAKFIT PRO», read left to right; PRO carries the orange glow. */}
+        {/* Brand: «MAAKFIT [PRO]», read left to right; PRO in the orange badge. */}
         <header className="text-center">
           <p className="flex items-center justify-center gap-2" dir="ltr">
             <span className="text-[30px] font-black leading-none tracking-wide text-[#141414]">
               MAAKFIT
             </span>
-            <span
-              className="relative text-[30px] font-black leading-none tracking-wide text-transparent"
-              style={{
-                backgroundImage: "linear-gradient(100deg, #F7A23F 0%, #E9792F 45%, #D45A12 100%)",
-                WebkitBackgroundClip: "text",
-                backgroundClip: "text",
-                filter: "drop-shadow(0 4px 12px rgba(233,121,47,0.45))",
-              }}
-            >
+            <span className="rounded-[10px] bg-[#E9792F] px-2.5 py-1 text-[22px] font-bold leading-none text-white shadow-[0_6px_16px_-6px_rgba(233,121,47,0.7)]">
               {data?.displayName ?? "PRO"}
             </span>
           </p>
