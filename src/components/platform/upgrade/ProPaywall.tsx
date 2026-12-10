@@ -35,6 +35,7 @@ import {
   type SubscriptionTermMonths,
 } from "@/lib/payments/subscription-api";
 import { cn } from "@/lib/utils";
+import { MaakfitProMark } from "./MaakfitProMark";
 import { buildJourneyCard, type JourneyCard } from "./paywall-persona";
 
 const TOP_ICONS: Record<string, ComponentType<{ className?: string }>> = {
@@ -178,14 +179,7 @@ export function ProPaywall({
 
         {/* Brand: «MAAKFIT [PRO]», read left to right; PRO in the orange badge. */}
         <header className="text-center">
-          <p className="flex items-center justify-center gap-2" dir="ltr">
-            <span className="text-[30px] font-black leading-none tracking-wide text-[#141414]">
-              MAAKFIT
-            </span>
-            <span className="rounded-[10px] bg-[#E9792F] px-2.5 py-1 text-[22px] font-bold leading-none text-white shadow-[0_6px_16px_-6px_rgba(233,121,47,0.7)]">
-              {data?.displayName ?? "PRO"}
-            </span>
-          </p>
+          <MaakfitProMark label={data?.displayName ?? "PRO"} size="lg" />
           <p className="mt-2.5 text-[14px] font-medium text-[#1F1F1F]">
             {reason?.trim() && reason.length <= 42
               ? reason

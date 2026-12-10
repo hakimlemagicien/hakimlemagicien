@@ -22,6 +22,7 @@ import {
 import { formatMoney, termTitle, trackSubscriptionEvent } from "@/lib/payments/subscription-api";
 import { SITE_WHATSAPP_URL } from "@/lib/site-legal";
 import { cn } from "@/lib/utils";
+import { MaakfitProMark } from "@/components/platform/upgrade/MaakfitProMark";
 
 const LAYER =
   "fixed inset-0 z-30 mx-auto flex max-w-[var(--platform-frame-w,430px)] flex-col overflow-y-auto bg-white px-4";
@@ -73,10 +74,10 @@ function AmountCard({ request }: { request: PaymentRequest }) {
           {formatMoney(request.amount, request.currency)}
         </span>
         <span className="text-right" dir="rtl">
-          <span className="block text-[15px] font-bold text-[#141414]">
-            MAAKFIT PRO · {termTitle(request.termMonths)}
+          <MaakfitProMark size="md" />
+          <span className="mt-1 block text-[12px] text-[#6E6A66]">
+            اشتراك لمدة {termTitle(request.termMonths)} · المبلغ المطلوب
           </span>
-          <span className="block text-[12px] text-[#6E6A66]">المبلغ المطلوب</span>
         </span>
       </div>
       <div className="mt-2 border-t border-[#DCD9D4] pt-1">

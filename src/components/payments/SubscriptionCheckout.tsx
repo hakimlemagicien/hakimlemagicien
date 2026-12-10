@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import appLogo from "@/assets/app-logo.webp";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import { MaakfitProMark } from "@/components/platform/upgrade/MaakfitProMark";
 import { SubscriptionPayStep } from "@/components/payments/SubscriptionPayStep";
 import { PROFILE_DETAILS_KEY } from "@/hooks/useProfileExperience";
 import { useWorkoutIdentity } from "@/hooks/useWorkoutIdentity";
@@ -280,12 +281,7 @@ export function SubscriptionCheckout({
             <Crown className="h-8 w-8 text-[#E9792F]" strokeWidth={1.8} />
           </span>
           <div className="min-w-0 text-left">
-            <p className="flex items-center gap-2.5">
-              <span className="text-[21px] font-bold leading-none text-[#141414]">MAAKFIT</span>
-              <span className="rounded-[8px] bg-[#E9792F] px-2 py-0.5 text-[16px] font-semibold leading-none text-white">
-                {paywall.data?.displayName ?? "PRO"}
-              </span>
-            </p>
+            <MaakfitProMark label={paywall.data?.displayName ?? "PRO"} size="md" />
             <p className="mt-1.5 text-[14px] text-[#1F1F1F]" dir="rtl">
               اشتراك لمدة {termTitle(term)}
             </p>
