@@ -160,7 +160,7 @@ assert(
 );
 assert(!/Stripe|Paddle/.test(publicPolicyText), "no unselected payment provider named");
 assert(
-  /FREE/.test(publicPolicyText) && /PLUS/.test(publicPolicyText) && /PRO/.test(publicPolicyText),
+  /FREE/.test(publicPolicyText) && /PRO/.test(publicPolicyText) && !/PLUS/.test(publicPolicyText),
   "current public plans are disclosed",
 );
 assert(

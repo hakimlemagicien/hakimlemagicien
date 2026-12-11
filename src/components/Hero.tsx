@@ -123,7 +123,7 @@ export function Hero() {
               <HeroQuizCTA />
               <div className="inline-flex items-center gap-2 text-[11px] font-bold text-[#64748B] sm:text-[12px]">
                 <ShieldCheck className="h-4 w-4 text-[#22A95D]" />
-                ابدأ بـ FREE ثم اختر PLUS أو PRO
+                ابدأ مجاناً ثم فعّل عضوية PRO
               </div>
             </div>
           </div>

@@ -67,7 +67,7 @@ export function SupportHub() {
       <section className="rounded-3xl border border-border bg-card p-4">
         <h2 className="text-sm font-black text-foreground">دعم الحساب والفوترة والخصوصية</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          متاح لكل الباقات بما فيها FREE وPLUS. ليست قناة طوارئ طبية وليست دردشة كوتش.
+          متاح لكل الأعضاء بما فيهم FREE. ليست قناة طوارئ طبية وليست دردشة كوتش.
         </p>
         <Link
           to="/contact"

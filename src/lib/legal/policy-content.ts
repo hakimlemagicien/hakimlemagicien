@@ -62,9 +62,8 @@ const AR: Record<PolicyKind, LegalDocument> = {
         title: "4. الباقات والاشتراك",
         body: [
           "FREE تمنح وصولاً محدوداً: يظهر البرنامج التدريبي المخصص في حالة مقفلة، وتتاح وجبة فطور حقيقية واحدة بينما تبقى بقية الوجبات مقفلة وفق المنتج الحالي.",
-          "الباقات المدفوعة الحالية هي PLUS وPRO لفترات 3 أشهر أو 6 أشهر وفق ما يظهر عند الشراء.",
-          "PLUS يفتح برنامج التدريب والتغذية الرقمي والمزايا المدفوعة الموضحة في صفحة الشراء.",
-          "PRO يشمل مزايا PLUS إضافةً إلى المزايا الرقمية الإضافية المعروضة صراحةً في صفحة الشراء.",
+          "العضوية المدفوعة الحالية هي PRO، لمدة شهر واحد أو 3 أشهر أو 6 أشهر وفق ما يظهر عند الشراء.",
+          "PRO يفتح برنامج التدريب والتغذية الرقمي وبقية المزايا المدفوعة المعروضة صراحةً في صفحة الشراء.",
           "البرنامج رقمي ويمكن أن يتطور وفق تقدمك وأهدافك والإصابات المبلّغ عنها وسجلاتك ومنطق التطبيق.",
         ],
       },
@@ -320,9 +319,8 @@ const EN: Record<PolicyKind, LegalDocument> = {
         title: "4. Plans and subscription",
         body: [
           "FREE provides limited access: the personalized training structure is shown locked, and one real breakfast is available while the remaining meals stay locked under the current product.",
-          "The current paid plans are PLUS and PRO for the periods shown at purchase, currently 3 or 6 months.",
-          "PLUS unlocks the digital training and nutrition program and the paid features shown on the purchase page.",
-          "PRO includes PLUS features together with the additional digital features expressly shown on the purchase page.",
+          "The current paid membership is PRO, for 1, 3 or 6 months as shown at purchase.",
+          "PRO unlocks the digital training and nutrition program and the other paid features expressly shown on the purchase page.",
           "Your digital program can evolve with your progress, goals, reported injuries, logs, and the app's rules.",
         ],
       },

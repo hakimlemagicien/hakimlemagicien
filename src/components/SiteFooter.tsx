@@ -96,7 +96,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
               حساب واحد.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2 md:justify-start">
-              {["FREE", "PLUS", "PRO"].map((plan) => (
+              {["FREE", "PRO"].map((plan) => (
                 <span
                   key={plan}
                   className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[10px] font-extrabold text-white/80"
