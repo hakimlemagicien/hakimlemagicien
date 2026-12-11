@@ -255,8 +255,28 @@
 .cc-ci-refresh__ok { color: #15803d; }
 .cc-ci-refresh__err { color: #b42318; }
 
-/* Header: info button highlighted */
+/* Header: info button highlighted; 5 actions fit on a phone with wrapped labels */
+.cc-shell .cc-focus-profile__actions > *,
+.cc-focus-profile__actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 2px;
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 10px;
+}
+.cc-focus-profile__actions > * span { display: block; max-width: 100%; overflow-wrap: anywhere; }
 .cc-focus-profile__actions .is-info { background: rgba(242, 107, 29, 0.22); color: #ffd2b5; }
+.cc-ci-refresh__warn {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.cc-ci-refresh__warn b { color: #b45309; }
 
 /* ---------- Activity timeline (client page) ---------- */
 .cc-ci-timeline { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -311,33 +331,37 @@
   cursor: pointer;
 }
 .cc-ci-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.cc-ci-switch__track {
   position: relative;
   flex-shrink: 0;
   width: 46px;
   height: 28px;
-  margin: 0;
   border-radius: 99px;
   background: #ddd0c0;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
   transition: background-color 0.2s ease;
 }
-.cc-ci-switch input::after {
+.cc-ci-switch__track::after {
   position: absolute;
   top: 3px;
-  inset-inline-start: 3px;
+  right: 3px;
   width: 22px;
   height: 22px;
   border-radius: 99px;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   content: "";
-  transition: inset-inline-start 0.2s ease;
+  transition: right 0.2s ease;
 }
-.cc-ci-switch input:checked { background: #f26b1d; }
-.cc-ci-switch input:checked::after { inset-inline-start: 21px; }
-.cc-ci-switch input:focus-visible { outline: 2px solid #f26b1d; outline-offset: 2px; }
+.cc-ci-switch input:checked + .cc-ci-switch__track { background: #f26b1d; }
+.cc-ci-switch input:checked + .cc-ci-switch__track::after { right: 21px; }
+.cc-ci-switch input:focus-visible + .cc-ci-switch__track { outline: 2px solid #f26b1d; outline-offset: 2px; }
+.cc-ci-switch { position: relative; }
 
 .cc-ci-note { display: grid; gap: 8px; }
 .cc-ci-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }

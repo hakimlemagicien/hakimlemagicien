@@ -286,6 +286,7 @@ function AdminClient360Page() {
                   checked={includeArchived}
                   onChange={(event) => setIncludeArchived(event.target.checked)}
                 />
+                <span className="cc-ci-switch__track" aria-hidden />
               </label>
               {notesLoading ? <AdminSkeletonRows rows={3} /> : null}
               {!notesLoading && notes && notes.length === 0 ? (

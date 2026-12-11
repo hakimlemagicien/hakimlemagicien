@@ -142,4 +142,9 @@ assert(!page.includes("authorId.slice"), "no short author ids in notes");
 const header = readFileSync(join(root, "src/components/admin/Client360Header.tsx"), "utf8");
 assert(header.includes("معلومات العميل") && header.includes("<ClientInfoSheet"), "header opens the info sheet");
 
+const refresh = readFileSync(join(root, "src/components/admin/ClientProgramRefreshCard.tsx"), "utf8");
+assert(refresh.includes('reason_code === "EXACT_SAFE_MATCH"'), "only an exact match is applied in one press");
+assert(refresh.includes("عيّن هذا البرنامج") && refresh.includes("إبقاء الحالي"), "non-exact match asks the coach first");
+assert(!refresh.includes("useEffect"), "refresh never runs on its own");
+
 console.log("client-intake.test.ts: all passed");

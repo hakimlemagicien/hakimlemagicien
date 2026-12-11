@@ -233,7 +233,11 @@ export function buildClientInfoSections(input: {
         ),
         row(
           "أيام التدريب",
-          values.trainingDaysPerWeek != null ? `${values.trainingDaysPerWeek} أيام في الأسبوع` : null,
+          values.trainingDaysPerWeek == null
+            ? null
+            : values.trainingDaysPerWeek === 2
+              ? "يومان في الأسبوع"
+              : `${values.trainingDaysPerWeek} أيام في الأسبوع`,
         ),
         row("المستوى", level ? trainingLevelLabelAr(level) : null),
       ],
@@ -343,11 +347,28 @@ export async function fetchClientIntakeRaw(clientId: string): Promise<ClientInta
       .maybeSingle(),
   ]);
   if (profile.error) throw new Error(profile.error.message);
+  let levelValue = level.error ? null : ((level.data?.training_level as string | undefined) ?? null);
+  if (!levelValue) {
+    // Same source as the client header (admin_get_client_experience_preview).
+    try {
+      const preview = await (
+        supabase as unknown as {
+          rpc: (
+            fn: string,
+            args: Record<string, unknown>,
+          ) => PromiseLike<{ data: { client?: { level?: string | null } } | null }>;
+        }
+      ).rpc("admin_get_client_experience_preview", { p_client_id: clientId });
+      levelValue = preview.data?.client?.level ?? null;
+    } catch {
+      levelValue = null;
+    }
+  }
   const al = allergy.error ? null : allergy.data;
   return {
     answers: ((profile.data?.answers as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>,
     trainingType: (profile.data?.training_type as string | null | undefined) ?? null,
-    level: level.error ? null : ((level.data?.training_level as string | undefined) ?? null),
+    level: levelValue,
     allergy: al
       ? {
           status: String(al.allergy_status ?? "UNKNOWN"),

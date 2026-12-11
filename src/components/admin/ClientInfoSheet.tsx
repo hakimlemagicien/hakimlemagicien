@@ -103,6 +103,7 @@ export function ClientInfoSheet({ open, onOpenChange, overview, onUpdated }: Pro
     setEditing(null);
     if (affectsProgram) setNeedsRefresh(true);
     await Promise.all([load(), onUpdated()]);
+    if (affectsProgram) document.querySelector(".cc-ci-body")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -143,6 +144,7 @@ export function ClientInfoSheet({ open, onOpenChange, overview, onUpdated }: Pro
               <ClientProgramRefreshCard
                 clientId={overview.id}
                 hasActiveProgram={Boolean(overview.assignment)}
+                activeTemplateId={overview.assignment?.source_template_id ?? null}
                 coachManaged={overview.assignment?.progression_strategy === "COACH_MANAGED"}
                 onDone={onUpdated}
               />
@@ -420,7 +422,7 @@ function EditForm({
             label="أيام التدريب"
             value={days}
             onChange={setDays}
-            options={INTAKE_DAYS_OPTIONS.map((id) => ({ id, label: `${id} أيام` }))}
+            options={INTAKE_DAYS_OPTIONS.map((id) => ({ id, label: id === 2 ? "يومان" : `${id} أيام` }))}
           />
         </>
       ) : null}

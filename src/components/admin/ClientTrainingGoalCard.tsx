@@ -125,6 +125,7 @@ export function ClientTrainingGoalCard({ overview, onUpdated, onConfirm }: Props
             <ClientProgramRefreshCard
               clientId={overview.id}
               hasActiveProgram={Boolean(overview.assignment)}
+              activeTemplateId={overview.assignment?.source_template_id ?? null}
               coachManaged={overview.assignment?.progression_strategy === "COACH_MANAGED"}
               onDone={onUpdated}
             />
