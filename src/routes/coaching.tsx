@@ -23,13 +23,13 @@ export const Route = createFileRoute("/coaching")({
       {
         name: "description",
         content:
-          "MAAKFIT تطبيق Fitness رقمي كامل يجمع التدريب والتغذية وتتبع التقدم والترطيب داخل حساب واحد، مع باقات FREE وPLUS وPRO.",
+          "MAAKFIT تطبيق Fitness رقمي كامل يجمع التدريب والتغذية وتتبع التقدم والترطيب داخل حساب واحد، ابدأ مجاناً ثم فعّل عضوية PRO.",
       },
       { property: "og:title", content: "MAAKFIT — تطبيق Fitness رقمي كامل" },
       {
         property: "og:description",
         content:
-          "تدريب وتغذية وتقدم وترطيب داخل تطبيق MAAKFIT. ابدأ مجاناً واختر PLUS أو PRO عندما تكون جاهزاً.",
+          "تدريب وتغذية وتقدم وترطيب داخل تطبيق MAAKFIT. ابدأ مجاناً وفعّل عضوية PRO عندما تكون جاهزاً.",
       },
     ],
     links: [{ rel: "canonical", href: `${PRODUCTION_APP_ORIGIN}/coaching` }],

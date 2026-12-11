@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { PlanActivateBlock } from "@/components/platform/upgrade/PlanActivateBlock";
+import { MaakfitProMark } from "@/components/platform/upgrade/MaakfitProMark";
 import { FeatureCheck, featureCheckToneForPlan } from "@/components/platform/upgrade/FeatureCheck";
-import { ACTIVATE_PROGRAM_CTA, FREE_TIER, type PaidTierCatalog } from "@/lib/pricing-presentation";
-import { getPublicPaidTiers } from "@/lib/payments/catalog";
+import { ACTIVATE_PROGRAM_CTA, FREE_TIER } from "@/lib/pricing-presentation";
 
 function useInView<T extends HTMLElement>(threshold = 0.12) {
   const ref = useRef<T | null>(null);
@@ -26,44 +25,91 @@ function useInView<T extends HTMLElement>(threshold = 0.12) {
   return { ref, inView };
 }
 
-function PaidPlanCard({
-  plan,
-  index,
-  inView,
-}: {
-  plan: PaidTierCatalog;
-  index: number;
-  inView: boolean;
-}) {
-  const reveal = inView ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0";
-  const delay = { transitionDelay: `${index * 90}ms` } as const;
+/**
+ * PRO launch offer shown on the marketing page (owner decision 2026-12-10, live 2026-12-11).
+ * Mirrors the in-app paywall: prices come from migration 20261210120000_pro_only_subscriptions
+ * (product_prices · premium) and the feature list from paywall_settings.all_features.
+ * Keep these in step with the database when the owner changes them in the admin.
+ */
+const PRO_LANDING_TERMS = [
+  { months: 6, price: 160, label: "6 أشهر", note: "أفضل قيمة", accent: true },
+  { months: 3, price: 95, label: "3 أشهر", note: "الاشتراك الرئيسي", accent: true },
+  { months: 1, price: 49, label: "شهر واحد", note: "اشتراك مرن", accent: false },
+] as const;
 
-  if (plan.id === "vip") return null;
+const PRO_LANDING_FEATURES = [
+  "برنامج تدريبي مخصص حسب هدفك",
+  "برنامج تغذية مخصص",
+  "تتبع الأداء والتطور والنتائج",
+  "استبدال التمارين والوجبات",
+  "الوصول الكامل إلى مكتبة التمارين",
+  "تعديل البرامج التدريبية والغذائية",
+  "متابعة شخصية من الكوتش",
+  "دردشة مباشرة مع الكوتش",
+  "الدعم والمساعدة",
+] as const;
+
+function ProPlanCard({ inView }: { inView: boolean }) {
+  const reveal = inView ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0";
 
   return (
     <article
-      className={`relative overflow-hidden rounded-[22px] bg-white p-5 text-center shadow-[0_12px_32px_-18px_rgba(15,23,42,0.2)] transition-all duration-700 sm:p-6 ${
-        plan.popular ? "border-2 border-[#5C9E54]" : "border border-[#E8E4DE]"
-      } ${reveal}`}
-      style={delay}
+      className={`relative overflow-hidden rounded-[22px] border-2 border-[#5C9E54] bg-white p-5 text-center shadow-[0_12px_32px_-18px_rgba(15,23,42,0.2)] transition-all duration-700 sm:p-6 ${reveal}`}
     >
-      {plan.popular ? (
-        <span className="absolute left-0 top-4 rounded-l-none rounded-r-md bg-[#5C9E54] px-3 py-1 font-[Tajawal] text-[11px] font-bold text-white shadow-sm">
-          المنتج الرئيسي
-        </span>
-      ) : null}
+      <span className="absolute left-0 top-4 rounded-l-none rounded-r-md bg-[#5C9E54] px-3 py-1 font-[Tajawal] text-[11px] font-bold text-white shadow-sm">
+        عضوية واحدة
+      </span>
 
-      <h3 className="font-[Tajawal] text-[22px] font-extrabold text-[#0F172A]">{plan.name}</h3>
-      <p className="mt-1 font-[Tajawal] text-[13px] font-medium text-[#64748B]">{plan.tagline}</p>
-      <p className="mt-1 font-[Tajawal] text-[11px] font-bold text-[#94A3B8]">{plan.role}</p>
+      <div className="flex justify-center pt-6 sm:pt-2">
+        <MaakfitProMark size="md" />
+      </div>
+      <p className="mt-2 font-[Tajawal] text-[13px] font-medium text-[#64748B]">
+        كل ما تحتاجه لتحقيق هدفك
+      </p>
 
       <ul className="mt-5 space-y-3 text-right">
-        {plan.features.map((feature) => (
-          <FeatureCheck key={feature} label={feature} tone={featureCheckToneForPlan(plan.id)} />
+        {PRO_LANDING_FEATURES.map((feature) => (
+          <FeatureCheck key={feature} label={feature} tone={featureCheckToneForPlan("premium")} />
         ))}
       </ul>
 
-      <PlanActivateBlock plan={plan} showAllTermsImmediately />
+      <div className="mt-6 grid grid-cols-3 gap-2" aria-label="مدة الاشتراك">
+        {PRO_LANDING_TERMS.map((t) => (
+          <div
+            key={t.months}
+            className={`rounded-2xl border px-1.5 py-3 ${
+              t.months === 3 ? "border-primary bg-primary/5" : "border-[#E8E4DE] bg-white"
+            }`}
+          >
+            <p className="font-[Tajawal] text-[12px] font-bold text-[#64748B]">{t.label}</p>
+            <p
+              dir="ltr"
+              className={`mt-1 font-[Tajawal] text-[24px] font-black leading-none ${
+                t.months === 3 ? "text-primary" : "text-[#0F172A]"
+              }`}
+            >
+              ${t.price}
+            </p>
+            <p
+              className={`mt-1.5 font-[Tajawal] text-[11px] font-bold ${
+                t.accent ? "text-[#3F7D38]" : "text-[#94A3B8]"
+              }`}
+            >
+              {t.note}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <Link
+        to="/"
+        className="mt-5 flex w-full items-center justify-center rounded-xl bg-primary px-4 py-3 font-[Tajawal] text-[14px] font-extrabold text-white transition hover:opacity-95"
+      >
+        {ACTIVATE_PROGRAM_CTA}
+      </Link>
+      <p className="mt-2 font-[Tajawal] text-[11px] font-medium text-[#94A3B8]">
+        تختار المدة وتدفع داخل التطبيق بعد إنشاء حسابك المجاني
+      </p>
     </article>
   );
 }
@@ -90,7 +136,7 @@ export default function PricingTransparency() {
             اختر الباقة المناسبة لك
           </h2>
           <p className="mt-2 font-[Tajawal] text-[13px] font-medium leading-relaxed text-[#64748B] sm:text-[14px]">
-            اشتراك رقمي لمدة 3 أو 6 أشهر — تُتاح المزايا المشمولة داخل تطبيق MAAKFIT
+            عضوية PRO واحدة لمدة شهر أو 3 أو 6 أشهر — جميع المميزات داخل تطبيق MAAKFIT
           </p>
         </div>
 
@@ -126,15 +172,13 @@ export default function PricingTransparency() {
 
         <div
           ref={cards.ref}
-          className="mt-8 grid grid-cols-1 gap-4 lg:mt-10 lg:grid-cols-3 lg:gap-5"
+          className="mx-auto mt-8 max-w-[430px] lg:mt-10"
         >
-          {getPublicPaidTiers().map((plan, index) => (
-            <PaidPlanCard key={plan.id} plan={plan} index={index} inView={cards.inView} />
-          ))}
+          <ProPlanCard inView={cards.inView} />
         </div>
 
         <p className="mx-auto mt-6 max-w-2xl text-center font-[Tajawal] text-[11px] leading-relaxed text-[#64748B] sm:text-[12px]">
-          PLUS وPRO اشتراكان رقميان، وتُتاح المزايا المشمولة داخل تطبيق MAAKFIT. راجع{" "}
+          PRO اشتراك رقمي، وتُتاح جميع مزاياه داخل تطبيق MAAKFIT. راجع{" "}
           <Link to="/terms" className="font-bold text-primary hover:underline">
             الشروط
           </Link>

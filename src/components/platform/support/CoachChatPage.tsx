@@ -168,7 +168,7 @@ export function CoachChatPage() {
         </header>
         <div className="coach-chat__locked">
           <p className="text-sm text-muted-foreground">
-            دردشة الكوتش البشرية مخصصة لوصول VIP الداخلي في الإصدار العام V1، ولا تشملها باقات FREE أو PLUS أو PRO.
+            الدردشة مع الكوتش جزء من عضوية PRO. فعّل عضويتك لتتواصل مع الكوتش مباشرة.
           </p>
           <Link to="/contact" className="support-coach-card__cta mt-4">
             فتح دعم الحساب والفوترة
