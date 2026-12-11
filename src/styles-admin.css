@@ -10745,3 +10745,25 @@ div.cc-ex-picker__empty p { margin: 0; }
 .cc-cs-toggle small { color: #8c8173; font-size: 11.5px; font-weight: 700; }
 .cc-cs-danger { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid #f1e8dc; }
 .cc-shell .cc-cs-delete { color: #d92d36; }
+
+/* Template edit → current clients (2026-12-11) */
+.cc-sync-dialog { display: grid; gap: 10px; width: min(520px, 100%); max-height: min(86vh, 760px); overflow: auto; }
+.cc-sync-dialog .cc-dialog__title, .cc-sync-dialog .cc-dialog__body { margin: 0; }
+.cc-sync-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: sticky; bottom: -20px; padding: 10px 0 0; background: #fff; }
+.cc-sync-hint { margin: 0; color: #78716c; font-size: 12px; }
+.cc-sync-error { margin: 0; padding: 9px 12px; border-radius: 12px; background: #fff0f1; color: #b4232b; font-size: 13px; font-weight: 800; }
+.cc-sync-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cc-sync-row { border: 1px solid #ede3d6; border-radius: 14px; background: #fff; }
+.cc-sync-row[data-custom] { border-color: #f59e0b; background: #fffbeb; }
+.cc-sync-row[data-blocked] { opacity: 0.7; background: #f5f5f4; }
+.cc-sync-row label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; cursor: pointer; }
+.cc-sync-row input, .cc-sync-confirm input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--cc-orange, #ff6b0a); }
+.cc-sync-row__main { display: grid; gap: 2px; min-width: 0; }
+.cc-sync-row__main strong { font-size: 14px; }
+.cc-sync-row__main small { color: #78716c; font-size: 12px; }
+.cc-sync-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.cc-sync-tags em { padding: 2px 8px; border-radius: 999px; background: #f4ece2; color: #5c4a39; font-size: 11.5px; font-style: normal; font-weight: 800; }
+.cc-sync-tags em[data-tone="warn"] { background: #fdebdd; color: #8a3d0c; }
+.cc-sync-tags em[data-tone="bad"] { background: #fff0f1; color: #b4232b; }
+.cc-sync-names { margin: 0; padding-inline-start: 20px; font-weight: 800; }
+.cc-sync-confirm { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #fdebdd; color: #8a3d0c; font-weight: 800; font-size: 13px; }
