@@ -12,8 +12,8 @@ const rpc = supabase as unknown as RpcClient;
 export type CommandCenterPrice = {
   id: string;
   plan: "essential" | "premium" | "vip";
-  term_months: 3 | 6;
-  currency: "USD";
+  term_months: 1 | 3 | 6;
+  currency: string;
   amount: number;
   status: "draft" | "published" | "archived";
   version: number;
@@ -24,12 +24,13 @@ export type CommandCenterPromotion = {
   id: string;
   name: string;
   plan: "essential" | "premium" | "vip";
-  term_months: 3 | 6;
+  term_months: 1 | 3 | 6;
   promotional_price: number;
   starts_at: string;
   ends_at: string;
   status: "draft" | "active" | "paused" | "ended";
   published_at: string | null;
+  audience?: "all" | "new_signup_48h";
 };
 
 export type CommandCenterPromoCode = {

@@ -67,12 +67,14 @@ export async function createPaymentRequest(input: {
   termMonths: ManualTermMonths;
   methodKey: string;
   bankAccountId?: string | null;
+  promoCode?: string | null;
 }): Promise<PaymentRequest> {
   const raw = await rpc<Record<string, unknown>>("create_payment_request", {
     p_tier: input.tier,
     p_term_months: input.termMonths,
     p_method_key: input.methodKey,
     p_bank_account_id: input.bankAccountId ?? null,
+    p_promo_code: input.promoCode?.trim() || null,
   });
   return mapPaymentRequest(raw);
 }

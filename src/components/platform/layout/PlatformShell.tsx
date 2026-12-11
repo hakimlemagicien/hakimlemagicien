@@ -5,6 +5,7 @@ import { UpgradeProvider, useUpgradeFlow } from "@/components/platform/upgrade/U
 import { CalorieCalculatorSheet } from "@/components/platform/tools/CalorieCalculatorSheet";
 import { ToolsProvider, useTools } from "@/components/platform/tools/ToolsContext";
 import { WaterBottomSheet } from "@/components/platform/water/WaterBottomSheet";
+import { SubscriptionActivatedWatcher } from "@/components/payments/SubscriptionActivatedWatcher";
 import { WaterGoalFeedback, WaterUndoToast } from "@/components/platform/water/WaterFeedback";
 import { WaterReminderOverlay } from "@/components/platform/water/WaterReminderOverlay";
 import { TrainingReminderOverlay } from "@/components/platform/workout/TrainingReminderOverlay";
@@ -40,7 +41,9 @@ function PlatformShellFrame({ children }: PlatformShellProps) {
   const isStudioRoute = location.pathname.startsWith("/app/studio");
   const isCoachChatRoute = location.pathname.startsWith("/app/support/chat");
   const workoutMode = useWorkoutMode();
-  const hideNav = isCoachChatRoute || workoutModeHidesNav(workoutMode);
+  // Subscription pages have their own sticky button at the bottom (2026-12-10).
+  const isSubscribeRoute = location.pathname.startsWith("/app/subscribe") || location.pathname.startsWith("/app/upgrade");
+  const hideNav = isCoachChatRoute || isSubscribeRoute || workoutModeHidesNav(workoutMode);
 
   useLayoutEffect(() => {
     if (upgradeOpen) drawer?.close();
@@ -96,6 +99,7 @@ function PlatformShellFrame({ children }: PlatformShellProps) {
       </MenuStage>
       <div className="platform-shell__overlays">
         <MembershipUpgradeSheet />
+        <SubscriptionActivatedWatcher />
         <CalorieCalculatorHost />
         <ShellErrorBoundary>
           <WaterBottomSheet />

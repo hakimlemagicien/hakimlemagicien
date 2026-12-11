@@ -128,7 +128,7 @@ export function normalizeEntitlements(raw: unknown): EntitlementsSnapshot {
         nutrition.unlocked_meal_strategy === "all_assigned" ? "all_assigned" : "first_of_day",
       advancedFeatures: readBool(nutrition.advanced_features, tier === "premium" || tier === "vip"),
     },
-    coachChat: readBool(source.coach_chat, tier === "vip"),
+    coachChat: readBool(source.coach_chat, tier === "premium" || tier === "vip"),
   };
 }
 
