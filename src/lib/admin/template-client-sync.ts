@@ -72,7 +72,7 @@ export const GENDER_AR: Record<string, string> = { male: "رجل", female: "ام
 export function blockedReasonAr(reason: SyncBlockedReason | null): string | null {
   switch (reason) {
     case "gender_mismatch":
-      return "قالب للجنس الآخر — لا يمكن تحديثه";
+      return "قالب نسائي — لا يُحدَّث إلا لامرأة";
     case "structure_mismatch":
       return "برنامجه بأيام مختلفة عن القالب — غير متوافق";
     case "training_now":
@@ -97,7 +97,7 @@ export function syncErrorAr(message: string): string {
     case "training_now":
       return `عميل يتمرّن هذه الحصة الآن${who}. أعد المحاولة بعد أن ينهيها.`;
     case "gender_mismatch":
-      return `لا يمكن تحديث عميل من الجنس الآخر${who}.`;
+      return `قالب أو فيديوهات نسائية لا تُعطى لرجل${who}.`;
     case "structure_mismatch":
       return `برنامج العميل غير متوافق مع القالب${who}.`;
     case "client_not_on_template":

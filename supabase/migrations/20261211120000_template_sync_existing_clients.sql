@@ -15,9 +15,10 @@
 --   * an exercise kept in the session is updated in place (same row id), so its set history stays linked;
 --     workout_set_logs keep their own exercise_id for removed exercises
 --   * a client training that session right now (IN_PROGRESS today) cannot be updated until they finish
---   * gender: when the template is mapped to a gender, a client of the other gender is refused, and a
---     man whose program uses women's media (or a woman whose program is mapped to men) is refused;
---     the assignment's frozen preferred_media_variant is not changed
+--   * gender (one-way owner rule, 2026-12-11): a man never gets women's media or a women's template.
+--     A women's template is refused for any client who is not a woman (male or gender unknown), and a
+--     man whose program uses women's media is refused. Women MAY get men's templates and exercises.
+--     The assignment's frozen preferred_media_variant is not changed
 --   * clients the coach edited individually on this session (quick edit, draft edit, safety alternative)
 --     need p_confirm_overwrite_custom = true
 --   * one audit event for the batch (who, when, template version, updated, kept) + one per updated client
@@ -197,8 +198,8 @@ BEGIN
     ),
     f.c_this, f.c_other, (f.edits->>'safety')::boolean, f.t_now,
     CASE
-      WHEN v_tgender IS NOT NULL AND f.cgender IS NOT NULL AND f.cgender <> v_tgender THEN 'gender_mismatch'
-      WHEN f.cgender = 'male' AND f.preferred_media_variant = 'FEMALE' THEN 'gender_mismatch'
+      WHEN v_tgender = 'female' AND f.cgender IS DISTINCT FROM 'female' THEN 'gender_mismatch'
+      WHEN f.cgender IS DISTINCT FROM 'female' AND f.preferred_media_variant = 'FEMALE' THEN 'gender_mismatch'
       WHEN NOT f.fits THEN 'structure_mismatch'
       WHEN f.t_now THEN 'training_now'
       ELSE NULL

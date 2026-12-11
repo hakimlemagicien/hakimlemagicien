@@ -67,7 +67,7 @@ assert(keep.length === all.length - 2 && keep.some((x) => x.assignment_id === "w
 assert(customOverwrites(all, def).length === 0, "no overwrite confirmation by default");
 assert(customOverwrites(all, forced).map((x) => x.assignment_id).join() === "custom", "custom overwrite listed");
 
-assert(blockedReasonAr("gender_mismatch")?.includes("للجنس الآخر"), "gender reason text");
+assert(blockedReasonAr("gender_mismatch")?.includes("نسائي"), "gender reason text names the women's template");
 assert(blockedReasonAr("training_now")?.includes("الآن"), "training-now reason text");
 assert(blockedReasonAr(null) === null, "no reason");
 assert(progressAr(c({ current_week: 0 })) === "لم يبدأ بعد", "scheduled progress");
@@ -82,7 +82,17 @@ const sql = readFileSync(
 );
 assert(sql.includes("_require_staff_permission('training.manage')"), "staff permission on both RPCs");
 assert(sql.includes("custom_edit_confirmation_required"), "server refuses custom overwrite without confirmation");
-assert(sql.includes("'gender_mismatch'") && sql.includes("preferred_media_variant = 'FEMALE'"), "gender guard");
+// One-way gender rule (owner, 2026-12-11): men never get women's media / templates; women may get men's.
+assert(
+  sql.includes("WHEN v_tgender = 'female' AND f.cgender IS DISTINCT FROM 'female' THEN 'gender_mismatch'"),
+  "a women's template is refused for a man (or unknown gender)",
+);
+assert(
+  sql.includes("WHEN f.cgender IS DISTINCT FROM 'female' AND f.preferred_media_variant = 'FEMALE' THEN 'gender_mismatch'"),
+  "a man on women's media is refused",
+);
+assert(!sql.includes("f.cgender <> v_tgender"), "a woman on a men's template is NOT refused");
+assert(!/v_tgender\s*=\s*'male'/.test(sql), "no rule blocks women from men's templates");
 assert(sql.includes("s.status = 'IN_PROGRESS' AND s.session_date = CURRENT_DATE"), "today's session guard");
 assert(sql.includes("'structure_mismatch'"), "structure guard");
 assert(!/UPDATE public\.client_program_assignments\s+SET[^;]*(starts_on|template_version|status)\s*=/.test(sql), "start date / version / status untouched");
