@@ -110,12 +110,16 @@ const TABLE_RE = /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z
 const RLS_RE = /alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?"?([a-z_0-9]+)"?\s+enable\s+row\s+level\s+security/gi;
 const POLICY_RE = /create\s+policy\s+(?:"[^"]+"|[a-z_0-9]+)\s+on\s+(?:"?([a-z_0-9]+)"?\.)?"?([a-z_0-9]+)"?/gi;
 const SECDEF_RE = /security\s+definer/i;
+// Table-level grants (not ON FUNCTION). Tracks whether client roles (anon/authenticated) lost access.
+const REVOKE_TBL_RE = /revoke\s+[a-z ,]+?\s+on\s+(?:table\s+)?(?:public\.)?"?([a-z_0-9]+)"?\s+from\s+([^;]+);/gi;
+const GRANT_TBL_RE = /grant\s+[a-z ,]+?\s+on\s+(?:table\s+)?(?:public\.)?"?([a-z_0-9]+)"?\s+to\s+([^;]+);/gi;
+const SCHEMA_WIDE_GRANT_RE = /grant\s+[^;]+\s+on\s+all\s+tables\s+in\s+schema\s+public\s+to\s+[^;]*(anon|authenticated)/i;
 
 export function scanMigrations() {
   const dir = join(ROOT, "supabase", "migrations");
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".sql")).sort() : [];
   const functions = {}; // name -> { firstMigration, lastMigration, dropped, securityDefiner }
-  const tables = {}; // name -> { createdIn, rls, policies }
+  const tables = {}; // name -> { createdIn, rls, policies, clientRevoked }
   for (const file of files) {
     const sql = readFileSync(join(dir, file), "utf8").replace(/--[^\n]*/g, "");
     // Split on CREATE FUNCTION boundaries to detect SECURITY DEFINER per definition.
@@ -138,8 +142,21 @@ export function scanMigrations() {
     }
     for (const m of sql.matchAll(TABLE_RE)) {
       const name = m[1].toLowerCase();
-      tables[name] ??= { createdIn: file, rls: false, policies: 0 };
+      tables[name] ??= { createdIn: file, rls: false, policies: 0, clientRevoked: false };
     }
+    // Grants in file order: a later GRANT to anon/authenticated undoes an earlier REVOKE.
+    const grantEvents = [
+      ...[...sql.matchAll(REVOKE_TBL_RE)].map((m) => ({ at: m.index, kind: "revoke", name: m[1].toLowerCase(), roles: m[2] })),
+      ...[...sql.matchAll(GRANT_TBL_RE)].map((m) => ({ at: m.index, kind: "grant", name: m[1].toLowerCase(), roles: m[2] })),
+    ].sort((a, b) => a.at - b.at);
+    for (const ev of grantEvents) {
+      if (ev.name === "function" || !tables[ev.name]) continue;
+      const anon = /\banon\b/i.test(ev.roles);
+      const auth = /\bauthenticated\b/i.test(ev.roles);
+      if (ev.kind === "revoke" && anon && auth) tables[ev.name].clientRevoked = true;
+      if (ev.kind === "grant" && (anon || auth)) tables[ev.name].clientRevoked = false;
+    }
+    if (SCHEMA_WIDE_GRANT_RE.test(sql)) for (const t of Object.values(tables)) t.clientRevoked = false;
     for (const m of sql.matchAll(RLS_RE)) {
       const name = m[1].toLowerCase();
       (tables[name] ??= { createdIn: "(outside repo migrations)", rls: false, policies: 0 }).rls = true;

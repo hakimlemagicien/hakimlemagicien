@@ -1,9 +1,9 @@
 # Rules — MAAKFIT (consolidated)
 
 Every rule cites its source. Nothing here is new policy: it is collected from `AGENTS.md`, `docs/*`, `docs/v1/*`, `.cursor/rules/*`, the code, and owner decisions.
-**When a rule here conflicts with its source, the source wins — fix this page.** Conflicts between sources are listed in §9 and are for the owner to settle.
+**When a rule here conflicts with its source, the source wins — fix this page.** Where older docs disagree with the live product, the current product wins (owner, 2026-12-11) — see §9.
 
-Legend: **[MUST]** binding · **[UNCERTAIN]** sources disagree or are outdated — ask before relying on it.
+Legend: **[MUST]** binding.
 
 ## 1. Architecture
 
@@ -49,7 +49,7 @@ Legend: **[MUST]** binding · **[UNCERTAIN]** sources disagree or are outdated �
 
 | Rule | Source |
 |------|--------|
-| [MUST] RLS on member data; membership, billing, legal and admin operations go through RPCs (`get_my_membership`, `get_my_billing`, `accept_checkout_policies`, `admin_*`…). | APP_ARCHITECTURE §5–6, migrations |
+| [MUST] RLS on member data (tables without RLS must be locked by grants: `REVOKE … FROM anon, authenticated`, e.g. `product_runtime_settings`); membership, billing, legal and admin operations go through RPCs (`get_my_membership`, `get_my_billing`, `accept_checkout_policies`, `admin_*`…). | APP_ARCHITECTURE §5–6, migrations |
 | [MUST] The admin route guard (`requireAdminRouteAccess`) is UX; the real gate is SQL (`has_role`, checks inside `admin_*` RPCs) and `verify-admin.ts` in Edge Functions. Never rely on the client guard alone. | code: `src/lib/admin/admin-access.ts`, `supabase/functions/_shared/verify-admin.ts` |
 | [MUST] Service-role key is server-only (`SUPABASE_SERVICE_ROLE_KEY`); never in `VITE_*` vars. | ENVIRONMENTS.md |
 | [MUST] Secrets are never written into docs. | ENVIRONMENTS.md header |
@@ -86,6 +86,7 @@ Legend: **[MUST]** binding · **[UNCERTAIN]** sources disagree or are outdated �
 | Rule | Source |
 |------|--------|
 | [MUST] Mobile first, Arabic RTL (`dir="rtl" lang="ar"`), fonts Tajawal / Cairo. | Handbook §11.1–11.2 |
+| [MUST] App accent colour is orange `#F97316` (green only for positive completed states). | PROJECT_STATUS §7, owner 2026-12-11 (§9) |
 | [MUST] UI from `src/components/ui/` (shadcn/Radix); no new UI library without a decision. | Handbook DS4 |
 | [MUST] New colours as design tokens, no new random inline colours. | Handbook DS2 |
 | [MUST] Placeholders look like placeholders. | Handbook DS5 |
@@ -102,15 +103,27 @@ Legend: **[MUST]** binding · **[UNCERTAIN]** sources disagree or are outdated �
 | [MUST] Payments: no Paddle; Stripe directly after the company is registered. | owner decision (Claude memory) |
 | [MUST] Executor role is Claude Code (owner dropped Cursor). `.cursor/rules/*` remain as reference content. | owner decision (Claude memory, 2026-12-06) |
 
-## 9. Conflicts and outdated statements — ask the owner, do not pick silently
+## 9. Resolved conflicts and known sync points
 
-| Topic | Statements | Status |
-|-------|-----------|--------|
-| Paid terms | Handbook §10.2 / APP_ARCHITECTURE §10 / `.cursor/rules/pricing-presentation.mdc`: "3 or 6 months only, no monthly". PRO-only launch (2026-12-11) sells 1 / 3 / 6 months. | [UNCERTAIN] older docs not yet updated; the PRO-only migration is what runs in Production |
-| Tier display names | APP_ARCHITECTURE: Essential/Premium/VIP; `pricing-presentation.ts`: PLUS (essential); PRO-only migration: BASIC (essential) | [UNCERTAIN] DB `membership_tiers.display_name` is BASIC / PRO / VIP |
-| Catalog prices | `src/lib/pricing-presentation.ts` comment/terms: PLUS 87/149 · PRO 147/249 · VIP 397/647. DB + landing: PRO 49/95/160. | [UNCERTAIN] presentation catalog may be legacy; check which screens still read it before changing prices |
-| App accent colour | PROJECT_STATUS §7: `#F97316` (orange). Handbook §11.2: platform purple `#8B5CF6`. | [UNCERTAIN] read the current tokens in `src/styles-app.css` before choosing |
-| Auto-assign | PROJECT_STATUS §3 (templates V1): "no auto-assign". Owner decision 2026-12-07 + code: automatic activation. | PROJECT_STATUS section is outdated on this point |
-| `meal_library` | APP_ARCHITECTURE §6 names `meal_library`; the code reads table `meals`. | doc naming outdated |
-| Lovable | Handbook §10.4 asks whether Lovable is still used; `vite.config.ts` does not use it. | [UNCERTAIN] |
-| CI | Deploy workflow does not run tests, lint or type-check. | fact — run `npm test` yourself |
+**Owner decision 2026-12-11:** where older docs disagree with the live product, **the current product wins**. The older statements below are superseded; do not follow them.
+
+| Topic | Superseded statement | Current rule |
+|-------|----------------------|--------------|
+| Paid membership | Handbook §10.2 / APP_ARCHITECTURE §10 / `.cursor/rules/pricing-presentation.mdc`: "3 or 6 months only, no monthly"; Essential/PLUS + Premium + VIP on sale | **PRO only**, 1 / 3 / 6 months, **$49 / $95 / $160** from `product_prices` (PR #71 / #72). BASIC and VIP exist in the DB, hidden from sale. |
+| Tier display names | APP_ARCHITECTURE: Essential/Premium/VIP; `pricing-presentation.ts`: PLUS | BASIC / **PRO** / VIP (`membership_tiers.display_name`); ids unchanged |
+| App accent colour | Handbook §11.2: platform purple `#8B5CF6` | **Orange** `#F97316`, as in the live app (PROJECT_STATUS §7) |
+| Auto-assign | PROJECT_STATUS §3 (templates V1): "no auto-assign" | Automatic activation by goal (owner 2026-12-07; code `training-auto-assign`) |
+| Meal table name | APP_ARCHITECTURE §6: `meal_library` | Code reads `meals` |
+
+Known sync points (not conflicts — fix only as part of a pricing task):
+
+| Item | State |
+|------|-------|
+| `src/lib/pricing-presentation.ts` | Still holds old prices (PLUS 87/149 · PRO 147/249 · VIP 397/647). DB + landing are PRO 49/95/160. Check which screens still read it before touching prices. |
+
+Open questions (still need the owner):
+
+| Topic | Note |
+|-------|------|
+| Lovable | Handbook §10.4 asks whether Lovable is still used; `vite.config.ts` does not use it. |
+| CI | Deploy workflow does not run tests, lint or type-check (fact; run `npm test` yourself). |

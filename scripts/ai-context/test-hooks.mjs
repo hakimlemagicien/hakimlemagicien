@@ -70,6 +70,12 @@ const mapsCurrent = spawnSync("node", [join(ROOT, "scripts/ai-context/gen-maps.m
 ok(mapsCurrent ? stopR.out === null : stopR.out?.decision === "block", `Stop hook ${mapsCurrent ? "silent when maps current" : "blocks once on drift"}`);
 rmSync(join(ROOT, ".claude", "cache", `edited-${sid.replace(/[^a-zA-Z0-9_-]/g, "")}`), { force: true });
 
+// ---- map generator: grant-locked tables are not reported as open RLS risks
+const { scanMigrations } = await import("./map-lib.mjs");
+const dbScan = scanMigrations();
+ok(dbScan.tables.product_runtime_settings?.clientRevoked === true, "product_runtime_settings detected as locked by grants");
+ok(dbScan.tables.leads?.rls === true, "leads keeps RLS on");
+
 // ---- rules: every paths: glob matches at least one file
 for (const file of readdirSync(join(ROOT, ".claude", "rules")).filter((f) => f.endsWith(".md"))) {
   const text = readFileSync(join(ROOT, ".claude", "rules", file), "utf8");

@@ -113,7 +113,7 @@ function build() {
       return [
         `\`${t}\``,
         info ? info.createdIn.replace(/\.sql$/, "") : "NOT IN MIGRATIONS ⚠️ (view / bucket / external?)",
-        info ? (info.rls ? "on" : "OFF ⚠️") : "—",
+        info ? (info.rls ? "on" : info.clientRevoked ? "off — locked by grants (anon/authenticated revoked)" : "OFF ⚠️") : "—",
         info ? info.policies : "—",
         [...(tableCallers[t] ?? [])].sort().join(", "),
       ];
@@ -123,7 +123,8 @@ function build() {
     "# Database usage (generated)\n\n" +
     `Migrations in repo: **${db.files.length}** · latest: \`${db.latest}\` · SQL functions defined: **${Object.keys(db.functions).length}** · tables created: **${Object.keys(db.tables).length}**.\n\n` +
     "Static scan of `.rpc(\"…\")` / `.from(\"…\")` literals in `src/` and `supabase/functions/`. Calls built from variables are not seen. " +
-    "`RLS OFF ⚠️` means no `ENABLE ROW LEVEL SECURITY` statement was found in repo migrations (may be a view, or set outside the repo) — verify before relying on it.\n\n" +
+    "`RLS OFF ⚠️` means no `ENABLE ROW LEVEL SECURITY` statement was found in repo migrations and client roles were not revoked (may be a view, or set outside the repo) — verify before relying on it. " +
+    "`off — locked by grants` means no RLS, but the last table-level grant change in repo migrations revokes `anon` and `authenticated` (service role / SECURITY DEFINER only); enabling RLS there is an optional defense-in-depth decision for the owner.\n\n" +
     "## Per domain\n\n" +
     table(["Domain", "Tables", "RPCs", "Storage buckets"], domainDbRows) +
     "\n\n## RPCs called by the app\n\n" +

@@ -4,7 +4,7 @@
 
 Migrations in repo: **146** · latest: `20261210120000_pro_only_subscriptions.sql` · SQL functions defined: **344** · tables created: **95**.
 
-Static scan of `.rpc("…")` / `.from("…")` literals in `src/` and `supabase/functions/`. Calls built from variables are not seen. `RLS OFF ⚠️` means no `ENABLE ROW LEVEL SECURITY` statement was found in repo migrations (may be a view, or set outside the repo) — verify before relying on it.
+Static scan of `.rpc("…")` / `.from("…")` literals in `src/` and `supabase/functions/`. Calls built from variables are not seen. `RLS OFF ⚠️` means no `ENABLE ROW LEVEL SECURITY` statement was found in repo migrations and client roles were not revoked (may be a view, or set outside the repo) — verify before relying on it. `off — locked by grants` means no RLS, but the last table-level grant change in repo migrations revokes `anon` and `authenticated` (service role / SECURITY DEFINER only); enabling RLS there is an optional defense-in-depth decision for the owner.
 
 ## Per domain
 
@@ -298,7 +298,7 @@ Static scan of `.rpc("…")` / `.from("…")` literals in `src/` and `supabase/f
 | `product_notifications` | 20260917120000_mobile_admin_command_center_v1 | on | 0 |  |
 | `product_prices` | 20260917120000_mobile_admin_command_center_v1 | on | 0 |  |
 | `product_promotions` | 20260917120000_mobile_admin_command_center_v1 | on | 0 |  |
-| `product_runtime_settings` | 20260916130000_customer_journey_v1 | OFF ⚠️ | 0 |  |
+| `product_runtime_settings` | 20260916130000_customer_journey_v1 | off — locked by grants (anon/authenticated revoked) | 0 |  |
 | `profiles` | 20260623134205_e2e00d77-0873-485b-add9-b9d155a7366b | on | 8 | edge/notify-coaching-message, lib (root), lib/platform (core) |
 | `program_automation_rules` | 20260917120000_mobile_admin_command_center_v1 | on | 0 |  |
 | `program_template_days` | 20260710170100_program_templates | on | 2 |  |

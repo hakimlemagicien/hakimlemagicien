@@ -77,6 +77,7 @@ Full list with files: [`generated/ROUTES.md`](./generated/ROUTES.md).
 ## 6. Known state worth knowing (facts, not rules)
 
 - `tsc --noEmit` reports ~259 pre-existing errors (mostly `null` vs `undefined`, router `search` props). Do not treat a new error count as zero-based; compare before/after for the files you touched.
-- `product_runtime_settings` has no `ENABLE ROW LEVEL SECURITY` in repo migrations (generated/DB_USAGE.md). Not changed by this system — reported to the owner.
+- `product_runtime_settings` has no RLS but is locked by grants: migration `20260916130000` revokes all from `PUBLIC, anon, authenticated` and grants only `service_role`; no later migration grants it back, and Production anon REST read/PATCH return 42501. It is read only inside SECURITY DEFINER functions. Enabling RLS there is an optional defense-in-depth step (owner decision), not an open risk.
+- `src/lib/pricing-presentation.ts` still holds old prices (PRO 147/249); DB + landing are PRO 49/95/160. Known sync point.
 - `lib/platform/training-v2-release` is imported by no other module (tests only).
 - Some lower layers import higher ones: `lib/payments` → `components/platform/upgrade`, `lib/platform/*` → `lib/admin`. Do not add more such edges.
