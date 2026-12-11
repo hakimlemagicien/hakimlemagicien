@@ -46,6 +46,10 @@ ok(decision(run("pre-edit", { tool_name: "Write", tool_input: { file_path: "/tmp
 ok(decision(run("pre-bash", bash("supabase db push"))) === "ask", "supabase db push asks (linked = Production)");
 ok(decision(run("pre-bash", bash("supabase db push --project-ref dxerwrdpcflpnjvsnrjq"))) === "ask", "Staging db push asks too");
 ok(decision(run("pre-bash", bash("supabase functions deploy notify-coaching-message"))) === "ask", "Edge function deploy asks");
+ok(decision(run("pre-bash", bash("npx --yes supabase db push --dry-run --linked 2>&1 | tail -4"))) === "none", "db push --dry-run passes without asking (owner 2026-12-11)");
+ok(decision(run("pre-bash", bash("rtk npx supabase db push --dry-run --linked"))) === "none", "db push --dry-run passes (RTK prefix)");
+ok(decision(run("pre-bash", bash("supabase db push --dry-run --linked && supabase db push --linked --yes"))) === "ask", "dry-run chained with a real push still asks");
+ok(decision(run("pre-bash", bash("supabase db reset --dry-run"))) === "ask", "db reset asks even with --dry-run");
 ok(decision(run("pre-bash", bash("rtk git push --force origin main"))) === "deny", "Force-push to main denied (RTK prefix)");
 ok(decision(run("pre-bash", bash("VITE_APP_ENV=staging VITE_SUPABASE_URL=https://ufgrbpakuemamggwypdh.supabase.co npm run build"))) === "deny", "Staging build with Production ref denied");
 ok(decision(run("pre-bash", bash("npx vercel deploy --prod"))) === "ask", "vercel --prod asks");

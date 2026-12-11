@@ -58,6 +58,12 @@ function isTracked(rel) {
   }
 }
 
+const AREA_AR = {
+  "Landing /coaching": "صفحة الهبوط /coaching",
+  "Quiz UI (also / and /quiz, onboarding inside Quiz)": "الكويز (الصفحة الرئيسية / و/quiz)",
+  "Admin flows": "لوحة الإدارة",
+};
+
 async function preEdit() {
   const input = readInput();
   const abs = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
@@ -69,22 +75,22 @@ async function preEdit() {
   // 1. Environment isolation: a Staging file must never point at the Production ref.
   const stagingFile = /(^|\/)\.env[^/]*staging|^\.github\/workflows\/[^/]*staging|^scripts\/[^/]*staging/i.test(rel);
   if (stagingFile && content.includes(policy.PRODUCTION_REF)) {
-    decide("deny", `BLOCKED: ${rel} is a Staging file and the new content contains the PRODUCTION Supabase ref ${policy.PRODUCTION_REF}. Staging must use ${policy.STAGING_REF} (docs/ENVIRONMENTS.md).`);
+    decide("deny", `ممنوع: ${rel} ملف خاص بـStaging، والمحتوى الجديد فيه مرجع قاعدة بيانات Production (${policy.PRODUCTION_REF}). Staging يجب أن يستعمل ${policy.STAGING_REF} (docs/ENVIRONMENTS.md).`);
   }
 
   // 2. Generated files.
   const gen = policy.GENERATED.find((g) => g.pattern.test(rel));
-  if (gen) decide("deny", `BLOCKED: ${rel} must not be hand-edited — ${gen.why}.`);
+  if (gen) decide("deny", `ممنوع: ${rel} ملف مولَّد ولا يُعدَّل يدوياً — ${gen.why}.`);
 
   // 3. Published migrations are immutable (Handbook §10.1 #4): add a new migration instead.
   if (/^supabase\/migrations\/.+\.sql$/.test(rel) && existsSync(abs) && isTracked(rel)) {
-    decide("deny", `BLOCKED: ${rel} is a committed migration. Never edit a published migration — create a new file supabase/migrations/<timestamp>_<name>.sql (skill: migration-release).`);
+    decide("deny", `ممنوع: ${rel} migration منشورة ولا تُعدَّل أبداً. أنشئ ملفاً جديداً supabase/migrations/<timestamp>_<name>.sql (skill: migration-release).`);
   }
 
   // 4. Protected areas: the owner must approve in the permission prompt.
   const prot = policy.PROTECTED.find((p) => p.patterns.some((r) => r.test(rel)));
   if (prot) {
-    decide("ask", `PROTECTED AREA (${prot.area}) — ${rel}. Owner approval is required before this edit (${prot.source}). Approve only if the owner asked for this change.`);
+    decide("ask", `منطقة محمية (${AREA_AR[prot.area] ?? prot.area}): تعديل الملف ${rel}.\nوافق فقط إذا كنتَ طلبتَ هذا التعديل.`);
   }
 }
 
@@ -95,27 +101,45 @@ async function preBash() {
   const policy = await loadPolicy();
   const c = cmd.replace(/\s+/g, " ");
 
+  // Messages are in Arabic: the owner reads them in the approval prompt (owner request 2026-12-11).
   if (/git push\b.*(--force\b|-f\b|--force-with-lease)/.test(c) && /\bmain\b/.test(c)) {
-    decide("deny", "BLOCKED: force-push to main rewrites published history (AGENTS.md).");
+    decide("deny", "ممنوع: الدفع بالقوة (force-push) إلى main يعيد كتابة التاريخ المنشور (AGENTS.md).");
   }
   if (/staging/i.test(c) && c.includes(policy.PRODUCTION_REF)) {
-    decide("deny", `BLOCKED: this command mixes "staging" with the PRODUCTION ref ${policy.PRODUCTION_REF}. Staging is ${policy.STAGING_REF} (docs/ENVIRONMENTS.md).`);
+    decide("deny", `ممنوع: هذا الأمر يخلط Staging مع قاعدة بيانات Production (${policy.PRODUCTION_REF}). Staging هو ${policy.STAGING_REF} (docs/ENVIRONMENTS.md).`);
   }
-  const prodDb =
-    /\bsupabase\b.*\bdb\b.*\b(push|reset)\b/.test(c) ||
-    /\bsupabase\b.*\bmigration\b.*\b(up|repair)\b/.test(c) ||
-    /\bsupabase\b.*\blink\b/.test(c) ||
-    /\bsupabase\b.*\bfunctions\b.*\bdeploy\b/.test(c) ||
-    (c.includes(policy.PRODUCTION_REF) && /\b(psql|supabase|curl)\b/.test(c) && !/\bselect\b/i.test(c));
-  if (prodDb) {
-    const target = c.includes(policy.STAGING_REF) ? "STAGING" : c.includes(policy.PRODUCTION_REF) ? "PRODUCTION" : "the LINKED project (supabase/config.toml links PRODUCTION by default)";
-    decide("ask", `DATABASE / FUNCTION CHANGE on ${target}: "${cmd.slice(0, 160)}". Rule: test on Staging ${policy.STAGING_REF} first; Production only with the owner's go-ahead (AGENTS.md, skill: migration-release).`);
+  // A dry-run only shows what would change; it is allowed without asking (owner 2026-12-11).
+  // Judge each part of a chained command on its own, so "dry-run && real push" still asks.
+  const segments = c.split(/&&|\|\||;|\|/).map((s) => s.trim()).filter(Boolean);
+  const isDbWrite = (s) =>
+    /\bsupabase\b.*\bdb\b.*\b(push|reset)\b/.test(s) ||
+    /\bsupabase\b.*\bmigration\b.*\b(up|repair)\b/.test(s) ||
+    /\bsupabase\b.*\blink\b/.test(s) ||
+    /\bsupabase\b.*\bfunctions\b.*\bdeploy\b/.test(s) ||
+    (s.includes(policy.PRODUCTION_REF) && /\b(psql|supabase|curl)\b/.test(s) && !/\bselect\b/i.test(s));
+  const isDryRun = (s) => /\bsupabase\b.*\bdb\b.*\bpush\b/.test(s) && /--dry-run\b/.test(s) && !/\b--yes\b/.test(s);
+  const writes = segments.filter((s) => isDbWrite(s) && !isDryRun(s));
+  if (writes.length) {
+    const w = writes.join(" ; ");
+    const target = w.includes(policy.STAGING_REF)
+      ? "قاعدة بيانات Staging (الاختبار)"
+      : w.includes(policy.PRODUCTION_REF)
+        ? "قاعدة بيانات Production (العملاء الحقيقيون)"
+        : "المشروع المرتبط، وهو Production افتراضياً (العملاء الحقيقيون)";
+    const what = /\bfunctions\b.*\bdeploy\b/.test(w)
+      ? "نشر دالة خادم (Edge Function)"
+      : /\bdb\b.*\breset\b/.test(w)
+        ? "إعادة ضبط قاعدة البيانات بالكامل"
+        : /\blink\b/.test(w)
+          ? "تغيير المشروع المرتبط بقاعدة البيانات"
+          : "تطبيق تعديلات (migrations) على قاعدة البيانات";
+    decide("ask", `تعديل على ${target}: ${what}.\nالقاعدة: يُجرَّب على Staging أولاً، ولا يُطبَّق على Production إلا بموافقتك.\nالأمر: ${cmd.slice(0, 160)}`);
   }
   if (/\bvercel\b.*(--prod\b|\bpromote\b)/.test(c)) {
-    decide("ask", "PRODUCTION DEPLOY: Production deploys run from GitHub Actions on main (docs/ENVIRONMENTS.md). Confirm the owner asked for a manual production deploy.");
+    decide("ask", "نشر مباشر على الموقع الحقيقي (Production) عبر Vercel. النشر العادي يتم تلقائياً بعد الدمج في main. وافق فقط إذا طلبتَ نشراً يدوياً.");
   }
   if (/git push\b.*\b(origin )?main\b/.test(c) && !/--dry-run/.test(c)) {
-    decide("ask", "PUSH TO main: main deploys to Production. Normal flow is a branch + PR. Confirm the owner asked for a direct push.");
+    decide("ask", "رفع مباشر إلى main، وmain يُنشر على الموقع الحقيقي. الطريقة العادية فرع وطلب دمج. وافق فقط إذا طلبتَ رفعاً مباشراً.");
   }
 }
 
@@ -207,7 +231,7 @@ async function stop() {
     unlinkSync(marker); // ask once per batch of edits
     emit({
       decision: "block",
-      reason: `${out}\nThis session changed code covered by the System/Dependency maps. Run \`node scripts/ai-context/gen-maps.mjs\`, review the diff of docs/ai/generated/, and include it with the change. If the drift comes from someone else's uncommitted work, say so instead of regenerating.`,
+      reason: `${out}\nخرائط النظام لم تعد محدّثة بعد تعديلات هذه الجلسة. This session changed code covered by the System/Dependency maps. Run \`node scripts/ai-context/gen-maps.mjs\`, review the diff of docs/ai/generated/, and include it with the change. If the drift comes from someone else's uncommitted work, say so instead of regenerating.`,
     });
   }
 }
