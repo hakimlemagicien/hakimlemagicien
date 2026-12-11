@@ -75,7 +75,7 @@ Legend: **[MUST]** binding.
 | [MUST] Client goal label comes from the quiz `goalId` via `resolveClientGoalLabel()`, not short `cut/bulk` categories. | APP_ARCHITECTURE §6 |
 | [MUST] Home order and daily tasks per Home Hub strategy; Daily Motivation Card first; points never for login alone. | `.cursor/rules/home-hub.mdc`, `.cursor/rules/daily-motivation-card.mdc`, Handbook §4.6–4.7 |
 | [MUST] App speaks as a personal platform («تماريني», «هدفك», «عضويتك»), not marketing copy. | APP_ARCHITECTURE §9 |
-| [MUST] Men's templates never show women's media (video, cover, image) and vice versa; verify before saving. | owner decision (Claude memory, 2026-12) |
+| [MUST] Men's programs never show women's media (video, cover, image); verify before saving. Women may see men's media and men's templates (one-way rule). | owner decision (Claude memory, 2026-12; corrected 2026-12-11) |
 | [MUST] A training session never appears twice in one week; only today's session can be resumed. | owner decision (Claude memory, 2026-12-08) |
 | [MUST] Paid clients get training + nutrition automatically by goal; never wait on a coach gate. | owner decision (Claude memory, 2026-12-07); code `training-auto-assign`, `nutrition-auto-assign.ts` |
 | [MUST] Nutrition: one library + per-client gram scaling; no per-goal nutrition templates. | owner decision (Claude memory, 2026-12-07); `nutrition-strategy/portion-scaling.ts` |

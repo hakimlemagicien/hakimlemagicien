@@ -15,6 +15,7 @@ import { ExerciseDetailSheet } from "@/components/admin/libraries/exercise-libra
 import { ExerciseThumbMedia } from "@/components/admin/exercise-media/UploadedVideoFrame";
 import { ExerciseVideoPicker } from "@/components/admin/programs/ExerciseVideoPicker";
 import { SessionArtPicker } from "@/components/admin/programs/SessionArtPicker";
+import { TemplateClientSyncDialog } from "@/components/admin/programs/TemplateClientSyncDialog";
 import { parseTimeLabel, sessionMinutes, timeLabel, TIME_PRESETS, type TimeUnit } from "@/lib/admin/session-time";
 import {
   resolveSessionAnatomyArtKey,
@@ -293,6 +294,8 @@ export function ProgramSessionEditor({
   const [savedLook, setSavedLook] = useState<{ title: string; art: string | null } | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // 2026-12-11: after a save, ask «للجدد فقط» or «الجميع» (push this session to chosen current clients).
+  const [askSync, setAskSync] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 2026-12-01: open an exercise (video, upload, details) or create a new one without leaving the editor.
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -390,13 +393,14 @@ export function ProgramSessionEditor({
   }, [rows, exercises]);
 
   useEffect(() => {
-    if (saving) return;
+    // Saved and asking who gets it: the rows still differ from the old props, do not store them again.
+    if (saving || askSync) return;
     const t = window.setTimeout(
       () => writeDraft(templateId, day, dirty || lookDirty ? { rows, look, at: Date.now() } : null),
       300,
     );
     return () => window.clearTimeout(t);
-  }, [rows, look, dirty, lookDirty, saving, templateId, day]);
+  }, [rows, look, dirty, lookDirty, saving, askSync, templateId, day]);
   const discardDraft = () => {
     writeDraft(templateId, day, null);
     setRows(exercises.map(fromReview));
@@ -493,7 +497,8 @@ export function ProgramSessionEditor({
         setSavedLook(look);
       }
       writeDraft(templateId, day, null);
-      onSaved();
+      if (dirty || lookDirty) setAskSync(true);
+      else onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر حفظ الحصة.");
     } finally {
@@ -505,9 +510,20 @@ export function ProgramSessionEditor({
 
   return (
     <div className="cc-sess-edit">
+      {askSync ? (
+        <TemplateClientSyncDialog
+          templateId={templateId}
+          day={day}
+          sessionTitle={look?.title.trim() || sessionTitle}
+          onClose={() => {
+            setAskSync(false);
+            onSaved();
+          }}
+        />
+      ) : null}
       <p className="cc-sess-edit__note">
-        تعديل «{sessionTitle ?? `الحصة ${day}`}». الحفظ يصل للعملاء الجدد فقط، والحاليون يبقون على
-        نسختهم.
+        تعديل «{sessionTitle ?? `الحصة ${day}`}». بعد الحفظ تختار: للعملاء الجدد فقط، أو للعملاء الحاليين
+        الذين تحددهم.
       </p>
 
       {showRestored ? (
