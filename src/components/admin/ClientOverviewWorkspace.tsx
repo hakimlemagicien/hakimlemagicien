@@ -81,7 +81,7 @@ export function ClientOverviewWorkspace({
         <Stat
           icon={<Clock aria-hidden />}
           label="آخر نشاط"
-          value={formatAdminActivityStamp(lastActivity)}
+          value={lastActivity ? formatAdminActivityStamp(lastActivity) : "لا نشاط بعد"}
         />
       </section>
 

@@ -99,8 +99,8 @@ assert(clientsIndex.includes("فتح العميل"), "open client CTA");
 assert(headerSource.includes("إرسال رسالة"), "message action");
 assert(headerSource.includes("إضافة ملاحظة"), "add note action");
 assert(
-  /import\s*\{[^}]*trainingLocationLabel/.test(headerSource),
-  "header imports trainingLocationLabel — missing import crashes overview",
+  /import\s*\{[^}]*environmentLabelAr/.test(headerSource),
+  "header imports environmentLabelAr — missing import crashes overview",
 );
 
 // T6 overview
@@ -150,7 +150,7 @@ assert(membershipSource.includes("billing_period_months"), "billing period field
 
 // T13 activity tab
 assert(client360.includes("ClientActivityPanel"), "activity panel");
-assert(activitySource.includes("formatClientActivityEvent"), "readable activity events");
+assert(activitySource.includes("describeClientActivity"), "readable activity events");
 
 // T14 notes
 assert(client360.includes("listAdminClientNotes"), "notes api");

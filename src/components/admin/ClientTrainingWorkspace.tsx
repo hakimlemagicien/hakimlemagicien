@@ -1381,8 +1381,8 @@ export function ClientTrainingWorkspace({
               <dd>{overview.last_workout_at ? formatRelativeAge(overview.last_workout_at) : "لا سجل بعد"}</dd>
             </div>
             <div>
-              <dt>نسبة الالتزام</dt>
-              <dd>غير معتمدة كدرجة رقمية — نعرض إشارات المحرك بدل نسبة مخترعة.</dd>
+              <dt>الالتزام</dt>
+              <dd>يظهر بعد أول تمارين مسجّلة — لا نعرض نسبة تقديرية.</dd>
             </div>
           </dl>
         </AdminCard>
@@ -2872,9 +2872,9 @@ function CoachTrainingObservabilityCard({ overview }: { overview: AdminClientOve
   const coach = getCoachTrainingOverview(flags);
   return (
     <AdminCard>
-      <h2 className="cc-section__title">إشارات المحرك للمراجعة</h2>
-      <p className="cc-meta">للمدرب/الجودة فقط. لا تُغلق المراجعة بمجرد عرض هذه البطاقة.</p>
-      {!coach.has_open_review ? <p>لا إشارات مفتوحة من الحالة الحالية.</p> : null}
+      <h2 className="cc-section__title">ملاحظات النظام عن البرنامج</h2>
+      <p className="cc-meta">للمدرب فقط. يظهر هنا ما يحتاج مراجعتك في البرنامج.</p>
+      {!coach.has_open_review ? <p>لا شيء يحتاج مراجعتك الآن.</p> : null}
       {coach.flags.map((flag) => (
         <p key={flag.code}>
           <AdminStatusBadge tone={flag.severity === "safety" ? "danger" : flag.severity === "high" ? "review" : "neutral"}>
@@ -2909,7 +2909,7 @@ function HistoryList({
     <AdminCard>
       <h2 className="cc-section__title">تاريخ البرامج</h2>
       <p className="cc-muted">
-        القالب ≠ لقطة العميل. الاستبدال ينشئ تعييناً جديداً ويبقي السجل السابق. لا ترقية تلقائية.
+        كل برنامج سابق محفوظ هنا. تغيير البرنامج يبدأ برنامجاً جديداً دون حذف السجل القديم.
       </p>
       <div className="cc-row-actions" role="group" aria-label="تصفية التاريخ">
         {ASSIGNMENT_HISTORY_FILTERS.map((item) => (

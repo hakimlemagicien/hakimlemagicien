@@ -189,6 +189,7 @@ function AdminClient360Page() {
           <Client360Header
             overview={overview}
             conversationId={conversationId}
+            onUpdated={refreshOverview}
             onAddNote={() => {
               void navigate({ search: { tab: "notes" } });
             }}
@@ -249,59 +250,69 @@ function AdminClient360Page() {
           {tab === "notes" ? (
             <AdminSection>
               <AdminCard>
-                <h2 className="cc-section__title">ملاحظة داخلية — لا تظهر للعميل.</h2>
-                <p className="cc-muted">
-                  لا يمكن إرسال ملاحظة فارغة. الحد 8000 حرف. الأرشفة تخفي العرض التشغيلي دون حذف
-                  السجل.
-                </p>
-                <div className="cc-thread__draft">
+                <h2 className="cc-section__title">ملاحظات المدرب</h2>
+                <p className="cc-muted">داخلية فقط — لا يراها العميل.</p>
+                <div className="cc-ci-note-form">
+                  <label htmlFor="client-note-draft" className="sr-only">
+                    ملاحظة جديدة
+                  </label>
                   <textarea
                     id="client-note-draft"
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     rows={3}
                     maxLength={8000}
-                    placeholder="اكتب ملاحظة تشغيلية…"
+                    placeholder="اكتب ملاحظة عن العميل…"
                   />
-                  <button
-                    type="button"
-                    className="cc-btn cc-btn--primary"
-                    disabled={saving || !isValidCoachNoteBody(draft)}
-                    onClick={() => void saveNote()}
-                  >
-                    حفظ
-                  </button>
+                  <div className="cc-ci-note-form__foot">
+                    <small>{draft.length > 0 ? `${draft.length} / 8000` : "الأرشفة تخفي الملاحظة ولا تحذفها."}</small>
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--primary"
+                      disabled={saving || !isValidCoachNoteBody(draft)}
+                      onClick={() => void saveNote()}
+                    >
+                      {saving ? "جاري الحفظ…" : "حفظ الملاحظة"}
+                    </button>
+                  </div>
                 </div>
               </AdminCard>
               {notesError ? <AdminErrorState message={notesError} /> : null}
-              {notesLoading ? <AdminSkeletonRows rows={3} /> : null}
-              <label className="cc-filter">
+              <label className="cc-ci-switch">
+                <span>إظهار الملاحظات المؤرشفة</span>
                 <input
                   type="checkbox"
+                  role="switch"
                   checked={includeArchived}
                   onChange={(event) => setIncludeArchived(event.target.checked)}
                 />
-                <span>إظهار المؤرشف</span>
+                <span className="cc-ci-switch__track" aria-hidden />
               </label>
+              {notesLoading ? <AdminSkeletonRows rows={3} /> : null}
               {!notesLoading && notes && notes.length === 0 ? (
-                <AdminEmptyState title="لا ملاحظات" body="لم يُكتب شيء بعد لهذا العميل." />
+                <AdminEmptyState
+                  title={includeArchived ? "لا ملاحظات" : "لا ملاحظات بعد"}
+                  body="اكتب أول ملاحظة عن هذا العميل في الأعلى."
+                />
               ) : null}
               {notes?.map((note) => (
-                <AdminCard key={note.id}>
+                <AdminCard key={note.id} className={note.archivedAt ? "cc-ci-note is-archived" : "cc-ci-note"}>
                   <p>{note.body}</p>
-                  <p className="cc-meta">
-                    {formatAdminDate(note.createdAt)} · {note.authorId.slice(0, 8)}
-                    {note.archivedAt ? " · مؤرشفة" : ""}
-                  </p>
-                  {!note.archivedAt ? (
-                    <button
-                      type="button"
-                      className="cc-btn cc-btn--compact"
-                      onClick={() => requestArchive(note.id)}
-                    >
-                      أرشفة
-                    </button>
-                  ) : null}
+                  <div className="cc-ci-note__foot">
+                    <span className="cc-ci-note__meta">
+                      {formatAdminDate(note.createdAt)} · المدرب
+                      {note.archivedAt ? " · مؤرشفة" : ""}
+                    </span>
+                    {!note.archivedAt ? (
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn--compact"
+                        onClick={() => requestArchive(note.id)}
+                      >
+                        أرشفة
+                      </button>
+                    ) : null}
+                  </div>
                 </AdminCard>
               ))}
             </AdminSection>

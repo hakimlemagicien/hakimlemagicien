@@ -1,0 +1,406 @@
+/*
+ * Client page /admin/clients/$clientId — info sheet + section polish (phone first).
+ * Kept apart from styles-admin.css on purpose (another open PR edits that file).
+ * The sheet renders in a portal outside .cc-shell, so colours are literal here.
+ */
+
+/* ---------- Info sheet ---------- */
+.cc-ci-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(31, 26, 20, 0.45);
+  backdrop-filter: blur(2px);
+  animation: cc-ci-fade 0.18s ease-out;
+}
+.cc-ci-sheet {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 81;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  max-height: 92dvh;
+  margin-inline: auto;
+  border-radius: 28px 28px 0 0;
+  background: #fbf6ef;
+  color: #1f1a14;
+  box-shadow: 0 -18px 50px rgba(42, 30, 20, 0.25);
+  font-family: inherit;
+  animation: cc-ci-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  outline: none;
+}
+@media (min-width: 900px) {
+  .cc-ci-sheet { bottom: 24px; border-radius: 28px; max-height: calc(100dvh - 48px); }
+}
+@keyframes cc-ci-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cc-ci-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cc-ci-sheet, .cc-ci-overlay { animation: none; } }
+
+.cc-ci-sheet__grip {
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: #ddd0c0;
+}
+.cc-ci-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 14px;
+  border-bottom: 1px solid #ede3d6;
+}
+.cc-ci-head__name { margin: 0; font-size: 19px; font-weight: 900; line-height: 1.3; }
+.cc-ci-head__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  color: #8c8173;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cc-ci-pill {
+  display: inline-flex;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #ede3d6;
+  color: #5c5146;
+  font-size: 11px;
+  font-weight: 900;
+}
+.cc-ci-pill[data-plan="premium"] { background: #f26b1d; color: #fff; }
+.cc-ci-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 99px;
+  background: #f4ece2;
+  color: #1f1a14;
+  cursor: pointer;
+}
+.cc-ci-close svg { width: 20px; height: 20px; }
+
+.cc-ci-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cc-ci-card {
+  padding: 14px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(42, 30, 20, 0.05), 0 8px 24px rgba(42, 30, 20, 0.05);
+}
+.cc-ci-card__head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cc-ci-card__head h3 { flex: 1; margin: 0; font-size: 15px; font-weight: 900; }
+.cc-ci-card__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: #fff1e6;
+  color: #f26b1d;
+}
+.cc-ci-card__icon svg { width: 18px; height: 18px; }
+.cc-ci-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #ede3d6;
+  border-radius: 99px;
+  background: #fff;
+  color: #1f1a14;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cc-ci-edit svg { width: 14px; height: 14px; }
+
+.cc-ci-rows { display: grid; margin: 0; }
+.cc-ci-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 2px;
+  border-top: 1px solid #f4ece2;
+}
+.cc-ci-rows > div:first-child { border-top: 0; }
+.cc-ci-rows dt { flex-shrink: 0; color: #8c8173; font-size: 13px; font-weight: 700; }
+.cc-ci-rows dd {
+  min-width: 0;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.cc-ci-rows dd[dir="ltr"] { text-align: left; }
+.cc-ci-rows .is-missing dd { color: #b9ad9e; font-weight: 600; }
+.cc-ci-foot, .cc-ci-hint { margin: 8px 0 0; color: #8c8173; font-size: 12px; line-height: 1.6; }
+.cc-ci-hint a { color: #f26b1d; font-weight: 800; }
+.cc-ci-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fdecec;
+  color: #b42318;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cc-ci-skeleton { display: grid; gap: 12px; }
+.cc-ci-skeleton span {
+  height: 120px;
+  border-radius: 22px;
+  background: linear-gradient(90deg, #f4ece2 25%, #fbf6ef 50%, #f4ece2 75%);
+  background-size: 200% 100%;
+  animation: cc-ci-shimmer 1.2s infinite linear;
+}
+@keyframes cc-ci-shimmer { to { background-position: -200% 0; } }
+
+/* Edit form */
+.cc-ci-form { display: grid; gap: 10px; }
+.cc-ci-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cc-ci-field { display: grid; gap: 5px; }
+.cc-ci-field > span:first-child, .cc-ci-label { color: #5c5146; font-size: 12.5px; font-weight: 800; }
+.cc-ci-field select,
+.cc-ci-field textarea,
+.cc-ci-num {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #ede3d6;
+  border-radius: 14px;
+  background: #fff;
+  color: #1f1a14;
+  font: inherit;
+  font-size: 15px;
+}
+.cc-ci-field textarea { min-height: 64px; resize: vertical; }
+.cc-ci-num { display: flex; align-items: center; gap: 6px; padding-block: 0; }
+.cc-ci-num input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  outline: none;
+}
+.cc-ci-num small { color: #8c8173; font-weight: 700; }
+.cc-ci-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-ci-chips button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #ede3d6;
+  border-radius: 99px;
+  background: #fff;
+  color: #1f1a14;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cc-ci-chips button.is-on { border-color: #f26b1d; background: #fff1e6; color: #c2410c; }
+.cc-ci-actions { display: flex; gap: 8px; }
+.cc-ci-sheet .cc-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid #ede3d6;
+  border-radius: 16px;
+  background: #fff;
+  color: #1f1a14;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.cc-ci-sheet .cc-btn--primary { border-color: #f26b1d; background: #f26b1d; color: #fff; }
+.cc-ci-sheet .cc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Program refresh prompt (sheet + goal card) */
+.cc-ci-refresh {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #fed7aa;
+  border-radius: 20px;
+  background: #fff7ed;
+}
+.cc-ci-refresh__text { display: grid; gap: 3px; }
+.cc-ci-refresh__text b { font-size: 14.5px; font-weight: 900; }
+.cc-ci-refresh__text span { color: #7c5a3a; font-size: 12.5px; line-height: 1.6; }
+.cc-ci-refresh .cc-btn { justify-self: start; }
+.cc-ci-refresh__ok, .cc-ci-refresh__err { margin: 0; font-size: 13px; font-weight: 800; }
+.cc-ci-refresh__ok { color: #15803d; }
+.cc-ci-refresh__err { color: #b42318; }
+
+/* Header: info button highlighted; 5 actions fit on a phone with wrapped labels */
+.cc-shell .cc-focus-profile__actions > *,
+.cc-focus-profile__actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 2px;
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 10px;
+}
+.cc-focus-profile__actions > * span { display: block; max-width: 100%; overflow-wrap: anywhere; }
+.cc-focus-profile__actions .is-info { background: rgba(242, 107, 29, 0.22); color: #ffd2b5; }
+.cc-ci-refresh__warn {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.cc-ci-refresh__warn b { color: #b45309; }
+
+/* ---------- Activity timeline (client page) ---------- */
+.cc-ci-timeline { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.cc-ci-timeline li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 2px;
+  border-top: 1px solid #f4ece2;
+}
+.cc-ci-timeline li:first-child { border-top: 0; }
+.cc-ci-timeline__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #f4ece2;
+  color: #5c5146;
+}
+.cc-ci-timeline__icon svg { width: 17px; height: 17px; }
+.cc-ci-timeline__icon[data-kind="membership"] { background: #fff1e6; color: #f26b1d; }
+.cc-ci-timeline__icon[data-kind="payment"] { background: #ecfdf3; color: #15803d; }
+.cc-ci-timeline__icon[data-kind="training"] { background: #eef4ff; color: #2b59c3; }
+.cc-ci-timeline__icon[data-kind="nutrition"] { background: #fefce8; color: #a16207; }
+.cc-ci-timeline__icon[data-kind="profile"] { background: #f5f0ff; color: #6d28d9; }
+.cc-ci-timeline__body { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.cc-ci-timeline__title { margin: 0; font-size: 14.5px; font-weight: 900; line-height: 1.45; }
+.cc-ci-timeline__detail {
+  margin: 0;
+  color: #5c5146;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.cc-ci-timeline__meta { margin: 0; color: #a3978a; font-size: 12px; font-weight: 700; }
+
+/* ---------- Notes ---------- */
+.cc-ci-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(42, 30, 20, 0.05);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cc-ci-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.cc-ci-switch__track {
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 28px;
+  border-radius: 99px;
+  background: #ddd0c0;
+  transition: background-color 0.2s ease;
+}
+.cc-ci-switch__track::after {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  content: "";
+  transition: right 0.2s ease;
+}
+.cc-ci-switch input:checked + .cc-ci-switch__track { background: #f26b1d; }
+.cc-ci-switch input:checked + .cc-ci-switch__track::after { right: 21px; }
+.cc-ci-switch input:focus-visible + .cc-ci-switch__track { outline: 2px solid #f26b1d; outline-offset: 2px; }
+.cc-ci-switch { position: relative; }
+
+.cc-ci-note { display: grid; gap: 8px; }
+.cc-ci-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.cc-ci-note__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cc-ci-note__meta { color: #a3978a; font-size: 12px; font-weight: 700; }
+.cc-ci-note.is-archived { opacity: 0.6; }
+.cc-ci-note-form { display: grid; gap: 10px; }
+.cc-ci-note-form textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 12px;
+  border: 1px solid #ede3d6;
+  border-radius: 16px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  resize: vertical;
+}
+.cc-ci-note-form__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cc-ci-note-form__foot small { color: #a3978a; font-size: 12px; font-weight: 700; }
+
+/* ---------- Membership chips (PRO only) ---------- */
+.cc-ci-price { color: #f26b1d; font-weight: 900; }
+.cc-ci-recommended {
+  display: inline-flex;
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #f26b1d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  vertical-align: middle;
+}
+
+/* ---------- Section polish (phone) ---------- */
+@media (max-width: 640px) {
+  .cc-client-360 .cc-section__title { font-size: 18px; line-height: 1.35; }
+  .cc-client-360 .cc-muted { font-size: 12.5px; line-height: 1.65; }
+  .cc-client-360 .cc-card { border-radius: 22px; }
+  .cc-client-360 .cc-empty-state { padding: 20px 16px; border-radius: 20px; }
+}
