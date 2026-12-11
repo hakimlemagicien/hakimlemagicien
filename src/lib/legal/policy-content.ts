@@ -63,7 +63,7 @@ const AR: Record<PolicyKind, LegalDocument> = {
         body: [
           "FREE تمنح وصولاً محدوداً: يظهر البرنامج التدريبي المخصص في حالة مقفلة، وتتاح وجبة فطور حقيقية واحدة بينما تبقى بقية الوجبات مقفلة وفق المنتج الحالي.",
           "العضوية المدفوعة الحالية هي PRO، لمدة شهر واحد أو 3 أشهر أو 6 أشهر وفق ما يظهر عند الشراء.",
-          "PRO يفتح برنامج التدريب والتغذية الرقمي وبقية المزايا المدفوعة المعروضة صراحةً في صفحة الشراء.",
+          "PRO يفتح برنامج التدريب والتغذية الرقمي ودردشة الكوتش داخل التطبيق وبقية المزايا المدفوعة المعروضة صراحةً في صفحة الشراء.",
           "البرنامج رقمي ويمكن أن يتطور وفق تقدمك وأهدافك والإصابات المبلّغ عنها وسجلاتك ومنطق التطبيق.",
         ],
       },
@@ -320,7 +320,7 @@ const EN: Record<PolicyKind, LegalDocument> = {
         body: [
           "FREE provides limited access: the personalized training structure is shown locked, and one real breakfast is available while the remaining meals stay locked under the current product.",
           "The current paid membership is PRO, for 1, 3 or 6 months as shown at purchase.",
-          "PRO unlocks the digital training and nutrition program and the other paid features expressly shown on the purchase page.",
+          "PRO unlocks the digital training and nutrition program, in-app coach chat and the other paid features expressly shown on the purchase page.",
           "Your digital program can evolve with your progress, goals, reported injuries, logs, and the app's rules.",
         ],
       },

@@ -55,14 +55,14 @@ assert(home.includes("nextNutritionMeal"), "Home accepts real assignment meal on
 assert(!home.includes("MEALS_SEED[activity.mealsDone]"), "Home fake meal fallback removed");
 assert(home.includes("خطتك الغذائية قيد التجهيز"), "Home has controlled no-assignment state");
 
-assert(!canUseCoachChat({ ...FREE_MEMBERSHIP_STATE.features, limited_coach_contact: true }, "premium"), "PRO chat is disabled by official V1 contract");
+assert(canUseCoachChat({ ...FREE_MEMBERSHIP_STATE.features, limited_coach_contact: true }, "premium"), "PRO includes coach chat (PRO-only launch)");
 assert(canUseCoachChat(FREE_MEMBERSHIP_STATE.features, "vip"), "VIP chat remains available");
 assert(headerActions.includes("coachChatEnabled ?"), "non-VIP header does not render a coach chat entry");
 assert(headerActions.includes("enabled: coachChatEnabled"), "non-VIP header does not query the coaching inbox");
 assert(inboxHook.includes("enabled: enabled && loadItems"), "coaching notification reads respect entitlement");
 assert(supportHub.includes("{canChat ? <section"), "non-VIP support does not advertise a live coach card");
 assert(profileHub.includes("{canContactCoach ? ("), "non-VIP profile hides the coach chat row");
-assert(coachChatPage.includes("ولا تشملها باقات FREE أو PLUS أو PRO"), "direct chat route explains the official VIP-only contract");
+assert(coachChatPage.includes("الدردشة مع الكوتش جزء من عضوية PRO"), "direct chat route tells non-members chat comes with PRO");
 assert(preview.includes("normalizeEntitlements"), "View as Client uses shared entitlement contract");
 assert(preview.includes("isMealSlotUnlockedByEntitlements"), "preview meal visibility uses runtime entitlement helper");
 assert(preview.includes("تمرين مخصص مقفل"), "FREE preview reproduces protected training cards");

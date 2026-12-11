@@ -164,10 +164,8 @@ assert(
   "current public plans are disclosed",
 );
 assert(
-  !/\bVIP\b|\bEssential\b|\bPremium\b|Coaching Chat|Coach Hakim|دردشة الكوتش|الكوتش/i.test(
-    publicPolicyText,
-  ),
-  "no old plan or human-coaching references in public policies",
+  !/\bVIP\b|\bEssential\b|\bPremium\b|Coaching Chat|Coach Hakim/i.test(publicPolicyText),
+  "no old plan names in public policies (PRO coach chat may be named, owner 2026-12-11)",
 );
 assert(
   !/artificial intelligence|\bAI\b|ذكاء اصطناعي/i.test(publicPolicyText),

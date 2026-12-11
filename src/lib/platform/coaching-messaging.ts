@@ -80,9 +80,9 @@ export function canUseCoachChat(
   },
   tier?: string | null,
 ) {
-  // Public V1 contract: human Coach Chat is VIP/legacy (and Admin review) only.
-  // PRO/premium retains progression features but must not expose a dead chat UI.
-  return tier === "vip" || tier === "admin";
+  // PRO-only launch (2026-12-11): PRO includes coach chat, as sold on the paywall. Matches
+  // member_can_use_coach_chat in the database (VIP, admin, or a tier with coach_chat).
+  return tier === "premium" || tier === "vip" || tier === "admin";
 }
 
 export function localHourInTimeZone(date: Date, timeZone: string) {

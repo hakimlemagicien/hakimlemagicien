@@ -68,7 +68,9 @@ export function canUseCoachChat(
   _features: { limited_coach_contact: boolean; personal_followup: boolean },
   tier?: string | null,
 ) {
-  return tier === "vip" || tier === "admin";
+  // PRO-only launch (2026-12-11): PRO includes coach chat, as sold on the paywall. Matches
+  // member_can_use_coach_chat in the database (VIP, admin, or a tier with coach_chat).
+  return tier === "premium" || tier === "vip" || tier === "admin";
 }
 
 export function canReviewCoachDrafts(email: string | null | undefined, tier: MembershipTier) {
