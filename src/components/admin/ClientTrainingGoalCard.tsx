@@ -11,6 +11,7 @@ import {
   presentClientTrainingGoal,
 } from "@/lib/admin/admin-client-goal";
 import { translateLibraryError } from "@/lib/admin/admin-libraries";
+import { ClientProgramRefreshCard } from "@/components/admin/ClientProgramRefreshCard";
 
 type Props = {
   overview: AdminClientOverview;
@@ -25,6 +26,7 @@ export function ClientTrainingGoalCard({ overview, onUpdated, onConfirm }: Props
   const [selected, setSelected] = useState(current.canonicalId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [goalChanged, setGoalChanged] = useState(false);
 
   useEffect(() => {
     setSelected(presentClientTrainingGoal(overview.goal).canonicalId ?? "");
@@ -43,6 +45,7 @@ export function ClientTrainingGoalCard({ overview, onUpdated, onConfirm }: Props
       reason: reason ?? "",
     })
       .then(async () => {
+        setGoalChanged(true);
         await onUpdated();
       })
       .catch((err) => {
@@ -59,7 +62,7 @@ export function ClientTrainingGoalCard({ overview, onUpdated, onConfirm }: Props
     }
     onConfirm({
       title: "تغيير هدف التدريب",
-      body: "سيتم ربط ملف العميل بهدف رسمي حتى تستطيع Strategy Matrix التوليد. البرنامج الحالي لا يتغيّر تلقائيًا.",
+      body: "سيتغيّر هدف العميل. البرنامج الحالي لا يتغيّر حتى تضغط «تحديث البرنامج» بعد الحفظ.",
       confirmLabel: "حفظ الهدف",
       tone: "primary",
       reasonRequired: true,
@@ -97,10 +100,10 @@ export function ClientTrainingGoalCard({ overview, onUpdated, onConfirm }: Props
       </dl>
       {!current.matrixReady ? (
         <p className="cc-field__error" role="status">
-          Strategy Matrix لا تولّد برنامجًا قبل اختيار هدف رسمي مربوط.
+          اختر هدفاً من القائمة حتى يُبنى برنامج العميل تلقائياً.
         </p>
       ) : (
-        <p className="cc-muted">الهدف مربوط. يمكنك توليد البرنامج من تبويب التدريب.</p>
+        <p className="cc-muted">الهدف جاهز. البرنامج والتغذية يُبنيان حسبه تلقائياً.</p>
       )}
       {canEdit ? (
         <>
@@ -118,6 +121,14 @@ export function ClientTrainingGoalCard({ overview, onUpdated, onConfirm }: Props
               ))}
             </AdminSelect>
           </AdminField>
+          {goalChanged ? (
+            <ClientProgramRefreshCard
+              clientId={overview.id}
+              hasActiveProgram={Boolean(overview.assignment)}
+              coachManaged={overview.assignment?.progression_strategy === "COACH_MANAGED"}
+              onDone={onUpdated}
+            />
+          ) : null}
           {error ? (
             <p className="cc-field__error" role="alert">
               {error}

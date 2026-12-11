@@ -2,7 +2,7 @@
 
 # Tests (generated)
 
-`npm test` runs `pretest` (4 files) then `test` (82 files), each with `npx --yes tsx <file>`. Files marked NOT CHAINED exist but are not run by `npm test`; run them directly with `npx --yes tsx <file>`.
+`npm test` runs `pretest` (4 files) then `test` (83 files), each with `npx --yes tsx <file>`. Files marked NOT CHAINED exist but are not run by `npm test`; run them directly with `npx --yes tsx <file>`.
 
 | Test file | Domain | Run by |
 |---|---|---|
@@ -34,6 +34,7 @@
 | `src/lib/admin/admin-template-ui.test.ts` | lib/admin | NOT CHAINED |
 | `src/lib/admin/admin-ux.test.ts` | lib/admin | test |
 | `src/lib/admin/assignment-draft-publish.test.ts` | lib/admin | test |
+| `src/lib/admin/client-intake.test.ts` | lib/admin | test |
 | `src/lib/admin/exercise-authoring.test.ts` | lib/admin | test |
 | `src/lib/admin/meal-library-v2.test.ts` | lib/admin | test |
 | `src/lib/admin/nutrition-assignment-safety.test.ts` | lib/admin | NOT CHAINED |

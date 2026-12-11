@@ -41,6 +41,8 @@ import {
   type MembershipOverrideTier,
 } from "@/lib/admin/admin-membership-override-api";
 import { formatAdminDate } from "@/lib/admin/admin-status";
+import { resolvePublicOffer } from "@/lib/admin/admin-command-center-api";
+import "./client-360.css";
 import {
   billingBannerCopy,
   billingStatusLabel,
@@ -57,12 +59,21 @@ type Props = {
   onUpdated?: () => Promise<void> | void;
 };
 
+// PRO-only launch (2026-12-11): PLUS/VIP stay in the DB but are no longer granted from here.
 const TIER_OPTIONS: Array<{ id: MembershipOverrideTier; label: string; hint: string }> = [
-  { id: "free", label: "FREE", hint: "معاينة مجانية" },
-  { id: "essential", label: "PLUS", hint: "أساسي مدفوع" },
-  { id: "premium", label: "PRO", hint: "كامل المزايا" },
-  { id: "vip", label: "VIP", hint: "داخلي / خاص" },
+  { id: "free", label: "مجاني", hint: "معاينة بدون اشتراك" },
+  { id: "premium", label: "PRO", hint: "كل المزايا + متابعة المدرب" },
 ];
+
+function periodAr(months: number | null | undefined): string {
+  if (!months) return "—";
+  return months === 1 ? "شهر واحد" : `${months} أشهر`;
+}
+
+/** Selectable tier for the control: legacy PLUS/VIP members are offered PRO. */
+function sellableTier(tier: string | null | undefined): MembershipOverrideTier {
+  return normalizeOverrideTier(tier) === "free" ? "free" : "premium";
+}
 
 function badgeTone(state: ReturnType<typeof resolveMembershipLifecycle>) {
   const tone = billingStatusTone(state);
@@ -94,9 +105,8 @@ function MembershipOverridePanel({
   currentPeriodMonths: number | null | undefined;
   onApplied: () => Promise<void> | void;
 }) {
-  const [tier, setTier] = useState<MembershipOverrideTier>(() =>
-    normalizeOverrideTier(currentTier),
-  );
+  const [tier, setTier] = useState<MembershipOverrideTier>(() => sellableTier(currentTier));
+  const [prices, setPrices] = useState<Partial<Record<number, number>>>({});
   const [period, setPeriod] = useState<MembershipOverridePeriod>(() =>
     currentPeriodMonths === 6 ? 6 : currentPeriodMonths === 1 ? 1 : 3,
   );
@@ -106,14 +116,29 @@ function MembershipOverridePanel({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setTier(normalizeOverrideTier(currentTier));
+    setTier(sellableTier(currentTier));
     setPeriod(currentPeriodMonths === 6 ? 6 : currentPeriodMonths === 1 ? 1 : 3);
   }, [currentTier, currentPeriodMonths, clientId]);
 
-  // The trial month exists for PLUS only.
+  // PRO prices come from admin pricing data, never from code.
   useEffect(() => {
-    if (tier !== "essential" && period === 1) setPeriod(3);
-  }, [tier, period]);
+    let cancelled = false;
+    void Promise.all(
+      MEMBERSHIP_OVERRIDE_PERIODS.map((months) =>
+        resolvePublicOffer("premium", months)
+          .then((offer) => [months, offer?.ok ? offer.base_amount : undefined] as const)
+          .catch(() => [months, undefined] as const),
+      ),
+    ).then((rows) => {
+      if (cancelled) return;
+      const next: Partial<Record<number, number>> = {};
+      for (const [months, amount] of rows) if (typeof amount === "number") next[months] = amount;
+      setPrices(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const endsAt = useMemo(
     () => estimateMembershipEndDate(tier, tier === "free" ? null : period),
@@ -136,10 +161,10 @@ function MembershipOverridePanel({
       title: "تطبيق عضوية جديدة",
       subjectLabel: clientName,
       body: `سيتم استبدال العضوية الحالية بعضوية ${directoryPlanLabelAr(tier)}${
-        tier === "free" ? " بدون مدة" : ` لمدة ${period} أشهر`
+        tier === "free" ? " بدون مدة" : ` لمدة ${periodAr(period)}`
       }.`,
       impact:
-        "هذا تفعيل داخلي (admin_override) — لا ينشئ دفعة مزوّد ولا يعدّل حقيقة الدفع. يُسجَّل في التدقيق مع السبب.",
+        "تفعيل يدوي من المدرب — لا ينشئ دفعة ولا يغيّر سجل المدفوعات. يُسجَّل في التدقيق مع السبب.",
       confirmLabel: "تطبيق العضوية",
       tone: "primary",
       diff: [
@@ -150,13 +175,13 @@ function MembershipOverridePanel({
         },
         {
           label: "المدة",
-          before: currentPeriodMonths ? `${currentPeriodMonths} أشهر` : "—",
-          after: tier === "free" ? "بدون مدة" : `${period} أشهر`,
+          before: periodAr(currentPeriodMonths),
+          after: tier === "free" ? "بدون مدة" : periodAr(period),
         },
         {
           label: "الانتهاء",
           before: "—",
-          after: endsAt ? formatAdminDate(endsAt.toISOString()) : "مفتوح (FREE)",
+          after: endsAt ? formatAdminDate(endsAt.toISOString()) : "بدون تاريخ انتهاء",
         },
       ],
       onConfirm: async () => {
@@ -189,8 +214,7 @@ function MembershipOverridePanel({
             <p className="cc-membership-control__eyebrow">تحكم كامل</p>
             <h2 className="cc-membership-control__title">تفعيل / تغيير العضوية</h2>
             <p className="cc-muted">
-              اختر المستوى والمدة ثم أكّد. للعضوية المدفوعة: شهر أو 3 أو 6 أشهر (مثلاً: PRO شهر واحد
-              مجاناً لعملاء Beta).
+              اختر PRO والمدة ثم أكّد. يُستعمل بعد دفع خارج التطبيق أو لشهر Beta المجاني.
             </p>
           </div>
           <span className="cc-membership-control__badge" aria-hidden>
@@ -232,7 +256,7 @@ function MembershipOverridePanel({
               role="radiogroup"
               aria-label="مدة العضوية"
             >
-              {/* 2026-12-10: 1 month for every paid tier (Private Beta: PRO free for 30 days). */}
+              {/* PRO: 1 / 3 / 6 months (Private Beta: PRO free for 30 days). */}
               {MEMBERSHIP_OVERRIDE_PERIODS.map((months) => {
                 const active = period === months;
                 return (
@@ -244,8 +268,17 @@ function MembershipOverridePanel({
                     className={active ? "cc-membership-chip is-active" : "cc-membership-chip"}
                     onClick={() => setPeriod(months)}
                   >
-                    <strong>{months === 1 ? "شهر واحد" : `${months} أشهر`}</strong>
-                    <span>{months === 1 ? "PLUS فقط · $39" : "من تاريخ التطبيق"}</span>
+                    <strong>
+                      {periodAr(months)}
+                      {months === 3 ? <span className="cc-ci-recommended">موصى به</span> : null}
+                    </strong>
+                    <span>
+                      {prices[months] != null ? (
+                        <span className="cc-ci-price">${prices[months]}</span>
+                      ) : (
+                        "من تاريخ التطبيق"
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -257,7 +290,7 @@ function MembershipOverridePanel({
             ) : null}
           </div>
         ) : (
-          <p className="cc-membership-control__estimate">FREE بدون تاريخ انتهاء مدفوع.</p>
+          <p className="cc-membership-control__estimate">المجاني بدون تاريخ انتهاء.</p>
         )}
 
         <label className="cc-membership-control__reason" htmlFor="membership-override-reason">
@@ -299,7 +332,7 @@ function MembershipOverridePanel({
         ) : null}
 
         <p className="cc-membership-control__foot">
-          لا يلمس اشتراكات مزوّد الدفع النشطة. إن وُجد اشتراك PSP سيُرفض الطلب تلقائياً.
+          إن كان للعميل اشتراك نشط عبر بوابة الدفع، يُرفض التفعيل اليدوي تلقائياً.
         </p>
       </AdminCard>
 

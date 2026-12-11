@@ -4,6 +4,7 @@ import {
   Crown,
   Dumbbell,
   Eye,
+  IdCard,
   MessageCircle,
   MessageSquare,
   StickyNote,
@@ -18,14 +19,18 @@ import {
   clientAccountStatusLabel,
   normalizeClientAccountStatus,
 } from "@/lib/admin/admin-client-account";
-import { directoryPlanLabelAr, trainingLocationLabel } from "@/lib/admin/admin-client-ops";
+import { directoryPlanLabelAr } from "@/lib/admin/admin-client-ops";
 import { getClientExperiencePreview } from "@/lib/admin/admin-command-center-api";
 import { waLink } from "@/lib/admin/admin-action-inbox";
+import { ClientInfoSheet } from "@/components/admin/ClientInfoSheet";
+import { MISSING_AR, environmentLabelAr, trainingLevelLabelAr } from "@/lib/admin/client-intake";
 
 type Props = {
   overview: AdminClientOverview;
   conversationId?: string | null;
   onAddNote?: () => void;
+  /** Refresh the page data after a correction made from «معلومات العميل». */
+  onUpdated?: () => Promise<void> | void;
 };
 
 const PLAN_RING: Record<string, string> = {
@@ -39,7 +44,8 @@ const PLAN_RING: Record<string, string> = {
  * Client profile hero — Focus design: one dark card with identity, plan, the two things that
  * matter (training / nutrition ready) and one-tap actions. Everything else lives in the tabs below.
  */
-export function Client360Header({ overview, conversationId, onAddNote }: Props) {
+export function Client360Header({ overview, conversationId, onAddNote, onUpdated }: Props) {
+  const [infoOpen, setInfoOpen] = useState(false);
   const account = normalizeClientAccountStatus(overview.account_status);
   const plan = (overview.membership?.tier ?? "free").toLowerCase();
   const [profileMeta, setProfileMeta] = useState<{
@@ -65,10 +71,10 @@ export function Client360Header({ overview, conversationId, onAddNote }: Props) 
   const facts = [
     presentClientTrainingGoal(overview.goal).displayAr,
     profileMeta?.gender === "female" ? "أنثى" : profileMeta?.gender === "male" ? "ذكر" : null,
-    profileMeta?.level || null,
-    trainingLocationLabel(overview.training_type),
+    profileMeta?.level ? trainingLevelLabelAr(profileMeta.level) : null,
+    overview.training_type ? environmentLabelAr(overview.training_type) : null,
     `انضم ${formatAdminDate(overview.created_at)}`,
-  ].filter(Boolean);
+  ].filter((fact) => fact && fact !== MISSING_AR);
   const ends = overview.membership?.ends_at;
 
   return (
@@ -141,6 +147,10 @@ export function Client360Header({ overview, conversationId, onAddNote }: Props) 
         </div>
 
         <div className="cc-focus-profile__actions">
+          <button type="button" className="is-info" onClick={() => setInfoOpen(true)}>
+            <IdCard aria-hidden />
+            <span>معلومات العميل</span>
+          </button>
           {whatsapp ? (
             <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="is-wa">
               <MessageCircle aria-hidden />
@@ -187,6 +197,14 @@ export function Client360Header({ overview, conversationId, onAddNote }: Props) 
           </Link>
         </div>
       </header>
+      <ClientInfoSheet
+        open={infoOpen}
+        onOpenChange={setInfoOpen}
+        overview={overview}
+        onUpdated={async () => {
+          await onUpdated?.();
+        }}
+      />
     </div>
   );
 }

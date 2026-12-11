@@ -7,8 +7,19 @@ import {
 } from "@/components/admin/AdminPage";
 import { AdminSkeletonRows } from "@/components/admin/AdminConfirmDialog";
 import { listAdminAuditEvents, type AdminAuditEvent } from "@/lib/admin/admin-audit-api";
-import { formatAdminDate, formatRelativeAge } from "@/lib/admin/admin-status";
-import { formatClientActivityEvent } from "@/lib/admin/admin-client-ops";
+import { formatRelativeAge } from "@/lib/admin/admin-status";
+import { describeClientActivity, type ClientActivityKind } from "@/lib/admin/client-activity-present";
+import { Activity, Crown, Dumbbell, UserRound, UtensilsCrossed, Wallet } from "lucide-react";
+import "./client-360.css";
+
+const KIND_ICON: Record<ClientActivityKind, typeof Activity> = {
+  membership: Crown,
+  payment: Wallet,
+  training: Dumbbell,
+  nutrition: UtensilsCrossed,
+  profile: UserRound,
+  other: Activity,
+};
 
 type Props = {
   clientId: string;
@@ -47,18 +58,20 @@ export function ClientActivityPanel({ clientId, limit, compact = false }: Props)
   }
 
   const content = (
-    <ul className={compact ? "cc-timeline cc-timeline--compact" : "cc-timeline"}>
+    <ul className="cc-ci-timeline">
       {rows.map((row) => {
-        const event = formatClientActivityEvent(row);
+        const event = describeClientActivity(row);
+        const Icon = KIND_ICON[event.kind];
         return (
-          <li key={row.id} className="cc-timeline__item">
-            <span className="cc-timeline__dot" aria-hidden />
-            <div className="cc-timeline__body">
-              <p className="cc-timeline__title">{event.what}</p>
-              {event.who ? <p className="cc-timeline__entity">{event.who}</p> : null}
-              <p className="cc-timeline__meta">
-                {formatRelativeAge(row.createdAt)}
-                {event.source ? ` · ${event.source}` : ""}
+          <li key={row.id}>
+            <span className="cc-ci-timeline__icon" data-kind={event.kind} aria-hidden>
+              <Icon />
+            </span>
+            <div className="cc-ci-timeline__body">
+              <p className="cc-ci-timeline__title">{event.title}</p>
+              {event.detail ? <p className="cc-ci-timeline__detail">{event.detail}</p> : null}
+              <p className="cc-ci-timeline__meta">
+                {formatRelativeAge(row.createdAt)} · {event.actor}
               </p>
             </div>
           </li>
@@ -73,7 +86,7 @@ export function ClientActivityPanel({ clientId, limit, compact = false }: Props)
     <AdminSection>
       <AdminCard>
         <h2 className="cc-section__title">النشاط</h2>
-        <p className="cc-muted">سجل موحّد من أحداث التدقيق — بدون دمج الملاحظات الداخلية.</p>
+        <p className="cc-muted">كل ما حدث على حساب العميل، الأحدث أولاً.</p>
         {content}
       </AdminCard>
     </AdminSection>
